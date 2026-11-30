@@ -50,7 +50,13 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 			return
 		}
 		bar.SetFraction(max(0, min(1, (n-low)/(high-low))))
-		text.SetText(strings.ReplaceAll(format, "{value}", v))
+		said := strings.ReplaceAll(format, "{value}", v)
+		text.SetText(said)
+		tip := v // the number itself, under what the format makes of it
+		if said != v {
+			tip = said + "\n" + v
+		}
+		box.SetTooltipText(tip)
 	}
 	c.busy = func(bool) {}
 	c.unsure = func(unsure bool) {
@@ -58,6 +64,7 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 		if unsure {
 			bar.SetFraction(0)
 			text.SetText("…")
+			box.SetTooltipText("") // an old number is not shown here either
 		}
 	}
 	c.unsure(true)

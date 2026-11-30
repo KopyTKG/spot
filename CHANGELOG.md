@@ -5,6 +5,8 @@ AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [
 
 ## 0.10.5 — unreleased
 
+- **Mouse:** hovering a meter shows its exact number; a tile or control is dimmed while its change
+  runs, without any CSS of your own.
 - **Includes for dialogs:** `[[items]]` with only `include = "file.toml"` is replaced by that file's
   items. Misspelled keys in included files are now warned about, menu pages too.
 - **Editor support:** a JSON Schema for dialogs, menus, `daemon.toml`, `mods.toml` and `mod.toml`,

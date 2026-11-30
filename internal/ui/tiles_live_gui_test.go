@@ -107,6 +107,17 @@ func (v *tileView) meterText() (float64, string) {
 	return 0, ""
 }
 
+func (v *tileView) meterTip() string {
+	var boxes []*gtk.Box
+	find[*gtk.Box](v.d.root, &boxes)
+	for _, b := range boxes {
+		if b.HasCSSClass("spot-meter-row") {
+			return b.TooltipText()
+		}
+	}
+	return "no meter"
+}
+
 func TestLiveTiles(t *testing.T) {
 	v, dir := openTiles(t, quick)
 	v.wait(0, "on On")
@@ -117,6 +128,9 @@ func TestLiveTiles(t *testing.T) {
 	}
 	if f, _ := v.meterText(); f < 0.869 || f > 0.871 {
 		t.Errorf("fraction %v", f)
+	}
+	if got := v.meterTip(); got != "87 %\n87" {
+		t.Errorf("tooltip %q", got)
 	}
 	for _, class := range []string{"spot-value-a", "warm"} {
 		if !v.tiles[0].HasCSSClass(class) {
@@ -156,6 +170,9 @@ func TestLiveTiles(t *testing.T) {
 	v.wait(0, "unknown …")
 	if !pump(func() bool { _, s := v.meterText(); return s == "…" }) {
 		t.Error("junk on a meter was kept")
+	}
+	if got := v.meterTip(); got != "" {
+		t.Errorf("the tooltip kept %q", got)
 	}
 	if len(v.ended) != 0 {
 		t.Fatalf("switching closed the dialog: %v", v.ended)
