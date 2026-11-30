@@ -8,6 +8,7 @@ kind of value before the dialog is ever opened.
 |---|---|
 | A dialog or a menu | `dialog.json` |
 | A file a menu includes, with more pages | `menu-pages.json` |
+| A file a dialog includes, with items | `items.json` |
 | `daemon.toml` | `daemon.json` |
 | `mods.toml` | `mods.json` |
 | A mod's `mod.toml` | `mod.json` |

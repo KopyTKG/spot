@@ -5,6 +5,8 @@ AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [
 
 ## 0.10.5 — unreleased
 
+- **Includes for dialogs:** `[[items]]` with only `include = "file.toml"` is replaced by that file's
+  items. Misspelled keys in included files are now warned about, menu pages too.
 - **Editor support:** a JSON Schema for dialogs, menus, `daemon.toml`, `mods.toml` and `mod.toml`,
   installed in `/usr/share/spot/schema/`. See [docs/editors.md](docs/editors.md).
 

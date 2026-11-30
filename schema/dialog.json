@@ -229,6 +229,10 @@
           "description": "Name of the value, used as {id} and SPOT_VALUE_<ID>.",
           "type": "string"
         },
+        "include": {
+          "description": "A file below this one's folder whose [[items]] stand here; the entry has no other key.",
+          "type": "string"
+        },
         "label": {
           "description": "Text shown with the item.",
           "type": "string"

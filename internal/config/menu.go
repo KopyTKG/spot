@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"unicode"
 
@@ -77,9 +76,8 @@ type Entry struct {
 }
 
 const (
-	maxPages    = 500
-	maxEntries  = 10000
-	maxIncludes = 100
+	maxPages   = 500
+	maxEntries = 10000
 )
 
 // IsMenu reports whether the config is a menu.
@@ -153,48 +151,21 @@ func (c *Config) include(path string) error {
 	}
 	var files []string
 	for _, pattern := range c.Include {
-		if !filepath.IsLocal(pattern) {
-			return fmt.Errorf("include %q: only files below the config's folder", pattern)
-		}
-		found, err := filepath.Glob(filepath.Join(filepath.Dir(path), pattern))
+		found, err := included(root, filepath.Dir(path), pattern)
 		if err != nil {
-			return fmt.Errorf("include %q: %w", pattern, err)
+			return err
 		}
-		if len(found) == 0 && !strings.ContainsAny(pattern, "*?[") {
-			return fmt.Errorf("include %q: no such file", pattern)
-		}
-		sort.Strings(found)
 		files = append(files, found...)
 	}
 	if len(files) > maxIncludes {
 		return fmt.Errorf("include: more than %d files", maxIncludes)
 	}
 	for _, f := range files {
-		real, err := filepath.EvalSymlinks(f)
+		part, err := readIncluded(f, "page", "[page.*] tables")
 		if err != nil {
-			return fmt.Errorf("include: %w", err)
+			return err
 		}
-		if rel, err := filepath.Rel(root, real); err != nil || !filepath.IsLocal(rel) {
-			return fmt.Errorf("include %s: it leads outside the config's folder", f)
-		}
-		data, err := readRegular(real)
-		if err != nil {
-			return fmt.Errorf("include: %w", err)
-		}
-		var keys map[string]any
-		if err := toml.Unmarshal(data, &keys); err != nil {
-			return fmt.Errorf("include %s: %w", f, err)
-		}
-		for k := range keys {
-			if k != "page" {
-				return fmt.Errorf("include %s: only [page.*] tables belong in it, not %q", f, k)
-			}
-		}
-		c.Files = append(c.Files, real)
-		var part Config
-		if err := toml.Unmarshal(data, &part); err != nil {
-			return fmt.Errorf("include %s: %w", f, err)
-		}
+		c.Files = append(c.Files, f)
 		for name, p := range part.Pages {
 			if _, ok := c.Pages[name]; ok {
 				return fmt.Errorf("include %s: page %q is defined twice", f, name)

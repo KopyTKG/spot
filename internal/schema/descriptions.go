@@ -2,6 +2,7 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"Item.include":                  "A file below this one's folder whose [[items]] stand here; the entry has no other key.",
 	"Config.title":                  "The dialog's heading.",
 	"Config.anchor":                 "Where on screen: \"center\" (default), \"top\", \"bottom\", \"left\", \"right\", or two such as \"top right\".",
 	"Config.margin_top":             "Pixels kept free above the dialog.",

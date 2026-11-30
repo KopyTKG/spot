@@ -1,0 +1,266 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_leading_dash": {
+          "description": "Let a value from a command or mod start with a dash.",
+          "type": "boolean"
+        },
+        "call": {
+          "description": "A mod's request a change makes, as <mod>.<request>.",
+          "type": "string"
+        },
+        "check": {
+          "description": "list, apps with sources: a tick box on every row; ticks stay while searching.",
+          "type": "boolean"
+        },
+        "close": {
+          "description": "button: start the command and close the dialog.",
+          "type": "boolean"
+        },
+        "collapsed": {
+          "description": "collapsible list: groups start folded. Default true.",
+          "type": "boolean"
+        },
+        "collapsible": {
+          "description": "list: rows are \"GROUP<tab>ROW\" and groups fold.",
+          "type": "boolean"
+        },
+        "columns": {
+          "description": "tiles: most tiles in a row. Default 3.",
+          "type": "integer"
+        },
+        "current": {
+          "description": "tiles: value of the tile that is the live setting.",
+          "type": "string"
+        },
+        "default": {
+          "description": "The value to start with."
+        },
+        "error": {
+          "description": "Message shown when the value is invalid.",
+          "type": "string"
+        },
+        "exec": {
+          "description": "button: the command it runs.",
+          "type": "string"
+        },
+        "format": {
+          "description": "meter: text beside the bar, with {value}.",
+          "type": "string"
+        },
+        "from": {
+          "description": "A mod's value to show, as <mod>.<value>.",
+          "type": "string"
+        },
+        "group_separator": {
+          "description": "collapsible list: what splits group from row. Default tab.",
+          "type": "string"
+        },
+        "height": {
+          "description": "list, text: minimum height in pixels.",
+          "type": "integer"
+        },
+        "hide_empty": {
+          "description": "list, apps: hide the results while there are none.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Name of the value, used as {id} and SPOT_VALUE_<ID>.",
+          "type": "string"
+        },
+        "include": {
+          "description": "A file below this one's folder whose [[items]] stand here; the entry has no other key.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text shown with the item.",
+          "type": "string"
+        },
+        "labels": {
+          "description": "segmented: what each option shows.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "look": {
+          "description": "switch: how it looks. Default \"switch\".",
+          "enum": [
+            "switch",
+            "button",
+            "checkbox"
+          ],
+          "type": "string"
+        },
+        "match": {
+          "description": "list: how searching matches. Default \"contains\" (\"smart\" for apps).",
+          "enum": [
+            "contains",
+            "smart"
+          ],
+          "type": "string"
+        },
+        "max": {
+          "description": "scale, meter: highest value. Default 100.",
+          "type": "number"
+        },
+        "min": {
+          "description": "scale, meter: lowest value. Default 0.",
+          "type": "number"
+        },
+        "multi": {
+          "description": "list: several rows can be selected.",
+          "type": "boolean"
+        },
+        "off": {
+          "description": "toggle, switch: the value when off. Default \"false\".",
+          "type": "string"
+        },
+        "on": {
+          "description": "toggle, switch: the value when on. Default \"true\".",
+          "type": "string"
+        },
+        "on_change": {
+          "description": "A command that applies a new value ({value}); the dialog stays open.",
+          "type": "string"
+        },
+        "options": {
+          "description": "The choices of a select, list or segmented control.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parse": {
+          "description": "list: a parser mod for what run prints.",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "A regular expression the value must match.",
+          "type": "string"
+        },
+        "placeholder": {
+          "description": "Grey text in an empty field or search box.",
+          "type": "string"
+        },
+        "query": {
+          "description": "list, apps: text the search box starts with.",
+          "type": "string"
+        },
+        "required": {
+          "description": "The value must not be empty.",
+          "type": "boolean"
+        },
+        "run": {
+          "description": "list: a command whose output lines are the rows.",
+          "type": "string"
+        },
+        "separator": {
+          "description": "list with multi or check: joins the chosen values. Default newline.",
+          "type": "string"
+        },
+        "state": {
+          "description": "A command printing the current value of a live control.",
+          "type": "string"
+        },
+        "stdin": {
+          "description": "list: read the rows from standard input, one per line.",
+          "type": "boolean"
+        },
+        "step": {
+          "description": "scale: step. Default 1.",
+          "type": "number"
+        },
+        "switches": {
+          "description": "list: rows are \"LABEL<tab>KEY<tab>on|off\"; rows with a state are switches.",
+          "type": "boolean"
+        },
+        "tiles": {
+          "description": "The tiles of a tiles item.",
+          "items": {
+            "$ref": "#/definitions/Tile"
+          },
+          "type": "array"
+        },
+        "timeout": {
+          "description": "Milliseconds a control's command may take. Default 10000.",
+          "type": "integer"
+        },
+        "type": {
+          "description": "What kind of item this is.",
+          "enum": [
+            "field",
+            "password",
+            "text",
+            "select",
+            "list",
+            "apps",
+            "tiles",
+            "toggle",
+            "scale",
+            "switch",
+            "button",
+            "segmented",
+            "separator",
+            "meter"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Tile": {
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "description": "A mod's request a flip makes.",
+          "type": "string"
+        },
+        "class": {
+          "description": "CSS classes of this tile.",
+          "type": "string"
+        },
+        "from": {
+          "description": "A mod's value that says on or off.",
+          "type": "string"
+        },
+        "icon": {
+          "description": "Large text above the label, such as a glyph or emoji.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text of the tile.",
+          "type": "string"
+        },
+        "on_change": {
+          "description": "A command that applies {value} when the tile is flipped.",
+          "type": "string"
+        },
+        "state": {
+          "description": "A command printing on or off.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The item's value when this tile is picked.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "items": {
+      "description": "The things in the dialog, top to bottom.",
+      "items": {
+        "$ref": "#/definitions/Item"
+      },
+      "type": "array"
+    }
+  },
+  "title": "spot dialog: an included file with items",
+  "type": "object"
+}

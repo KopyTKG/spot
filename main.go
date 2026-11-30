@@ -187,6 +187,15 @@ func main() {
 	for _, w := range config.UnknownKeys(data) {
 		fmt.Fprintf(os.Stderr, "spot: %s: warning: %s\n", cfgPath, w)
 	}
+	for _, f := range cfg.Files { // a misspelling is as likely in an included file
+		part, err := config.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		for _, w := range config.UnknownKeys(part) {
+			fmt.Fprintf(os.Stderr, "spot: %s: warning: %s\n", f, w)
+		}
+	}
 	if page != "" && cfg.Pages[page] == nil {
 		failDialog(cfgPath, "%s has no page %q", cfgPath, page)
 	}

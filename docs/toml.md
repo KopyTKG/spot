@@ -28,6 +28,7 @@ For a single commented file with every key and its default, see
 - [Window](#window)
 - [`[opacity]`](#opacity)
 - [`[back]`](#back)
+- [Parts in files of their own](#parts-in-files-of-their-own)
 - [Items](#items)
   - [Common keys](#common-keys)
   - [`field`](#field) · [`password`](#password) · [`text`](#text) · [`select`](#select)
@@ -199,6 +200,27 @@ Backspace only goes back when it could not be deleting text: on tiles, a list,
 or a search box that is already empty. In a field, password or text area it
 stays an ordinary edit key. Esc is unchanged and still closes the dialog (exit
 status 1, and no command is run).
+
+## Parts in files of their own
+
+An `[[items]]` entry that only says `include` is replaced by the items of that file, right there:
+
+```toml
+[[items]]
+type = "field"
+id   = "name"
+
+[[items]]
+include = "parts/network.toml"   # its items appear here; wildcards allowed, sorted
+
+[submit]
+stdout = "{name} {ssid}"         # ids from included files work as any other
+```
+
+`parts/network.toml` holds `[[items]]` only. It can include further files, named relative to
+itself, up to 5 deep. All of them lie below the folder of the dialog that is opened (links that lead
+outside it are refused), and a file cannot include itself. Menus take more pages with
+[`include`](#menus) at the top of the file.
 
 ## Items
 

@@ -65,6 +65,7 @@ type Opacity struct {
 }
 
 type Item struct {
+	Include     string // a file whose items stand here; the entry has no other key
 	Type        string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter
 	ID          string
 	Label       string
@@ -190,6 +191,9 @@ func ParseConfigAt(path string, data []byte, env func(string) (string, bool)) (*
 		return nil, menuHint(data, err)
 	}
 	if err := cfg.include(path); err != nil {
+		return nil, err
+	}
+	if err := cfg.includeItems(path); err != nil {
 		return nil, err
 	}
 	if err := cfg.meantAsMenu(data); err != nil {
