@@ -82,6 +82,9 @@ func parseSwitchRows(item *config.Item, lines []string) *switchRows {
 func modRows(rows []config.Row) *switchRows {
 	s := newRowSet()
 	for _, row := range rows {
+		if row.Heading { // a menu's; in a list it would be picked as a row
+			continue
+		}
 		r := &switchRow{key: row.Key, icon: row.Icon}
 		s.icons = s.icons || row.Icon != ""
 		if row.State != nil {

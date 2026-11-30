@@ -1,0 +1,45 @@
+# Included by ../demo.toml: headings, switch rows, hidden search words, confirm.
+# Nothing real is changed: ../demo.sh keeps pretend settings.
+
+[page.parts]
+title = "Headings, switches, confirm"
+
+[[page.parts.entry]]
+heading = "Switch rows: Enter flips, the menu stays"
+
+[[page.parts.entry]]
+label     = "\uf186  Night light"
+state     = "./demo.sh get night off"
+on_change = "./demo.sh set night {value}"
+on        = "on"
+off       = "off"
+
+[[page.parts.entry]]
+label     = "\uf023  Auto lock"
+state     = "./demo.sh get lock on"
+on_change = "./demo.sh set lock {value}"
+look      = "checkbox"
+on        = "on"
+off       = "off"
+
+[[page.parts.entry]]
+label     = "\uf131  Mute"
+state     = "./demo.sh get mute off"
+on_change = "./demo.sh set mute {value}"
+look      = "button"
+on        = "on"
+off       = "off"
+
+[[page.parts.entry]]
+label     = "\uf071  Cannot be read"
+state     = "./demo.sh broken"
+on_change = "true"
+
+[[page.parts.entry]]
+heading = "Asked first, and found by other words"
+
+[[page.parts.entry]]
+label    = "\uf1f8  Remove"
+keywords = "uninstall delete"      # not shown: try searching "uninstall"
+confirm  = "Really remove it? (Nothing happens, this is a demo.)"
+exec     = "true"

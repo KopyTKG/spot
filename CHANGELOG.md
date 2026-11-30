@@ -5,6 +5,8 @@ AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [
 
 ## 0.10.5 — unreleased
 
+- **Menus:** section headings, switch rows (`switch`, `button` or `checkbox` look), hidden search
+  `keywords`, and `confirm`. A mod's page can give headings and switch rows, never a command.
 - **Actions:** `[actions]` sets, used by `actions = "name"` on items, tiles, menu entries and pages.
   Right click, Menu key, Shift+F10 or a shortcut of their own. Dialogs can `include` files of them.
 - **Mouse:** hovering a meter shows its exact number; a tile or control is dimmed while its change

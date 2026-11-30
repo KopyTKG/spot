@@ -137,6 +137,9 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-busy` | A control, tile or row whose command is running (dimmed unless your CSS says otherwise) |
 | `.spot-actions-popup` | The menu of [actions](toml.md#actions): style its `> contents` and `> arrow` |
 | `.spot-action`, `.spot-action-key` | One action and its shortcut; the chosen one has `.spot-cursor` |
+| `.spot-action-question` | The question of `confirm` |
+| `.spot-heading` | A section heading of a menu |
+| `.spot-menu-row`, `.spot-menu-switch` | A menu row, and the switch of one that has it (the row also has `.spot-on`, `.spot-unknown`, `.spot-busy`) |
 | `.spot-invalid` | Added to an item's input when `required` / `pattern` fails |
 | `.spot-item-error` | An item's `error` message |
 | `.spot-error` | Failed `exec` message (`on_error = "show"`) |

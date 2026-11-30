@@ -5,6 +5,10 @@
     "Action": {
       "additionalProperties": false,
       "properties": {
+        "confirm": {
+          "description": "A question asked before it is done.",
+          "type": "string"
+        },
         "exec": {
           "description": "Run a command; the thing acted on is in $SPOT_VALUE and $SPOT_LABEL.",
           "type": "string"
@@ -170,16 +174,49 @@
           "description": "exec: the command's dialog gets a Back to this page.",
           "type": "boolean"
         },
+        "confirm": {
+          "description": "A question asked before exec, terminal or open.",
+          "type": "string"
+        },
         "exec": {
           "description": "Close the menu and run a command.",
+          "type": "string"
+        },
+        "heading": {
+          "description": "The title of a section; the entry is nothing else.",
           "type": "string"
         },
         "hold": {
           "description": "terminal: wait for Enter before it closes.",
           "type": "boolean"
         },
+        "keywords": {
+          "description": "Words a search finds the entry by; not shown.",
+          "type": "string"
+        },
         "label": {
           "description": "Text of the row; a leading glyph is its icon.",
+          "type": "string"
+        },
+        "look": {
+          "description": "Switch: how it looks. Default \"switch\".",
+          "enum": [
+            "switch",
+            "button",
+            "checkbox"
+          ],
+          "type": "string"
+        },
+        "off": {
+          "description": "Switch: the value when off. Default \"false\".",
+          "type": "string"
+        },
+        "on": {
+          "description": "Switch: the value when on. Default \"true\".",
+          "type": "string"
+        },
+        "on_change": {
+          "description": "Switch: a command that applies {value}; the menu stays.",
           "type": "string"
         },
         "open": {
@@ -188,6 +225,10 @@
         },
         "page": {
           "description": "Go to this page.",
+          "type": "string"
+        },
+        "state": {
+          "description": "Switch: a command printing on or off.",
           "type": "string"
         },
         "terminal": {

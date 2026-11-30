@@ -26,6 +26,15 @@ type menuRow struct {
 	page  string      // the page it is on
 	below []string    // pages between the one shown and that one, for a search hit
 	given *config.Row // a row a mod gave; the page says what picking it does
+	at    int         // which of the page's entries it is
+}
+
+// heading is the title of a section; nothing can be done with it.
+func (r menuRow) heading() bool {
+	if r.given != nil {
+		return r.given.Heading
+	}
+	return r.entry.Heading != ""
 }
 
 // menuStep is a page left behind, the row to come back to, and the key that
@@ -54,6 +63,7 @@ type menu struct {
 	query   string // what rows were made for
 	picked  string // the key picked on the page before, for a page with group
 	sources map[source]*fetched
+	best    int // the row a search would pick
 }
 
 // newMenu builds a menu: one list whose pages are swapped in place. page, when
@@ -123,16 +133,21 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	selection := gtk.NewSingleSelection(model)
 	var rowItems []*gtk.ListItem
 	var onRow func(gtk.Widgetter, *gtk.ListItem) // set once the action menu exists
+	var drawRow func(*gtk.ListItem)              // set once there are rows to draw
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		if li, ok := obj.Cast().(*gtk.ListItem); ok {
 			lbl := gtk.NewLabel("")
 			lbl.AddCSSClass("spot-list-row")
 			lbl.SetXAlign(0)
-			li.SetChild(lbl)
+			lbl.SetHExpand(true)
+			box := gtk.NewBox(gtk.OrientationHorizontal, 12)
+			box.AddCSSClass("spot-menu-row")
+			box.Append(lbl)
+			li.SetChild(box)
+			rowItems = append(rowItems, li)
 			if len(cfg.Actions) > 0 {
-				rowItems = append(rowItems, li)
-				onRow(lbl, li)
+				onRow(box, li)
 			}
 		}
 	}))
@@ -141,11 +156,14 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if !ok {
 			return
 		}
-		lbl, ok := li.Child().(*gtk.Label)
+		box, ok := li.Child().(*gtk.Box)
 		so, ok2 := li.Item().Cast().(*gtk.StringObject)
-		if ok && ok2 {
-			lbl.SetText(so.String())
+		if !ok || !ok2 {
+			return
 		}
+		lbl := box.FirstChild().(*gtk.Label)
+		lbl.SetText(so.String())
+		drawRow(li)
 	}))
 	lv := gtk.NewListView(selection, &factory.ListItemFactory)
 	lv.AddCSSClass("spot-list")
@@ -191,12 +209,44 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	runner := &actionRunner{d: d, cfg: cfg, env: env, dir: dir,
 		end: func() { end(result{submitted: true, then: thenNothing}) }}
 	acts := newActionMenu(d, root, runner.run)
+	switches := &menuSwitches{d: d, cfg: cfg, env: env, dir: dir, mods: mods, states: map[switchKey]*menuSwitch{}}
+	// drawRow shows a row as what it is: a heading, a switch, or neither.
+	drawRow = func(li *gtk.ListItem) {
+		box, ok := li.Child().(*gtk.Box)
+		i := int(li.Position())
+		if !ok || i < 0 || i >= len(m.rows) {
+			return
+		}
+		r := m.rows[i]
+		lbl := box.FirstChild().(*gtk.Label)
+		classOn(lbl, "spot-heading", r.heading())
+		li.SetSelectable(!r.heading())
+		li.SetActivatable(!r.heading())
+		if old := lbl.NextSibling(); old != nil {
+			box.Remove(old)
+		}
+		switches.classes(box, r)
+		if switches.is(r) {
+			box.Append(switches.mark(r))
+		}
+	}
+	rowWidget := func(i int) gtk.Widgetter {
+		for _, li := range rowItems {
+			if c := li.Child(); c != nil && int(li.Position()) == i && gtk.BaseWidget(c).Mapped() {
+				return c
+			}
+		}
+		return nil
+	}
 	// targetAt is the row at i, if it has actions.
 	targetAt := func(i int) (target, bool) {
 		if i < 0 || i >= len(m.rows) {
 			return target{}, false
 		}
 		r := m.rows[i]
+		if r.heading() {
+			return target{}, false
+		}
 		p := cfg.Pages[r.page]
 		set := r.entry.Actions
 		if set == "" {
@@ -235,15 +285,21 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		}
 		if grid.on {
 			t.at = grid.tiles[i]
-		}
-		for _, li := range rowItems {
-			if c := li.Child(); !grid.on && c != nil && int(li.Position()) == i && gtk.BaseWidget(c).Mapped() {
-				t.at = c
-			}
+		} else if w := rowWidget(i); w != nil {
+			t.at = w
 		}
 		return t, true
 	}
+	grid.rows = func(i int) menuRow { return m.rows[i] }
 	grid.made = func(tile *gtk.FlowBoxChild, i int) {
+		if i < len(m.rows) && switches.is(m.rows[i]) {
+			state := gtk.NewLabel("")
+			state.AddCSSClass("spot-tile-state")
+			tile.Child().(*gtk.Box).Append(state)
+			switches.classes(tile, m.rows[i])
+			grid.states[i] = state
+			grid.label(i, switches)
+		}
 		acts.right(tile, func() (target, bool) {
 			grid.choose(i)
 			return targetAt(i)
@@ -286,8 +342,14 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		for i, r := range m.rows {
 			texts[i] = r.text
 		}
+		if sel == 0 && strings.TrimSpace(m.query) != "" {
+			sel = m.best
+		}
 		if sel < 0 || sel >= len(texts) {
 			sel = 0
+		}
+		for sel < len(m.rows)-1 && m.rows[sel].heading() {
+			sel++
 		}
 		cols := cfg.PageColumns(m.page)
 		grid.on = cols > 1 && strings.TrimSpace(m.query) == ""
@@ -303,8 +365,12 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			if len(texts) > 0 {
 				selection.SetSelected(uint(sel))
 				lv.ScrollTo(uint(sel), gtk.ListScrollFocus|gtk.ListScrollSelect, nil)
+				if sel == 1 && m.rows[0].heading() { // its heading stays in sight
+					scrolled.VAdjustment().SetValue(0)
+				}
 			}
 		}
+		switches.read(m.rows)
 		title := cfg.PageTitle(m.page)
 		deeper := len(m.history) > 0 || back != nil
 		plain.SetText(title)
@@ -314,6 +380,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}
 	enter := func(page, picked string, sel int) {
 		m.page, m.picked = page, picked
+		switches.forget()
 		search.SetText("")
 		want(sel)
 		show(sel)
@@ -347,10 +414,14 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if grid.on {
 			i = grid.at
 		}
-		if i < 0 || i >= len(m.rows) {
+		if i < 0 || i >= len(m.rows) || m.rows[i].heading() {
 			return
 		}
 		r := m.rows[i]
+		if switches.is(r) {
+			switches.flip(r, func() []menuRow { return m.rows })
+			return
+		}
 		var given []string // a mod's row, for the command, in its environment
 		if r.given != nil {
 			p := cfg.Pages[r.page]
@@ -403,15 +474,78 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			enter(at, "", 0)
 			return
 		}
-		cmd, runEnv := menuCommand(cfg, path, r, env, given)
-		// Close first: what runs may want the keyboard or the screen. One that
-		// opens a dialog with a Back here gets the window handed over.
-		then := thenNothing
-		if r.entry.Back {
-			then = thenDialog
+		perform := func() {
+			cmd, runEnv := menuCommand(cfg, path, r, env, given)
+			// Close first: what runs may want the keyboard or the screen. One that
+			// opens a dialog with a Back here gets the window handed over.
+			then := thenNothing
+			if r.entry.Back {
+				then = thenDialog
+			}
+			end(result{submitted: true, then: then})
+			launcher.SpawnDetached(cmd, runEnv, dir)
 		}
-		end(result{submitted: true, then: then})
-		launcher.SpawnDetached(cmd, runEnv, dir)
+		if r.entry.Confirm != "" {
+			var at gtk.Widgetter
+			if grid.on {
+				at = grid.tiles[i]
+			} else if w := rowWidget(i); w != nil {
+				at = w
+			}
+			// Where it cannot be asked, it is not done.
+			acts.ask(r.entry.Confirm, at, perform)
+			return
+		}
+		perform()
+	}
+
+	switches.say = say
+	switches.redraw = func() {
+		if grid.on {
+			for i, tile := range grid.tiles {
+				if i < len(m.rows) && switches.is(m.rows[i]) {
+					switches.classes(tile, m.rows[i])
+					grid.label(i, switches)
+				}
+			}
+			return
+		}
+		for _, li := range rowItems {
+			if li.Item() != nil {
+				drawRow(li)
+			}
+		}
+	}
+	switches.refetch = func() {
+		p := cfg.Pages[m.page]
+		sel := int(selection.Selected())
+		if grid.on {
+			sel = grid.at
+		}
+		delete(m.sources, source{p.From, p.Run, p.Parse})
+		want(sel)
+	}
+	// step moves the selection, past headings.
+	step := func(by int) {
+		n := len(m.rows)
+		if n == 0 {
+			return
+		}
+		i := max(0, min(n-1, int(selection.Selected())+by))
+		one := 1
+		if by < 0 {
+			one = -1
+		}
+		for i >= 0 && i < n && m.rows[i].heading() {
+			i += one
+		}
+		if i < 0 || i >= n {
+			if i < 0 { // up to the heading above the first row
+				scrolled.VAdjustment().SetValue(0)
+			}
+			return
+		}
+		moveSelection(selection, lv, i-int(selection.Selected()))
 	}
 
 	d.hook(btn, btn.ConnectClicked(goBack))
@@ -451,13 +585,13 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			activate()
 		case grid.on && grid.key(keyval, state, search.Text() == ""):
 		case keyval == gdk.KEY_Up || keyval == gdk.KEY_KP_Up:
-			moveSelection(selection, lv, -1)
+			step(-1)
 		case keyval == gdk.KEY_Down || keyval == gdk.KEY_KP_Down:
-			moveSelection(selection, lv, 1)
+			step(1)
 		case keyval == gdk.KEY_Page_Up:
-			moveSelection(selection, lv, -10)
+			step(-10)
 		case keyval == gdk.KEY_Page_Down:
-			moveSelection(selection, lv, 10)
+			step(10)
 		default:
 			return false
 		}
@@ -487,6 +621,7 @@ func (m *menu) find(query string) []menuRow {
 		// would be what an early Enter picks.
 		return nil
 	}
+	m.best = 0
 	if strings.TrimSpace(query) == "" {
 		return all
 	}
@@ -495,10 +630,31 @@ func (m *menu) find(query string) []menuRow {
 		score int
 	}
 	var near, far []hit
+	sections := slices.ContainsFunc(all, menuRow.heading)
+	var head *menuRow // of the section being looked at, until one under it matches
+	best := -1
 	for _, r := range all {
-		if s := match.SmartScore(r.text, query); s >= 0 {
-			near = append(near, hit{r, s})
+		if r.heading() {
+			head = &r
+			continue
 		}
+		s := match.SmartScore(r.text, query)
+		if s < 0 && r.entry.Keywords != "" { // words that are not shown count less
+			if s = match.SmartScore(r.entry.Keywords, query); s > 0 {
+				s /= 2
+			}
+		}
+		if s < 0 {
+			continue
+		}
+		if head != nil {
+			near = append(near, hit{*head, 0})
+			head = nil
+		}
+		if sections && s > best {
+			best, m.best = s, len(near)
+		}
+		near = append(near, hit{r, s})
 	}
 	// Breadth first, so that of equal hits the nearest comes first. A page
 	// reached twice, or that leads back, is looked at once.
@@ -528,23 +684,28 @@ func (m *menu) find(query string) []menuRow {
 		for _, name := range p.way {
 			crumbs = append(crumbs, config.WithoutIcon(m.cfg.PageTitle(name)))
 		}
-		for _, e := range m.cfg.Pages[p.page].Entry {
+		for at, e := range m.cfg.Pages[p.page].Entry {
+			if e.Heading != "" {
+				continue
+			}
 			name := config.WithoutIcon(e.Label)
 			// A hit on the entry's own name beats one that needs the way too.
 			score := match.SmartScore(name, query)
 			if score >= 0 {
 				score += 10000
-			} else if score = match.SmartScore(strings.Join(crumbs, " ")+" "+name, query); score < 0 {
+			} else if score = match.SmartScore(strings.Join(crumbs, " ")+" "+name+" "+e.Keywords, query); score < 0 {
 				continue
 			}
 			text := iconOf(e.Label) + strings.Join(append(slices.Clone(crumbs), name), " › ")
-			far = append(far, hit{menuRow{text: text, entry: e, page: p.page, below: p.way}, score})
+			far = append(far, hit{menuRow{text: text, entry: e, page: p.page, below: p.way, at: at}, score})
 		}
 		follow(m.cfg.Pages[p.page].Entry, p.way)
 	}
 	var rows []menuRow
-	for _, hits := range [][]hit{near, far} {
-		sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
+	for n, hits := range [][]hit{near, far} {
+		if n != 0 || !sections { // under headings the rows keep their places
+			sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
+		}
 		for _, h := range hits {
 			rows = append(rows, h.row)
 		}
@@ -567,11 +728,15 @@ func (m *menu) here() (rows []menuRow, ready bool) {
 			if p.Group && m.picked != "" && r.Group != m.picked {
 				continue
 			}
-			rows = append(rows, menuRow{text: r.Label, page: m.page, given: &f.rows[i]})
+			rows = append(rows, menuRow{text: r.Label, page: m.page, given: &f.rows[i], at: -1})
 		}
 	}
-	for _, e := range p.Entry {
-		rows = append(rows, menuRow{text: e.Label, entry: e, page: m.page})
+	for at, e := range p.Entry {
+		text := e.Label
+		if e.Heading != "" {
+			text = e.Heading
+		}
+		rows = append(rows, menuRow{text: text, entry: e, page: m.page, at: at})
 	}
 	return rows, true
 }

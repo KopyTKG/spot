@@ -76,6 +76,17 @@ type Entry struct {
 	Hold     bool   // terminal only: wait for Enter before the terminal closes
 	Back     bool   // exec only: the command's dialog gets a Back to this page
 	Actions  string // the name of a set in [actions], instead of the page's
+
+	Heading  string // the title of a section; the entry is nothing else
+	Keywords string // words a search finds the entry by, not shown
+	Confirm  string // a question asked before exec, terminal or open
+
+	// A switch: Enter flips it and the menu stays.
+	State    string  // command printing on or off
+	OnChange string  `toml:"on_change"` // command that applies {value}
+	Look     string  // "switch" (default) | "button" | "checkbox"
+	On       *string // the value when on (default "true")
+	Off      *string // the value when off (default "false")
 }
 
 const (
@@ -265,6 +276,17 @@ func (c *Config) checkMenu() error {
 		entries += len(p.Entry)
 		for i, e := range p.Entry {
 			where := fmt.Sprintf("page %q, entry %d", name, i+1)
+			if e.Heading != "" {
+				switch {
+				case e != (Entry{Heading: e.Heading}):
+					return fmt.Errorf("%s: a heading takes no other keys", where)
+				case strings.ContainsAny(e.Heading, "\n\r"):
+					return fmt.Errorf("%s: a heading is one line", where)
+				case c.PageColumns(name) > 1:
+					return fmt.Errorf("%s: headings are for pages shown as a list (columns = 1)", where)
+				}
+				continue
+			}
 			if strings.TrimSpace(e.Label) == "" {
 				return fmt.Errorf("%s: no label", where)
 			}
@@ -272,13 +294,23 @@ func (c *Config) checkMenu() error {
 				return fmt.Errorf("%s: a label is one line", where)
 			}
 			actions := 0
-			for _, a := range []string{e.Page, e.Exec, e.Terminal, e.Open} {
+			for _, a := range []string{e.Page, e.Exec, e.Terminal, e.Open, e.State + e.OnChange} {
 				if a != "" {
 					actions++
 				}
 			}
 			if actions != 1 {
-				return fmt.Errorf("%s (%q): wants exactly one of page, exec, terminal, open", where, WithoutIcon(e.Label))
+				return fmt.Errorf("%s (%q): wants exactly one of page, exec, terminal, open, or state with on_change", where, WithoutIcon(e.Label))
+			}
+			switch {
+			case (e.State == "") != (e.OnChange == ""):
+				return fmt.Errorf("%s: a switch needs both state and on_change", where)
+			case e.State == "" && (e.Look != "" || e.On != nil || e.Off != nil):
+				return fmt.Errorf("%s: look, on and off go with a switch", where)
+			case e.Look != "" && e.Look != "switch" && e.Look != "button" && e.Look != "checkbox":
+				return fmt.Errorf("%s: look: unknown %q (want \"switch\", \"button\" or \"checkbox\")", where, e.Look)
+			case e.Confirm != "" && e.Exec == "" && e.Terminal == "" && e.Open == "":
+				return fmt.Errorf("%s: confirm goes with exec, terminal or open", where)
 			}
 			if e.Page != "" && c.Pages[e.Page] == nil {
 				return fmt.Errorf("%s: there is no page %q", where, e.Page)

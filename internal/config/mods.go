@@ -31,6 +31,7 @@ type Row struct {
 	Group      string // a menu: which pick on the page before it belongs to
 	Icon       string // a name from the icon theme, never a file
 	State      *bool  // a switch row
+	Heading    bool   // a menu: the title of a section, nothing to pick
 }
 
 // themeIcon is a name an icon theme can hold. A path is not one: a mod's rows
@@ -241,6 +242,9 @@ func Rows(raw json.RawMessage) ([]Row, error) {
 			}
 			if g, ok := x["group"].(string); ok {
 				r.Group = g
+			}
+			if h, ok := x["heading"].(bool); ok && h {
+				r.Heading, r.State = true, nil
 			}
 		default:
 			return nil, fmt.Errorf("row %d is not a text or a record", i+1)

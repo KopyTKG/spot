@@ -240,6 +240,7 @@ Key of an action | |
 `label` | its text
 `exec`, `terminal`, `open` | exactly one: run a command, run it in a terminal, open a file or URL
 `hold` | `terminal`: wait for Enter before it closes
+`confirm` | a question asked first
 `stay` | `exec`: keep the dialog open, show an error under it, and read its states again. The rows of a list are not read again
 `key` | `ctrl+` or `alt+` with a letter, digit, `delete` or `enter`; or `F1` to `F12`
 
@@ -984,6 +985,40 @@ box
 
 Every value is a string, except a `multi` list, which is an array of strings.
 `_active` is always present (empty when there are no tiles).
+
+### Headings, switches, search words, confirm
+
+```toml
+[[page.system.entry]]
+heading = "Toggles"                      # a title; the arrows pass it by
+
+[[page.system.entry]]
+label     = "Night light"
+state     = "pgrep -x hyprsunset >/dev/null && echo on || echo off"
+on_change = "night-light {value}"        # "true" or "false", unless on / off say otherwise
+look      = "switch"                     # "switch" | "button" | "checkbox"
+
+[[page.system.entry]]
+label    = "Remove"
+keywords = "uninstall delete"            # found by these, which are not shown
+page     = "remove"
+
+[[page.system.entry]]
+label   = "Reboot"
+exec    = "systemctl reboot"
+confirm = "Reboot now?"
+```
+
+- **`heading`** is an entry of its own, with no other keys, on pages shown as a list. In a search it
+  shows only above entries that match, and the entries keep their order under it.
+- **A switch** is an entry with `state` and `on_change`. Enter flips it and the menu stays, with the
+  search and the selection. The state is read when the page is shown and again after a flip; one that
+  cannot be read shows `…` and is not changed on a guess.
+- **`confirm`** asks before `exec`, `terminal` or `open`. *Cancel* is chosen to begin with, so
+  Enter twice does nothing. [Actions](#actions) take `confirm` too.
+- A page fed by a mod can give `"heading": true` rows, and switch rows (`"state": true`) when the
+  page has `call`: flipping one calls `<mod>.<request>(key, "true"|"false")` and asks for the rows
+  again. A mod never gives a command.
 
 ## Environment overrides
 

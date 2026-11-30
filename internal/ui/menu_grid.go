@@ -20,6 +20,8 @@ type menuGrid struct {
 	tiles    []*gtk.FlowBoxChild
 	cols, at int
 	made     func(*gtk.FlowBoxChild, int) // told of each new tile
+	rows     func(int) menuRow
+	states   map[int]*gtk.Label // "On" / "Off" of the tiles that switch
 }
 
 func newMenuGrid(height int) *menuGrid {
@@ -44,6 +46,7 @@ func (g *menuGrid) fill(labels []string, cols int) {
 		g.flow.Remove(t)
 	}
 	g.tiles, g.cols, g.at = nil, max(cols, 1), 0
+	g.states = map[int]*gtk.Label{}
 	if len(labels) == 0 {
 		return
 	}
@@ -130,4 +133,20 @@ func (g *menuGrid) key(keyval uint, state gdk.ModifierType, empty bool) bool {
 		return false
 	}
 	return true
+}
+
+// label writes where the switch of tile i stands.
+func (g *menuGrid) label(i int, s *menuSwitches) {
+	state, r := g.states[i], g.rows(i)
+	if state == nil {
+		return
+	}
+	switch on, known, _ := s.position(r); {
+	case !known:
+		state.SetText("…")
+	case on:
+		state.SetText("On")
+	default:
+		state.SetText("Off")
+	}
 }

@@ -38,5 +38,9 @@ label = "  Menu pages"
 page = 'pages'
 
 [[page.main.entry]]
+label = "  Headings, switches, confirm"
+page = 'parts'
+
+[[page.main.entry]]
 label = "  Documentation"
 open = 'https://github.com/KopyTKG/spot/blob/main/docs/toml.md'

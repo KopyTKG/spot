@@ -24,6 +24,9 @@ type target struct {
 	outside      bool // the value is from a command, a mod or stdin
 	allowDash    bool
 	at           gtk.Widgetter // what the menu points at
+
+	question string // set when the menu asks before doing yes
+	yes      func()
 }
 
 type actionMenu struct {
@@ -79,6 +82,14 @@ func (a *actionMenu) open(t target, x, y int) {
 	box := gtk.NewBox(gtk.OrientationVertical, 2)
 	box.AddCSSClass("spot-actions")
 	a.rows = nil
+	if t.question != "" {
+		q := gtk.NewLabel(t.question)
+		q.AddCSSClass("spot-action-question")
+		q.SetXAlign(0)
+		q.SetWrap(true)
+		q.SetMaxWidthChars(36)
+		box.Append(q)
+	}
 	for i, act := range t.set {
 		line := gtk.NewBox(gtk.OrientationHorizontal, 24)
 		name := gtk.NewLabel(act.Label)
@@ -151,7 +162,28 @@ func (a *actionMenu) pick(i int) {
 	}
 	act, t := a.shown.set[i], a.shown
 	a.close()
+	if t.question != "" {
+		if i == 1 {
+			t.yes()
+		}
+		return
+	}
+	a.do(act, t)
+}
+
+// do runs an action, asking first when it says so.
+func (a *actionMenu) do(act config.Action, t target) {
+	if act.Confirm != "" {
+		a.ask(act.Confirm, t.at, func() { a.run(act, t) })
+		return
+	}
 	a.run(act, t)
+}
+
+// ask asks before yes is done. "Cancel" is what is chosen to begin with, so
+// that Enter twice does nothing; where it cannot be asked, nothing is done.
+func (a *actionMenu) ask(question string, at gtk.Widgetter, yes func()) {
+	a.openAt(target{set: []config.Action{{Label: "Cancel"}, {Label: "Yes"}}, question: question, yes: yes, at: at})
 }
 
 // pressed reports whether the key is the one of the shortcut.
@@ -211,7 +243,7 @@ func (a *actionMenu) key(keyval uint, state gdk.ModifierType, focus gtk.Widgette
 	}
 	for _, act := range t.set {
 		if act.Key != "" && pressed(act.Key, keyval, state) {
-			a.run(act, t)
+			a.do(act, t)
 			return true
 		}
 	}

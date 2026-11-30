@@ -52,7 +52,7 @@ func (s *Shell) Init() {
 	// The chosen action must show over the GTK theme, which styles buttons; a
 	// config's CSS is still above this.
 	actions := gtk.NewCSSProvider()
-	actions.LoadFromString(".spot-action.spot-cursor { background: alpha(currentColor, 0.15); }\n.spot-action-key { opacity: 0.6; font-size: smaller; }")
+	actions.LoadFromString(".spot-action.spot-cursor { background: alpha(currentColor, 0.15); }\n.spot-action-key { opacity: 0.6; font-size: smaller; }\n.spot-action-question { padding: 6px 10px; }\n.spot-heading { opacity: 0.6; font-size: smaller; font-weight: bold; padding-top: 6px; }")
 	gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), actions, uint(gtk.STYLE_PROVIDER_PRIORITY_SETTINGS))
 
 	win := gtk.NewApplicationWindow(s.app)

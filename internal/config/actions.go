@@ -21,6 +21,7 @@ type Action struct {
 	Hold     bool   // terminal only: wait for Enter before the terminal closes
 	Stay     bool   // exec only: the dialog stays open and reads its states again
 	Key      string // a shortcut, such as "ctrl+d"
+	Confirm  string // a question asked first
 }
 
 // Shortcut is a Key taken apart. Name is the keyboard's name of the key.

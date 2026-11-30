@@ -69,3 +69,7 @@
 .spot-actions-popup > contents { padding: 4px; border-radius: 10px; }
 .spot-action { min-height: 26px; padding: 2px 10px; color: #e7e5e4; }
 .spot-action.spot-cursor, .spot-action:hover { background: #3a3531; }
+
+/* Menus: section headings and switch rows. */
+.spot-heading { color: #a8a29e; }
+.spot-menu-switch.spot-switch-button { min-height: 20px; padding: 0 10px; }

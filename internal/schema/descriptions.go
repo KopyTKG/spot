@@ -2,6 +2,15 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"Action.confirm":                "A question asked before it is done.",
+	"Entry.heading":                 "The title of a section; the entry is nothing else.",
+	"Entry.keywords":                "Words a search finds the entry by; not shown.",
+	"Entry.confirm":                 "A question asked before exec, terminal or open.",
+	"Entry.state":                   "Switch: a command printing on or off.",
+	"Entry.on_change":               "Switch: a command that applies {value}; the menu stays.",
+	"Entry.look":                    "Switch: how it looks. Default \"switch\".",
+	"Entry.on":                      "Switch: the value when on. Default \"true\".",
+	"Entry.off":                     "Switch: the value when off. Default \"false\".",
 	"Config.actions":                "Named sets of actions, used by actions = \"name\": [actions] name = [ { label = \"…\", exec = \"…\" } ].",
 	"Action.label":                  "Text of the action.",
 	"Action.exec":                   "Run a command; the thing acted on is in $SPOT_VALUE and $SPOT_LABEL.",
@@ -181,6 +190,7 @@ var descriptions = map[string]string{
 
 // values are the keys that take only these.
 var values = map[string][]string{
+	"Entry.look":      {"switch", "button", "checkbox"},
 	"Config.keyboard": {"exclusive", "on-demand", "ondemand", "none"},
 	"Item.type":       {"field", "password", "text", "select", "list", "apps", "tiles", "toggle", "scale", "switch", "button", "segmented", "separator", "meter"},
 	"Item.match":      {"contains", "smart"},
