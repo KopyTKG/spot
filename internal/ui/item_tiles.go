@@ -24,6 +24,12 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 	flow.SetHomogeneous(true)
 
 	tiles := item.Tiles
+	// current = "default" badges the tile the dialog starts on, which default_run
+	// may have found out; unless a tile really has that value.
+	current := item.Current
+	if current == "default" && !slices.ContainsFunc(tiles, func(t config.Tile) bool { return t.Value == "default" }) {
+		current = item.DefaultString()
+	}
 	children := make([]*gtk.FlowBoxChild, len(tiles))
 	picks := make([]*gtk.Label, len(tiles)) // "●" marker, shown on the picked tile
 	flips := make([]func(), len(tiles))     // of the tiles that switch something; else nil
@@ -53,7 +59,7 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 		tileBox.Append(pick)
 		picks[i] = pick
 
-		isCurrent := item.Current != "" && tl.Value == item.Current
+		isCurrent := current != "" && tl.Value == current
 		if isCurrent {
 			badge := gtk.NewLabel("● active")
 			badge.AddCSSClass("spot-tile-badge")

@@ -71,7 +71,7 @@ var descriptions = map[string]string{
 	"Item.height":                   "list, text: minimum height in pixels.",
 	"Item.columns":                  "tiles: most tiles in a row. Default 3.",
 	"Item.tiles":                    "The tiles of a tiles item.",
-	"Item.current":                  "tiles: value of the tile that is the live setting.",
+	"Item.current":                  "tiles: value of the tile that is the live setting, badged as active; \"default\" badges the starting one (see default_run).",
 	"Item.multi":                    "list: several rows can be selected.",
 	"Item.check":                    "list, apps with sources: a tick box on every row; ticks stay while searching.",
 	"Item.match":                    "list: how searching matches. Default \"contains\" (\"smart\" for apps).",

@@ -38,7 +38,7 @@
           "type": "integer"
         },
         "current": {
-          "description": "tiles: value of the tile that is the live setting.",
+          "description": "tiles: value of the tile that is the live setting, badged as active; \"default\" badges the starting one (see default_run).",
           "type": "string"
         },
         "default": {

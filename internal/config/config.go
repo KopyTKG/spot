@@ -78,7 +78,7 @@ type Item struct {
 	Height       int      // list, text: min content height in px
 	Columns      int      // tiles: max children per row (default 3)
 	Tiles        []Tile   // tiles: per-tile icon/label/value
-	Current      string   // tiles: value of the tile marked as the live setting (.spot-active)
+	Current      string   // tiles: value of the tile marked as the live setting (.spot-active); "default": the starting one
 	Multi        bool     // list: allow several rows to be selected
 	Check        bool     // list, apps with sources: tick several rows; ticks stay while searching
 	Match        string   // list: "contains" (default) | "smart" (see smartScore)

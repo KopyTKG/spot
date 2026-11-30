@@ -528,7 +528,7 @@ it, picks it **and submits the whole dialog**, unless the tile [switches somethi
 |-----|---------|-------------|
 | `columns` | `3` | Tiles per row |
 | `default` | first tile | `value` of the tile selected initially |
-| `current` | none | `value` of the tile that is the live setting (say, the power profile in use). It gets a persistent `● active` badge and the `.spot-active` class, whatever is selected. `SPOT_CURRENT_<ID>` sets it from a script |
+| `current` | none | `value` of the tile that is the live setting (say, the power profile in use). It gets a persistent `● active` badge and the `.spot-active` class, whatever is selected. `SPOT_CURRENT_<ID>` sets it from a script. `"default"` badges the tile the dialog starts on, so `default_run` can both pick and mark the current setting |
 
 Each tile is an `[[items.tiles]]` table:
 
