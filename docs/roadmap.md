@@ -146,6 +146,7 @@ Not tied to a release above:
 | 0.10.6 | Menu switches stay in sight beside long labels; a meter tooltip without a repeated number |
 | 0.10.7 | Two-line list rows (`details`); long rows end in an ellipsis |
 | 0.10.8 | `$SPOT_CONFIG_DIR` for commands of a config, `default_run` |
+| 0.10.9 | `dialog` on menu entries and tiles: another config in the same window |
 
 ## Not planned
 
