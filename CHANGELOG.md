@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## 0.10.11 — unreleased
+## 0.10.11 — 2026-11-30
 
 - A menu's hidden `keywords` match whole words and their beginnings only, no longer letters
   scattered over them.

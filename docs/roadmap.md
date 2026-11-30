@@ -148,6 +148,7 @@ Not tied to a release above:
 | 0.10.8 | `$SPOT_CONFIG_DIR` for commands of a config, `default_run` |
 | 0.10.9 | `dialog` on menu entries and tiles: another config in the same window |
 | 0.10.10 | Open with: `rank = "mime"` orders applications for `$SPOT_TARGET` |
+| 0.10.11 | Menu `keywords` match words, not scattered letters |
 
 ## Not planned
 
