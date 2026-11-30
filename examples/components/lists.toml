@@ -21,8 +21,8 @@ match    = "smart"
 switches = true
 height   = 150
 options  = ["Nightlight\tnight\toff", "Auto lock\tlock\ton", "Display…\tdisplay"]
-state    = "for n in night lock; do printf '%s\\t%s\\n' $n \"$(./demo.sh get $n off)\"; done"
-on_change = "./demo.sh set {key} {value}"
+state    = "for n in night lock; do printf '%s\\t%s\\n' $n \"$(\"$SPOT_CONFIG_DIR/demo.sh\" get $n off)\"; done"
+on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set {key} {value}"
 
 [[items]]
 type        = "list"

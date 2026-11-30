@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/capture"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -28,6 +30,9 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", req.Config, err)
 	}
+
+	// Every command of the config can find what lies beside it.
+	req.Env = withConfigDir(req.Env, req.Config)
 
 	if req.Page != "" && cfg.Pages[req.Page] == nil {
 		return nil, fmt.Errorf("%s has no page %q", req.Config, req.Page)
@@ -172,4 +177,22 @@ func output(cmd string, env []string, dir string, limit time.Duration) ([]byte, 
 		return nil, err
 	}
 	return out.Bytes(), nil
+}
+
+// ConfigDirVar names the folder of the config that was opened.
+const ConfigDirVar = "SPOT_CONFIG_DIR"
+
+// withConfigDir sets it, links followed as for include, and drops what was
+// inherited: a dialog opened by another one has a folder of its own. A config
+// that is no file (spot <(generate)) has none.
+func withConfigDir(env []string, path string) []string {
+	out := slices.DeleteFunc(slices.Clone(env), func(kv string) bool { return strings.HasPrefix(kv, ConfigDirVar+"=") })
+	if st, err := os.Stat(path); err != nil || !st.Mode().IsRegular() || !filepath.IsAbs(path) {
+		return out
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return out
+	}
+	return append(out, ConfigDirVar+"="+dir)
 }

@@ -29,6 +29,7 @@ For a single commented file with every key and its default, see
 - [`[opacity]`](#opacity)
 - [`[back]`](#back)
 - [Actions](#actions)
+- [The config's folder](#the-configs-folder)
 - [Parts in files of their own](#parts-in-files-of-their-own)
 - [Items](#items)
   - [Common keys](#common-keys)
@@ -251,6 +252,20 @@ entries). A meter has actions on right click only, since the keyboard does not s
 Only your config defines actions: rows from a command or a mod cannot add or change one. Share a
 set between dialogs with `include = ["actions/*.toml"]` at the top; such a file holds `[actions]`
 and `[page.*]` tables only.
+
+## The config's folder
+
+Commands run in the folder `spot` was called from, not the config's. `$SPOT_CONFIG_DIR` is the
+folder of the config that was opened (links followed), so a setup can be cloned anywhere and still
+find its own scripts:
+
+```toml
+state = '"$SPOT_CONFIG_DIR/quick.sh" state wifi'
+exec  = 'spot "$SPOT_CONFIG_DIR/other.toml"'
+```
+
+Every command of a dialog or menu has it, terminal entries too. A config that is not a file
+(`spot <(generate)`) has none.
 
 ## Parts in files of their own
 

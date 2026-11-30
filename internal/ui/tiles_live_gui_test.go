@@ -250,7 +250,8 @@ func TestComponentDemos(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := append(os.Environ(), "XDG_RUNTIME_DIR="+t.TempDir())
+	// SPOT_CONFIG_DIR is what opening the file would set.
+	env := append(os.Environ(), "XDG_RUNTIME_DIR="+t.TempDir(), "SPOT_CONFIG_DIR="+dir)
 	files, _ := filepath.Glob(dir + "/*.toml")
 	if len(files) != 5 {
 		t.Fatalf("%d demos", len(files))

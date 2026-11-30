@@ -781,6 +781,12 @@ func menuCommand(cfg *config.Config, path string, r menuRow, env, given []string
 		}
 		// A terminal may not pass its caller's environment on (one started by a
 		// session service does not), so the row is set inside it too.
+		// The config's folder goes in the same way.
+		for _, kv := range env {
+			if strings.HasPrefix(kv, scheduler.ConfigDirVar+"=") {
+				given = append(slices.Clip(given), kv)
+			}
+		}
 		run := "sh -c "
 		if len(given) > 0 {
 			run = "env "

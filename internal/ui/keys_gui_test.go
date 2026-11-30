@@ -37,7 +37,7 @@ func inWindow(t *testing.T, toml, dir string) *keyed {
 	if err != nil {
 		t.Fatal(err)
 	}
-	k := &keyed{t: t, d: newDialog(cfg, append(os.Environ(), "XDG_RUNTIME_DIR="+t.TempDir()), dir, nil, nil)}
+	k := &keyed{t: t, d: newDialog(cfg, append(os.Environ(), "XDG_RUNTIME_DIR="+t.TempDir(), "SPOT_CONFIG_DIR="+dir), dir, nil, nil)}
 	k.d.finish = func(result) { k.ended++ }
 	k.win = gtk.NewWindow()
 	k.win.SetChild(k.d.root)

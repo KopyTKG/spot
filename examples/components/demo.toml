@@ -1,7 +1,7 @@
-# A menu that opens a demo of every component. Run it from this folder, so that
-# its commands find their neighbours:
+# A menu that opens a demo of every component. Its commands find their
+# neighbours through $SPOT_CONFIG_DIR, so it runs from anywhere (spot >= 0.10.8):
 #
-#   cd examples/components && spot demo.toml
+#   spot examples/components/demo.toml
 
 width   = 380
 style   = "style.css"
@@ -15,22 +15,22 @@ height      = 320
 
 [[page.main.entry]]
 label = "  Tiles that switch, and meters"
-exec = 'spot toggles.toml'
+exec = 'spot "$SPOT_CONFIG_DIR/toggles.toml"'
 back = true
 
 [[page.main.entry]]
 label = "  Controls that apply at once"
-exec = 'spot controls.toml'
+exec = 'spot "$SPOT_CONFIG_DIR/controls.toml"'
 back = true
 
 [[page.main.entry]]
 label = "  Lists"
-exec = 'spot lists.toml'
+exec = 'spot "$SPOT_CONFIG_DIR/lists.toml"'
 back = true
 
 [[page.main.entry]]
 label = "  A form"
-exec = 'spot form.toml'
+exec = 'spot "$SPOT_CONFIG_DIR/form.toml"'
 back = true
 
 [[page.main.entry]]

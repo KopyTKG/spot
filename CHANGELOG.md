@@ -3,6 +3,11 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.8 — unreleased
+
+- **`$SPOT_CONFIG_DIR`:** commands of a config can find the files beside it, wherever `spot` was
+  called from. The component demos now run from anywhere.
+
 ## 0.10.7 — 2026-11-30
 
 - **Two-line rows:** `details = true` on a list shows `NAME<tab>DETAIL` as a name with the detail

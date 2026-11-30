@@ -9,30 +9,30 @@ heading = "Switch rows: Enter flips, the menu stays"
 
 [[page.parts.entry]]
 label     = "\uf186  Night light"
-state     = "./demo.sh get night off"
-on_change = "./demo.sh set night {value}"
+state     = "\"$SPOT_CONFIG_DIR/demo.sh\" get night off"
+on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set night {value}"
 on        = "on"
 off       = "off"
 
 [[page.parts.entry]]
 label     = "\uf023  Auto lock"
-state     = "./demo.sh get lock on"
-on_change = "./demo.sh set lock {value}"
+state     = "\"$SPOT_CONFIG_DIR/demo.sh\" get lock on"
+on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set lock {value}"
 look      = "checkbox"
 on        = "on"
 off       = "off"
 
 [[page.parts.entry]]
 label     = "\uf131  Mute"
-state     = "./demo.sh get mute off"
-on_change = "./demo.sh set mute {value}"
+state     = "\"$SPOT_CONFIG_DIR/demo.sh\" get mute off"
+on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set mute {value}"
 look      = "button"
 on        = "on"
 off       = "off"
 
 [[page.parts.entry]]
 label     = "\uf071  Cannot be read"
-state     = "./demo.sh broken"
+state     = "\"$SPOT_CONFIG_DIR/demo.sh\" broken"
 on_change = "true"
 
 [[page.parts.entry]]
