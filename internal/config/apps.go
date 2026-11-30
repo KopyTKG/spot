@@ -11,6 +11,7 @@ type AppsConfig struct {
 	IconSizeSel int           `toml:"icon_size_selected"` // icon size of the selected row (default: icon_size)
 	MaxResults  int           `toml:"max_results"`        // 0 = all
 	Frecency    *bool         `toml:"frecency"`           // rank by how often / recently launched (default true)
+	Rank        string        `toml:"rank"`               // "mime": order by what can open $SPOT_TARGET
 	Launch      AppsLaunch    `toml:"launch"`
 	Override    []AppOverride `toml:"override"`
 }

@@ -56,5 +56,6 @@ window switcher, a password dialog for `sudo` / `ssh`), each with its config. Se
 | File | Shows |
 |------|-------|
 | [`daemon.toml`](daemon.toml) | The daemon's own settings (socket, log, timing), every key with its default; not a dialog |
+| [`open-with.toml`](open-with.toml) | Pick the application for a file or URL (`$SPOT_TARGET`): the default, then what fits, then the rest; Ctrl+D sets the default |
 | [`theme.css`](theme.css) | A complete theme: every widget, validation and error states, the launcher rows |
 | [`demo/`](demo/) | A guided tour: `./examples/demo/demo.sh` walks through a form with every input widget, tiles, a stdin list and a failing `exec` |

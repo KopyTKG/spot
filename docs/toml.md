@@ -809,6 +809,21 @@ command = "uwsm-app -- firefox --new-window"
 
 Example: [`examples/launcher.toml`](../examples/launcher.toml).
 
+### Open with
+
+With `rank = "mime"` in `[apps]` and a file or URL in `$SPOT_TARGET`, the list is ordered for it:
+the current default (marked *Default*), then **Recommended** (applications whose `MimeType=` names the
+type, or one the type is a kind of, and those you picked for it before), then **Other
+applications**. Typing searches all of them as one list. Enter opens the target with the pick.
+
+`spot` asks `xdg-mime` for the type and the default as the dialog opens; a caller may name the type
+itself with `$SPOT_MIME`. [Actions](#actions) have `$SPOT_MIME` and `$SPOT_MIME_DEFAULT` too, so
+*Set as default* is one line; after a `stay` action the default is asked again and the mark moves.
+What else can be done with the file (a command of your own, making it executable) is likewise an
+action you write: spot does not do it by itself. See
+[`examples/open-with.toml`](../examples/open-with.toml). Classes: `.spot-app-default`,
+`.spot-app-recent`, `.spot-heading`.
+
 ## `[[sources]]`
 
 > The guide, with ready-made calculator, file, web-search and run sources, is [`launcher.md`](launcher.md#sources).

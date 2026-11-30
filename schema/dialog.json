@@ -113,6 +113,13 @@
           },
           "type": "array"
         },
+        "rank": {
+          "description": "\"mime\": with $SPOT_TARGET, order by what can open it: default, recommended, others.",
+          "enum": [
+            "mime"
+          ],
+          "type": "string"
+        },
         "show_comment": {
           "description": "Show each application's comment. Default true.",
           "type": "boolean"

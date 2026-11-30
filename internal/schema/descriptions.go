@@ -2,6 +2,7 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"AppsConfig.rank":               "\"mime\": with $SPOT_TARGET, order by what can open it: default, recommended, others.",
 	"Entry.dialog":                  "Show another config in this window (no second process), with Back to here.",
 	"Tile.dialog":                   "Picking the tile shows another config, with Back to here.",
 	"Item.default_run":              "A command whose output is the value to start with; run when the dialog opens.",
@@ -194,6 +195,7 @@ var descriptions = map[string]string{
 
 // values are the keys that take only these.
 var values = map[string][]string{
+	"AppsConfig.rank": {"mime"},
 	"Entry.look":      {"switch", "button", "checkbox"},
 	"Config.keyboard": {"exclusive", "on-demand", "ondemand", "none"},
 	"Item.type":       {"field", "password", "text", "select", "list", "apps", "tiles", "toggle", "scale", "switch", "button", "segmented", "separator", "meter"},

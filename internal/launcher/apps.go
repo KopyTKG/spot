@@ -722,6 +722,7 @@ type Results struct {
 	Cfg     *config.AppsConfig
 	apps    []*AppEntry
 	frec    *frecencyStore
+	open    *opener // rank = "mime" with a target: nil otherwise
 	byLine  map[string]*AppEntry
 	Home    string
 	nowFunc func() time.Time
@@ -733,6 +734,9 @@ func NewResults(c *config.AppsConfig, sources []config.SourceConfig, env func(st
 	r.sources = sources
 	if c.UsesFrecency() {
 		r.frec = openFrecency(frecencyPath(env, home))
+	}
+	if c != nil && c.Rank == "mime" {
+		r.open = newOpener(env, home)
 	}
 	return r
 }
@@ -747,7 +751,24 @@ func (r *Results) lines(query string) []string {
 	ranked := rankApps(r.apps, query, r.frec, r.nowFunc(), max)
 	r.byLine = make(map[string]*AppEntry, len(ranked))
 	out := make([]string, 0, len(ranked))
+	// With a target and nothing typed, the list is in groups. A search is one
+	// list, best first, so that Enter takes the best.
+	var before map[string]string // the heading that goes before an app
+	if r.open != nil && strings.TrimSpace(query) == "" {
+		def, fit, rest := r.open.groups(ranked, r.frec, r.nowFunc())
+		before = map[string]string{}
+		if len(fit) > 0 {
+			before[fit[0].ID] = "Recommended"
+		}
+		if len(rest) > 0 && len(def)+len(fit) > 0 {
+			before[rest[0].ID] = "Other applications"
+		}
+		ranked = append(append(def, fit...), rest...)
+	}
 	for _, e := range ranked {
+		if h := before[e.ID]; h != "" {
+			out = append(out, headingMark+h)
+		}
 		line := appLine(e, r.Cfg.CommentShown())
 		if _, dup := r.byLine[line]; dup {
 			line += "  (" + e.ID + ")"
@@ -779,6 +800,9 @@ func (r *Results) Launch(e *AppEntry, callerEnv []string, callerDir string) {
 	SpawnDetached(spec.cmd, env, dir)
 	if r.Cfg.UsesFrecency() {
 		r.frec.bump(e.ID, r.nowFunc())
+		if r.open != nil {
+			r.frec.bump(mimeKey(r.open.mime, e.ID), r.nowFunc())
+		}
 	}
 }
 
@@ -919,4 +943,25 @@ func (r *Results) Chosen() []sourceRow {
 		return []sourceRow{*row}
 	}
 	return nil
+}
+
+// IsDefault reports whether e is what opens the target now; Fits whether it says
+// it can open it.
+func (r *Results) IsDefault(e *AppEntry) bool { return r.open != nil && e.ID == r.open.def }
+func (r *Results) Fits(e *AppEntry) bool      { return r.open != nil && r.open.distance(e) >= 0 }
+
+// Opening reports whether the list is ordered for a target.
+func (r *Results) Opening() bool { return r.open != nil }
+
+// SetDefault takes the default as it is now and gives the lines for query anew.
+// changed is false when it is the same as before.
+func (r *Results) SetDefault(file, query string) (lines []string, changed bool) {
+	if r.open == nil || r.Src != nil {
+		return nil, false
+	}
+	was := r.open.def
+	if r.open.setDefault(file); r.open.def == was {
+		return nil, false
+	}
+	return r.lines(query), true
 }

@@ -1,0 +1,32 @@
+# Open with: pick the application for a file or URL.
+#
+#   SPOT_TARGET=~/notes.md SPOT_FOOTER=~/notes.md spot open-with.toml
+#
+# The current default comes first, then the applications that say they can open
+# that type, then all the others. Enter opens; Ctrl+D (or a right click) makes
+# the highlighted one the default and stays. Needs xdg-utils (xdg-mime).
+
+title  = "Open with"
+width  = 640
+toggle = true
+
+[apps]
+rank = "mime"
+
+# The application is in $SPOT_VALUE (its desktop id), the type in $SPOT_MIME.
+[actions]
+app = [
+  { label = "Set as default", key = "ctrl+d", stay = true, exec = 'xdg-mime default "$SPOT_VALUE.desktop" "$SPOT_MIME"' },
+]
+
+[[items]]
+type        = "apps"
+id          = "app"
+actions     = "app"
+height      = 460
+placeholder = "Search applications…"
+
+# A script that only wants to know the choice adds:
+#
+#   [submit]
+#   stdout = "{app}"

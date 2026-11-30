@@ -3,6 +3,11 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.10 — unreleased
+
+- **Open with:** `[apps] rank = "mime"` orders the applications for `$SPOT_TARGET`: default,
+  recommended, others. See `examples/open-with.toml`.
+
 ## 0.10.9 — 2026-11-30
 
 - **`dialog = "other.toml"`** on a menu entry or a tile opens it in the same window: no second

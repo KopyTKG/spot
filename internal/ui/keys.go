@@ -2,9 +2,11 @@ package ui
 
 import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/launcher"
 )
 
 // keys is the dialog's key handler: it gets every press before the widgets do
@@ -220,6 +222,17 @@ func moveSelection(sel *gtk.SingleSelection, lv *gtk.ListView, delta int) {
 	} else if next >= n {
 		next = n - 1
 	}
+	// Headings are passed by.
+	step := 1
+	if delta < 0 {
+		step = -1
+	}
+	for next >= 0 && next < n && headingAt(model, next) {
+		next += step
+	}
+	if next < 0 || next >= n {
+		return
+	}
 	sel.SetSelected(uint(next))
 	if lv != nil {
 		lv.ScrollTo(uint(next), gtk.ListScrollFocus|gtk.ListScrollSelect, nil)
@@ -243,4 +256,13 @@ func backspaceGoesBack(focus gtk.Widgetter) bool {
 		// A *gtk.Text is the editable inside an entry; keep climbing to find which.
 	}
 	return true
+}
+
+func headingAt(model gio.ListModeller, i int) bool {
+	item := model.Item(uint(i))
+	if item == nil {
+		return false
+	}
+	so, ok := item.Cast().(*gtk.StringObject)
+	return ok && launcher.IsHeading(so.String())
 }

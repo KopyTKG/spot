@@ -2,7 +2,9 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"time"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -245,6 +247,19 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 					return
 				}
 			}
+			// A heading of a list ordered for a target.
+			heading := launcher.IsHeading(so.String())
+			li.SetSelectable(!heading)
+			li.SetActivatable(!heading)
+			classOn(name, "spot-heading", heading)
+			classOn(box, "spot-app-default", false)
+			classOn(box, "spot-app-recent", false)
+			if heading {
+				img.SetVisible(false)
+				name.SetText(launcher.Heading(so.String()))
+				comment.SetVisible(false)
+				return
+			}
 			img.SetVisible(true)
 			e := apps.EntryOf(so.String())
 			if e == nil { // not an app line: show it as it is
@@ -261,6 +276,16 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			name.SetText(e.Name)
 			comment.SetText(e.Comment)
 			comment.SetVisible(apps.Cfg.CommentShown() && e.Comment != "")
+			classOn(box, "spot-app-default", apps.IsDefault(e))
+			classOn(box, "spot-app-recent", !apps.IsDefault(e) && apps.Fits(e))
+			if apps.IsDefault(e) { // said in words too, whatever the theme
+				said := "Default"
+				if apps.Cfg.CommentShown() && e.Comment != "" {
+					said += "  ·  " + e.Comment
+				}
+				comment.SetText(said)
+				comment.SetVisible(true)
+			}
 			return
 		}
 		if sw != nil {
@@ -293,6 +318,13 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			return
 		}
 		lbl.SetText(so.String())
+		if apps != nil {
+			heading := launcher.IsHeading(so.String())
+			li.SetSelectable(!heading)
+			li.SetActivatable(!heading)
+			classOn(lbl, "spot-heading", heading)
+			lbl.SetText(launcher.Heading(so.String()))
+		}
 		if gs != nil {
 			lbl.RemoveCSSClass("spot-group-header")
 			lbl.RemoveCSSClass("spot-group-row")
@@ -436,9 +468,41 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		filt.Changed(gtk.FilterChangeDifferent)
 		if gs == nil && selection != nil && filterModel.NItems() > 0 {
 			selection.SetSelected(0)
+			if apps != nil {
+				moveSelection(selection, lv, 0) // past a heading
+			}
 		}
 	}))
 
+	// Ordered for a target, the default may change while open ("set as default"):
+	// it is asked again whenever states are.
+	if apps != nil && apps.Opening() {
+		first := true
+		b.refreshers = append(b.refreshers, func() {
+			if first { // known when the dialog was made
+				first = false
+				return
+			}
+			mime := launcher.EnvGetter(b.env)(launcher.MimeVar)
+			b.command("xdg-mime query default "+launcher.ShellQuote(mime), "", 3*time.Second, func(stdout, _ string, status int) {
+				if status != 0 && stdout == "" {
+					return
+				}
+				// The app that is highlighted stays so, wherever it moves to.
+				var on *launcher.AppEntry
+				if so, ok := selection.SelectedItem().Cast().(*gtk.StringObject); ok {
+					on = apps.EntryOf(so.String())
+				}
+				if lines, changed := apps.SetDefault(config.LastLine(stdout), query); changed {
+					model.Splice(0, model.NItems(), lines)
+					at := slices.IndexFunc(lines, func(line string) bool { return on != nil && apps.EntryOf(line) == on })
+					selection.SetSelected(uint(max(at, 0)))
+					moveSelection(selection, lv, 0)
+					lv.ScrollTo(selection.Selected(), gtk.ListScrollNone, nil)
+				}
+			})
+		})
+	}
 	if item.HideEmpty { // a bare search bar until there is something to list
 		scrolled.SetVisible(filterModel.NItems() > 0) // the model the list shows, after filtering
 		d.hook(filterModel, filterModel.ConnectItemsChanged(func(_, _, _ uint) { scrolled.SetVisible(filterModel.NItems() > 0) }))
@@ -570,6 +634,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		}
 		if apps != nil {
 			apps.Pick = func() int { return int(selection.Selected()) }
+			moveSelection(selection, lv, 0) // past a heading at the top
 		}
 	}
 

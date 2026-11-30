@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/launcher"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
 
@@ -55,6 +56,10 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 			}
 			it.Options = stdinLines(string(out))
 		}
+	}
+
+	if cfg.Apps != nil && cfg.Apps.Rank == "mime" {
+		req.Env = aboutTarget(req.Env, req.Dir)
 	}
 
 	// What an item starts with, where a command says. It is only ever a value.
@@ -213,4 +218,36 @@ func withConfigDir(env []string, path string) []string {
 		return out
 	}
 	return append(out, ConfigDirVar+"="+dir)
+}
+
+// aboutTarget finds out the type of $SPOT_TARGET and what opens it now, for the
+// order of the application list and for the config's actions. A caller may name
+// the type itself (SPOT_MIME).
+func aboutTarget(env []string, dir string) []string {
+	get := launcher.EnvGetter(env)
+	raw, mime := get(launcher.TargetVar), get(launcher.MimeVar)
+	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		return strings.HasPrefix(kv, launcher.MimeVar+"=") || strings.HasPrefix(kv, launcher.MimeDefaultVar+"=")
+	})
+	if raw == "" {
+		return env
+	}
+	ask := func(cmd string) string {
+		out, err := output(cmd, env, dir, 3*time.Second)
+		if err != nil {
+			return ""
+		}
+		return config.LastLine(string(out))
+	}
+	if mime == "" {
+		known, path := launcher.TypeWithoutLooking(raw, dir)
+		if mime = known; mime == "" && path != "" {
+			mime = ask("xdg-mime query filetype " + launcher.ShellQuote(path))
+		}
+	}
+	if mime == "" {
+		return env
+	}
+	env = append(env, launcher.MimeVar+"="+mime)
+	return append(env, launcher.MimeDefaultVar+"="+ask("xdg-mime query default "+launcher.ShellQuote(mime)))
 }

@@ -320,6 +320,9 @@ func (c *Config) validate() error {
 	if c.MarginTop < 0 || c.MarginBottom < 0 || c.MarginLeft < 0 || c.MarginRight < 0 {
 		return errors.New("margin_top, margin_bottom, margin_left and margin_right must not be negative (use offset_x / offset_y to shift)")
 	}
+	if c.Apps != nil && c.Apps.Rank != "" && c.Apps.Rank != "mime" {
+		return fmt.Errorf("apps.rank: unknown %q (want \"mime\")", c.Apps.Rank)
+	}
 	if c.Apps != nil && (c.Apps.IconSize < 0 || c.Apps.IconSizeSel < 0) {
 		return fmt.Errorf("apps.icon_size and apps.icon_size_selected must not be negative")
 	}
