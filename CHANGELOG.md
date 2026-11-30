@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.4 — 2026-11-30
+
+- **Tick several rows:** `check = true` on a list, or on `apps` with sources. Ticks stay while you
+  search; Enter acts on all of them.
+- Of several picked rows, each is checked for a leading dash, not only the first.
+
 ## 0.10.3 — 2026-11-30
 
 - **Rows from a command:** a list or a menu page with `run` and no `parse` shows one row per line, so a

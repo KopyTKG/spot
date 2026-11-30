@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -714,7 +715,8 @@ type Results struct {
 	SrcRows   []sourceRow
 	srcSeq    int // bumped whenever the query changes: a late result for an old one is dropped
 	SrcCancel context.CancelFunc
-	Pick      func() int // the selected position in the list (set by the dialog)
+	Pick      func() int  // the selected position in the list (set by the dialog)
+	ticked    []sourceRow // rows ticked (check), in the order they were; kept across searches
 
 	Paths   []string // the directories scanned (icons are looked up next to them)
 	Cfg     *config.AppsConfig
@@ -872,6 +874,49 @@ func (r *Results) PickedRow() *sourceRow {
 	}
 	if i := r.Pick(); i >= 0 && i < len(r.SrcRows) {
 		return &r.SrcRows[i]
+	}
+	return nil
+}
+
+func (r *Results) tickIndex(value string) int {
+	return slices.IndexFunc(r.ticked, func(x sourceRow) bool { return x.Value == value })
+}
+
+// Ticked reports whether the source row at pos is ticked.
+func (r *Results) Ticked(pos int) bool {
+	return r.Src != nil && pos >= 0 && pos < len(r.SrcRows) && r.tickIndex(r.SrcRows[pos].Value) >= 0
+}
+
+// Tick ticks or unticks the source row at pos.
+func (r *Results) Tick(pos int, on bool) {
+	if r.Src == nil || pos < 0 || pos >= len(r.SrcRows) {
+		return
+	}
+	row := r.SrcRows[pos]
+	switch i := r.tickIndex(row.Value); {
+	case on && i < 0:
+		r.ticked = append(r.ticked, row)
+	case !on && i >= 0:
+		r.ticked = slices.Delete(r.ticked, i, i+1)
+	}
+}
+
+// TickedValues are the ticked rows' values.
+func (r *Results) TickedValues() []string {
+	out := make([]string, len(r.ticked))
+	for i, row := range r.ticked {
+		out[i] = row.Value
+	}
+	return out
+}
+
+// Chosen is what Enter acts on: the ticked rows, else the selected one.
+func (r *Results) Chosen() []sourceRow {
+	if len(r.ticked) > 0 {
+		return slices.Clone(r.ticked)
+	}
+	if row := r.PickedRow(); row != nil {
+		return []sourceRow{*row}
 	}
 	return nil
 }

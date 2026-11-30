@@ -126,6 +126,17 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 				return true
 			}
 		}
+		// A list with check: Tab ticks the row and moves on, Space ticks it while
+		// the search is empty. Enter then acts on all that are ticked.
+		if b.check != nil && b.inList(focus) && state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 {
+			if keyval == gdk.KEY_Tab && b.check() {
+				moveSelection(b.listSelection, b.listView, 1)
+				return true
+			}
+			if keyval == gdk.KEY_space && backspaceGoesBack(focus) && b.check() {
+				return true
+			}
+		}
 		// Space flips a switch row too, as it does other switches. Only while the
 		// search is empty: in "ssh estab" it is part of what is typed.
 		if keyval == gdk.KEY_space && state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 &&

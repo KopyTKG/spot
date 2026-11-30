@@ -29,6 +29,7 @@ type   = "list"
 id     = "file"
 label  = "Rows from a command (run)"
 run    = "ls"
+check  = true      # Tab or Space ticks; ticks stay while you search
 height = 120
 
 [submit]

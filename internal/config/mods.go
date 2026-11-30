@@ -185,8 +185,18 @@ func (c *Config) checkStdinInExec() error {
 // LeadingDash is the item whose foreign value would be read as an option.
 func (c *Config) LeadingDash(values map[string]string) error {
 	for _, it := range c.Items {
-		if it.foreign() && !it.AllowLeadingDash && strings.HasPrefix(values[it.ID], "-") {
-			return fmt.Errorf("%s: %q starts with a dash and would be read as an option (allow_leading_dash = true if that is meant)", it.ID, values[it.ID])
+		if !it.foreign() || it.AllowLeadingDash {
+			continue
+		}
+		// Of several picked rows each one counts, not only the first.
+		several := []string{values[it.ID]}
+		if it.Multi || it.Check {
+			several = strings.Split(values[it.ID], it.JoinWith())
+		}
+		for _, v := range several {
+			if strings.HasPrefix(v, "-") {
+				return fmt.Errorf("%s: %q starts with a dash and would be read as an option (allow_leading_dash = true if that is meant)", it.ID, v)
+			}
 		}
 	}
 	return nil

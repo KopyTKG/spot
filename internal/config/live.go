@@ -35,6 +35,9 @@ func (it *Item) validateLive() error {
 			return fail("a button needs a label and exec or call")
 		}
 	}
+	if it.Check && (it.Type != "list" && it.Type != "apps" || it.Multi || it.Switches || it.Collapsible) {
+		return fail("check applies to a plain list or to apps with sources (not multi, switches or collapsible)")
+	}
 	if it.Switches && (it.Type != "list" || it.Multi || it.Collapsible) {
 		return fail("switches only applies to a plain list (not multi or collapsible)")
 	}

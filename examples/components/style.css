@@ -32,6 +32,8 @@
 .spot-list row:hover { background: rgba(245, 245, 244, 0.06); }
 .spot-button:hover, .spot-segment:hover, .spot-switch-button:hover { background: #3a3532; }
 
+.spot-checked { font-size: 9pt; color: #a8a29e; }
+
 /* The chosen tile of a menu grid. */
 .spot-menu-grid .spot-tile.spot-cursor { background: rgba(122, 162, 247, 0.16); }
 

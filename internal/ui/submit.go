@@ -48,17 +48,18 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 		// An apps list with no [submit] of its own launches the selected app.
 		if b.appsRes != nil && b.cfg.Submit.Exec == "" && b.cfg.Submit.Stdout == "" && b.cfg.Submit.Format == "" &&
 			b.cfg.Submit.Call == "" && b.cfg.Submit.Copy == "" {
-			if b.appsRes.Src != nil { // a source row: run its activate command
-				row := b.appsRes.PickedRow()
-				if row == nil {
+			if b.appsRes.Src != nil { // source rows: run the activate command
+				rows := b.appsRes.Chosen()
+				if len(rows) == 0 {
 					return
 				}
 				src := b.appsRes.Src
+				cmd, values, labels := launcher.ExpandChosen(src.Activate, rows, b.appsRes.SrcQuery)
 				if src.Activate == "" {
-					fmt.Fprintln(&d.out, row.Value)
+					fmt.Fprintln(&d.out, values)
 				} else {
-					senv := append(append([]string(nil), b.env...), "SPOT_VALUE="+row.Value, "SPOT_LABEL="+row.Label, "SPOT_QUERY="+b.appsRes.SrcQuery)
-					launcher.SpawnDetached(launcher.ExpandSource(src.Activate, *row, b.appsRes.SrcQuery), senv, b.dir)
+					senv := append(append([]string(nil), b.env...), "SPOT_VALUE="+values, "SPOT_LABEL="+labels, "SPOT_QUERY="+b.appsRes.SrcQuery)
+					launcher.SpawnDetached(cmd, senv, b.dir)
 				}
 				end(result{submitted: true})
 				return

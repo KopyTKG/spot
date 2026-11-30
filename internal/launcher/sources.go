@@ -86,6 +86,18 @@ func ExpandSource(tmpl string, row sourceRow, query string) string {
 	).Replace(tmpl)
 }
 
+// ExpandChosen fills an activate template for one or more rows: {value} and
+// {label} become each row's, quoted, one word after another.
+func ExpandChosen(tmpl string, rows []sourceRow, query string) (cmd, values, labels string) {
+	var qv, ql, v, l []string
+	for _, row := range rows {
+		qv, ql = append(qv, ShellQuote(row.Value)), append(ql, ShellQuote(row.Label))
+		v, l = append(v, row.Value), append(l, row.Label)
+	}
+	cmd = strings.NewReplacer("{value}", strings.Join(qv, " "), "{label}", strings.Join(ql, " "), "{query}", ShellQuote(query)).Replace(tmpl)
+	return cmd, strings.Join(v, "\n"), strings.Join(l, "\n")
+}
+
 // RunSource runs the source's command for query and returns its rows. The
 // command sees the caller's environment plus SPOT_QUERY and SPOT_SOURCE. A
 // non-zero exit is not an error (grep with no match exits 1): what it printed

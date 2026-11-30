@@ -17,6 +17,7 @@ type listKeys struct {
 	multiSearch   *gtk.SearchEntry     // multi-select list: Down moves into it
 	multiView     *gtk.ListView
 	groupToggle   func(delta int) bool // collapsible list: fold/unfold the selected group; false = not handled
+	check         func() bool          // list with check: tick the selected row
 	rowActivate   func() bool          // list with switches: flip the selected row; false = not a switch
 }
 

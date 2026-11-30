@@ -16,10 +16,10 @@ folder to start your own.
 |------|-------|
 | `toggles.toml` | tiles that switch, a plain tile, an unreadable state, per-tile classes, meters, a button |
 | `controls.toml` | `switch` in its three looks, `segmented`, live `scale`, `separator` |
-| `lists.toml` | switch rows in a list, groups that fold, rows from a command |
+| `lists.toml` | switch rows in a list, groups that fold, rows from a command with tick boxes |
 | `form.toml` | `field` with validation, `select`, multi `list`, `toggle`, `scale`, `text` |
 | `demo.toml`, `menu/` | menu pages, a page as a grid, Back, search into deeper pages, `include` |
 
-Needs spot 0.10.1 or newer; the grid page 0.10.2, the list from a command 0.10.3. Not shown here: the app launcher
+Needs spot 0.10.1 or newer; the grid page 0.10.2, the list from a command 0.10.3, its tick boxes 0.10.4. Not shown here: the app launcher
 ([`../launcher.toml`](../launcher.toml)), passwords ([`../password.toml`](../password.toml)) and
 [mods](../mods/).

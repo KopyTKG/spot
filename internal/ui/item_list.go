@@ -106,6 +106,15 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	if appRows {
 		ensureIconPaths(apps.Paths, apps.Home)
 	}
+	var ck *checks
+	if item.Check {
+		ck = b.newChecks()
+		if apps != nil { // rows of a source: ticks are kept by their value
+			ck.has = func(pos int, _ string) bool { return apps.Ticked(pos) }
+			ck.set = func(pos int, _ string, on bool) { apps.Tick(pos, on) }
+			ck.picked = apps.TickedValues
+		}
+	}
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		li, ok := obj.Cast().(*gtk.ListItem)
@@ -132,6 +141,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			comment.SetEllipsize(pango.EllipsizeEnd)
 			text.Append(name)
 			text.Append(comment)
+			if ck != nil {
+				box.Append(ck.box(li))
+			}
 			box.Append(img)
 			box.Append(text)
 			li.SetChild(box)
@@ -154,6 +166,14 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			li.SetChild(newSwitchRow(lbl))
 			return
 		}
+		if ck != nil {
+			box := gtk.NewBox(gtk.OrientationHorizontal, 10)
+			box.AddCSSClass("spot-check-row")
+			box.Append(ck.box(li))
+			box.Append(lbl)
+			li.SetChild(box)
+			return
+		}
 		li.SetChild(lbl)
 	}))
 	d.hook(factory, factory.ConnectBind(func(obj *coreglib.Object) {
@@ -167,7 +187,15 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			if !ok || !ok2 {
 				return
 			}
-			img := box.FirstChild().(*gtk.Image)
+			first := box.FirstChild()
+			if ck != nil {
+				if cb, ok := first.(*gtk.CheckButton); ok {
+					ck.show(cb, li)
+					cb.SetVisible(apps.Src != nil) // applications are not ticked
+					first = cb.NextSibling()
+				}
+			}
+			img := first.(*gtk.Image)
 			text := img.NextSibling().(*gtk.Box)
 			name := text.FirstChild().(*gtk.Label)
 			comment := name.NextSibling().(*gtk.Label)
@@ -210,7 +238,16 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			}
 			return
 		}
-		lbl, ok := li.Child().(*gtk.Label)
+		child := li.Child()
+		if ck != nil {
+			if box, ok := child.(*gtk.Box); ok {
+				if cb, ok := box.FirstChild().(*gtk.CheckButton); ok {
+					ck.show(cb, li)
+					child = cb.NextSibling()
+				}
+			}
+		}
+		lbl, ok := child.(*gtk.Label)
 		if !ok {
 			return
 		}
@@ -371,6 +408,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	}
 	row.Append(search)
 	row.Append(scrolled)
+	if ck != nil {
+		row.Append(ck.summary)
+	}
 	if item.Query != "" { // the search box starts with this text (a prefix, say)
 		search.SetText(item.Query)
 		search.SetPosition(-1)
@@ -444,6 +484,22 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			}
 		}
 		b.listSelection = selection
+		if ck != nil {
+			b.check = ck.key(selection)
+			if apps == nil { // what is ticked, else the selected row
+				one := b.values[item.ID]
+				b.multiValues[item.ID] = func() []string {
+					if picked := ck.picked(); len(picked) > 0 {
+						return picked
+					}
+					if v := one(); v != "" {
+						return []string{v}
+					}
+					return nil
+				}
+				b.values[item.ID] = func() string { return strings.Join(b.multiValues[item.ID](), item.JoinWith()) }
+			}
+		}
 		if apps != nil {
 			apps.Pick = func() int { return int(selection.Selected()) }
 		}
