@@ -39,6 +39,7 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 	row.Append(box)
 
 	c := &control{b: b, item: item, strict: true}
+	b.meterValue = func() string { return c.value }
 	c.read = func(out string) (string, bool) {
 		// "87%" is as good as "87".
 		v, ok := parseNumber(strings.TrimSpace(strings.TrimSuffix(config.LastLine(out), "%")))

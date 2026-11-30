@@ -5,6 +5,14 @@ width  = 420
 style  = "style.css"
 toggle = true
 
+# Right click a file, or press the Menu key or Shift+F10 on it. The file is in
+# $SPOT_VALUE: never pasted into a command.
+[actions]
+file = [
+  { label = "Open",      exec = 'xdg-open "$SPOT_VALUE"' },
+  { label = "Copy name", exec = 'printf %s "$SPOT_VALUE" | wl-copy', stay = true, key = "ctrl+y" },
+]
+
 [[items]]
 type     = "list"
 id       = "setting"
@@ -30,6 +38,7 @@ id     = "file"
 label  = "Rows from a command (run)"
 run    = "ls"
 check  = true      # Tab or Space ticks; ticks stay while you search
+actions = "file"
 height = 120
 
 [submit]

@@ -5,6 +5,10 @@
     "Item": {
       "additionalProperties": false,
       "properties": {
+        "actions": {
+          "description": "Name of a set in [actions], for a right click or the Menu key.",
+          "type": "string"
+        },
         "allow_leading_dash": {
           "description": "Let a value from a command or mod start with a dash.",
           "type": "boolean"
@@ -216,6 +220,10 @@
     "Tile": {
       "additionalProperties": false,
       "properties": {
+        "actions": {
+          "description": "Name of a set in [actions], instead of the item's.",
+          "type": "string"
+        },
         "call": {
           "description": "A mod's request a flip makes.",
           "type": "string"

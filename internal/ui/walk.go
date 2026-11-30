@@ -15,6 +15,8 @@ type stop struct {
 	kind  string
 	tiles *tileGroup // of a tiles item
 	list  *listKeys  // of a list
+
+	target func() (target, bool) // for its actions; nil without
 }
 
 // inList reports whether the keyboard is in a list, or nowhere in particular.

@@ -28,6 +28,7 @@ For a single commented file with every key and its default, see
 - [Window](#window)
 - [`[opacity]`](#opacity)
 - [`[back]`](#back)
+- [Actions](#actions)
 - [Parts in files of their own](#parts-in-files-of-their-own)
 - [Items](#items)
   - [Common keys](#common-keys)
@@ -200,6 +201,55 @@ Backspace only goes back when it could not be deleting text: on tiles, a list,
 or a search box that is already empty. In a field, password or text area it
 stays an ordinary edit key. Esc is unchanged and still closes the dialog (exit
 status 1, and no command is run).
+
+## Actions
+
+More than one thing to do with what is on screen. Name a set once under `[actions]`, then use it
+with `actions = "name"`:
+
+```toml
+[actions]
+network = [
+  { label = "Settings…", terminal = "nmtui" },
+  { label = "Forget",    exec = 'nmcli connection delete "$SPOT_VALUE"', key = "ctrl+d", stay = true },
+]
+
+[[items]]
+type    = "list"
+id      = "saved"
+run     = "nmcli -g NAME connection show"
+actions = "network"
+```
+
+A **right click**, the **Menu key** or **Shift+F10** opens the menu; arrows and Enter choose, Esc
+closes it. A `key` works with or without the menu.
+
+`actions` goes on | what is acted on | `$SPOT_VALUE`
+---|---|---
+a list or `apps` item | the row | the row (its key; the desktop id of an application)
+a tile, or a `tiles` item for all its tiles | the tile | its `value`
+any other item | the item | its value now
+a menu entry, or a `[page.*]` for its rows | the row | the entry's text; a mod row's key
+
+`$SPOT_LABEL` is the text shown. Neither is ever pasted into a command: write `"$SPOT_VALUE"`.
+A value from a command, a mod or standard input that starts with a dash is refused unless the item
+says `allow_leading_dash = true`.
+
+Key of an action | |
+---|---
+`label` | its text
+`exec`, `terminal`, `open` | exactly one: run a command, run it in a terminal, open a file or URL
+`hold` | `terminal`: wait for Enter before it closes
+`stay` | `exec`: keep the dialog open, show an error under it, and read its states again. The rows of a list are not read again
+`key` | `ctrl+` or `alt+` with a letter, digit, `delete` or `enter`; or `F1` to `F12`
+
+Without `stay` the dialog closes as with Esc: nothing is submitted (a menu exits 0, as for its
+entries). A meter has actions on right click only, since the keyboard does not stop on it. Not on
+`password`, `separator` or `multi` lists.
+
+Only your config defines actions: rows from a command or a mod cannot add or change one. Share a
+set between dialogs with `include = ["actions/*.toml"]` at the top; such a file holds `[actions]`
+and `[page.*]` tables only.
 
 ## Parts in files of their own
 

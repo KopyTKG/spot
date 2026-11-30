@@ -15,6 +15,9 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 		if d.busy || inPopup(focus) && keyval != gdk.KEY_Escape {
 			return false
 		}
+		if b.acts.key(keyval, state, focus) {
+			return true
+		}
 		if back != nil {
 			switch {
 			case keyval == gdk.KEY_Left && state&gdk.AltMask != 0:

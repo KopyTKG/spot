@@ -135,6 +135,8 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-control` | Every focusable switch, segment and button: style `:focus-visible` to see where the keyboard is |
 | `.spot-on` | A switch, segment or switch row that is on |
 | `.spot-busy` | A control, tile or row whose command is running (dimmed unless your CSS says otherwise) |
+| `.spot-actions-popup` | The menu of [actions](toml.md#actions): style its `> contents` and `> arrow` |
+| `.spot-action`, `.spot-action-key` | One action and its shortcut; the chosen one has `.spot-cursor` |
 | `.spot-invalid` | Added to an item's input when `required` / `pattern` fails |
 | `.spot-item-error` | An item's `error` message |
 | `.spot-error` | Failed `exec` message (`on_error = "show"`) |

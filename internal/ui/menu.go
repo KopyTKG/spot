@@ -121,6 +121,8 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}
 	model := gtk.NewStringList(nil)
 	selection := gtk.NewSingleSelection(model)
+	var rowItems []*gtk.ListItem
+	var onRow func(gtk.Widgetter, *gtk.ListItem) // set once the action menu exists
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		if li, ok := obj.Cast().(*gtk.ListItem); ok {
@@ -128,6 +130,10 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			lbl.AddCSSClass("spot-list-row")
 			lbl.SetXAlign(0)
 			li.SetChild(lbl)
+			if len(cfg.Actions) > 0 {
+				rowItems = append(rowItems, li)
+				onRow(lbl, li)
+			}
 		}
 	}))
 	d.hook(factory, factory.ConnectBind(func(obj *coreglib.Object) {
@@ -182,9 +188,66 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}
 	d.cancel = func() { end(result{}) }
 
+	runner := &actionRunner{d: d, cfg: cfg, env: env, dir: dir,
+		end: func() { end(result{submitted: true, then: thenNothing}) }}
+	acts := newActionMenu(d, root, runner.run)
+	// targetAt is the row at i, if it has actions.
+	targetAt := func(i int) (target, bool) {
+		if i < 0 || i >= len(m.rows) {
+			return target{}, false
+		}
+		r := m.rows[i]
+		p := cfg.Pages[r.page]
+		set := r.entry.Actions
+		if set == "" {
+			set = p.Actions
+		}
+		if set == "" {
+			return target{}, false
+		}
+		name := config.WithoutIcon(r.text)
+		t := target{label: name, value: name, set: cfg.Actions[set]}
+		if r.given != nil {
+			t.label, t.value, t.outside, t.allowDash = r.given.Label, r.given.Key, true, p.AllowLeadingDash
+		}
+		return t, true
+	}
+	onRow = func(w gtk.Widgetter, li *gtk.ListItem) {
+		acts.right(w, func() (target, bool) {
+			selection.SetSelected(li.Position())
+			return targetAt(int(li.Position()))
+		})
+	}
+
 	say := func(text string) {
 		problem.SetText(text)
 		problem.SetVisible(text != "")
+	}
+	runner.say = say
+	acts.current = func(gtk.Widgetter) (target, bool) {
+		i := int(selection.Selected())
+		if grid.on {
+			i = grid.at
+		}
+		t, ok := targetAt(i)
+		if !ok {
+			return t, false
+		}
+		if grid.on {
+			t.at = grid.tiles[i]
+		}
+		for _, li := range rowItems {
+			if c := li.Child(); !grid.on && c != nil && int(li.Position()) == i && gtk.BaseWidget(c).Mapped() {
+				t.at = c
+			}
+		}
+		return t, true
+	}
+	grid.made = func(tile *gtk.FlowBoxChild, i int) {
+		acts.right(tile, func() (target, bool) {
+			grid.choose(i)
+			return targetAt(i)
+		})
 	}
 	// show puts the rows for what is typed on screen, with row sel selected.
 	var show func(int)
@@ -373,6 +436,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	d.onKey = func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool {
 		if d.busy {
 			return false
+		}
+		if acts.key(keyval, state, focus) {
+			return true
 		}
 		switch {
 		case keyval == gdk.KEY_Escape:

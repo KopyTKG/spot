@@ -2,9 +2,47 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "Action": {
+      "additionalProperties": false,
+      "properties": {
+        "exec": {
+          "description": "Run a command; the thing acted on is in $SPOT_VALUE and $SPOT_LABEL.",
+          "type": "string"
+        },
+        "hold": {
+          "description": "terminal: wait for Enter before it closes.",
+          "type": "boolean"
+        },
+        "key": {
+          "description": "A shortcut, such as \"ctrl+d\" or \"F5\".",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text of the action.",
+          "type": "string"
+        },
+        "open": {
+          "description": "Open a file or URL.",
+          "type": "string"
+        },
+        "stay": {
+          "description": "exec: keep the dialog open and read its states again.",
+          "type": "boolean"
+        },
+        "terminal": {
+          "description": "The same, in a terminal.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Entry": {
       "additionalProperties": false,
       "properties": {
+        "actions": {
+          "description": "Name of a set in [actions], instead of the page's.",
+          "type": "string"
+        },
         "back": {
           "description": "exec: the command's dialog gets a Back to this page.",
           "type": "boolean"
@@ -39,6 +77,10 @@
     "Page": {
       "additionalProperties": false,
       "properties": {
+        "actions": {
+          "description": "Name of a set in [actions], for the rows of this page.",
+          "type": "string"
+        },
         "allow_leading_dash": {
           "description": "Let a row's value start with a dash.",
           "type": "boolean"
@@ -99,6 +141,16 @@
     }
   },
   "properties": {
+    "actions": {
+      "additionalProperties": {
+        "items": {
+          "$ref": "#/definitions/Action"
+        },
+        "type": "array"
+      },
+      "description": "Named sets of actions, used by actions = \"name\": [actions] name = [ { label = \"…\", exec = \"…\" } ].",
+      "type": "object"
+    },
     "page": {
       "additionalProperties": {
         "$ref": "#/definitions/Page"
@@ -107,6 +159,6 @@
       "type": "object"
     }
   },
-  "title": "spot menu: an included file with more pages",
+  "title": "spot: a file included at the top, with more pages or actions",
   "type": "object"
 }

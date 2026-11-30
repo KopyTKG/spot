@@ -2,6 +2,7 @@ package ui
 
 import (
 	"log"
+	"slices"
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
@@ -48,6 +49,10 @@ type builder struct {
 	end      func(result)      // set with it; a closing button calls it
 
 	stops []stop // the items the keyboard can walk between, top to bottom
+
+	acts       *actionMenu
+	itemTarget func() (target, bool) // of the item being built: what its actions act on
+	meterValue func() string
 
 	// live controls (see live.go)
 	refreshers []func()   // re-read each state
@@ -106,8 +111,14 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		log.Printf("unknown item type: %q (skipping)", item.Type)
 		return nil
 	}
+	of := b.itemTarget
+	b.itemTarget = nil
+	if of == nil && item.Actions != "" && item.Type != "tiles" {
+		of = b.wholeItem(item, row)
+		b.acts.right(row, of)
+	}
 	if item.Type != "meter" && item.Type != "separator" {
-		s := stop{row: row, kind: item.Type}
+		s := stop{row: row, kind: item.Type, target: of}
 		if len(b.nav.groups) > groups {
 			s.tiles = b.nav.groups[groups]
 			s.tiles.stop = len(b.stops)
@@ -136,4 +147,36 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		}
 	}
 	return row
+}
+
+// wholeItem is the target of an item that is one thing: its value now.
+func (b *builder) wholeItem(item config.Item, row *gtk.Box) func() (target, bool) {
+	meter := b.meterValue
+	return func() (target, bool) {
+		t := target{label: item.Label, set: b.cfg.Actions[item.Actions], outside: item.From != "", allowDash: item.AllowLeadingDash, at: row}
+		if get := b.values[item.ID]; get != nil {
+			t.value = get()
+		} else if item.Type == "meter" && meter != nil {
+			t.value = meter()
+		}
+		return t, true
+	}
+}
+
+// current is the thing the keyboard is on, if it has actions.
+func (b *builder) current(focus gtk.Widgetter) (target, bool) {
+	if g := b.nav.active; g != nil {
+		if i := b.nav.cur; i >= 0 && i < len(g.targets) && g.targets[i] != nil {
+			return g.targets[i]()
+		}
+		return target{}, false
+	}
+	i := b.stopOf(focus)
+	if i < 0 { // nowhere in particular: the list, if there is one
+		i = slices.IndexFunc(b.stops, func(s stop) bool { return s.list != nil })
+	}
+	if i < 0 || b.stops[i].target == nil {
+		return target{}, false
+	}
+	return b.stops[i].target()
 }

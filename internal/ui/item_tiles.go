@@ -27,6 +27,7 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 	children := make([]*gtk.FlowBoxChild, len(tiles))
 	picks := make([]*gtk.Label, len(tiles)) // "●" marker, shown on the picked tile
 	flips := make([]func(), len(tiles))     // of the tiles that switch something; else nil
+	targets := make([]func() (target, bool), len(tiles))
 	for i, tl := range tiles {
 		tileBox := gtk.NewBox(gtk.OrientationVertical, 6)
 		tileBox.AddCSSClass("spot-tile-body")
@@ -79,6 +80,16 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 			flips[i] = b.liveTile(item, tl, child, state)
 		}
 		child.SetChild(tileBox)
+		set := tl.Actions
+		if set == "" {
+			set = item.Actions
+		}
+		if set != "" {
+			targets[i] = func() (target, bool) {
+				return target{label: tl.Label, value: tl.Value, set: b.cfg.Actions[set], at: child}, true
+			}
+			b.acts.right(child, targets[i])
+		}
 		flow.Append(child)
 		children[i] = child
 	}
@@ -102,7 +113,7 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 		b.activeID = item.ID
 	}
 	itemID := item.ID
-	group := &tileGroup{id: itemID, flow: flow, children: children, cols: cols, flips: flips}
+	group := &tileGroup{id: itemID, flow: flow, children: children, cols: cols, flips: flips, targets: targets}
 	b.nav.groups = append(b.nav.groups, group)
 	markPicked := func() {
 		for i, c := range children {
@@ -215,6 +226,7 @@ type tileGroup struct {
 	children []*gtk.FlowBoxChild
 	cols     int
 	flips    []func()
+	targets  []func() (target, bool)
 	stop     int // which item of the dialog this is, among those the keyboard walks
 }
 

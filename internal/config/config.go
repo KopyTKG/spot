@@ -35,12 +35,13 @@ type Config struct {
 	Submit       Submit
 	Opacity      *Opacity
 	Back         *Back
-	Menu         *MenuConfig      // [menu]
-	Pages        map[string]*Page `toml:"page"` // [page.<name>]: the config is a menu
-	Include      []string         // files with more pages
-	Files        []string         `toml:"-"` // the files that were included
-	Apps         *AppsConfig      // [apps]: the application index and how apps are launched (type = "apps")
-	Sources      []SourceConfig   // [[sources]]: prefixes that hand the launcher's search to a command (see package launcher)
+	Menu         *MenuConfig         // [menu]
+	Pages        map[string]*Page    `toml:"page"` // [page.<name>]: the config is a menu
+	Include      []string            // files with more pages and actions
+	Actions      map[string][]Action // named sets, for actions = "name"
+	Files        []string            `toml:"-"` // the files that were included
+	Apps         *AppsConfig         // [apps]: the application index and how apps are launched (type = "apps")
+	Sources      []SourceConfig      // [[sources]]: prefixes that hand the launcher's search to a command (see package launcher)
 
 	// From SPOT_BACK: the caller wants a Back control, and what to run on it.
 	backEnv bool
@@ -112,6 +113,7 @@ type Item struct {
 	Run              string // list: a command whose output goes through parse
 	Parse            string // list: the parser for what run prints
 	AllowLeadingDash bool   `toml:"allow_leading_dash"`
+	Actions          string // the name of a set in [actions]
 	Rows             []Row  `toml:"-"` // what from or parse gave, before the dialog opens
 	Note             string `toml:"-"` // why it gave nothing, or something old
 
@@ -123,6 +125,8 @@ type Tile struct {
 	Label string
 	Value string // returned as the item's value when selected
 	Class string // CSS classes of this tile, beside spot-value-<value>
+
+	Actions string // the name of a set in [actions], instead of the item's
 
 	// A tile with a state shows whether something is on. With on_change (or
 	// call) picking it flips that, and the dialog stays open.
@@ -292,6 +296,9 @@ func (c *Config) validate() error {
 		}
 	}
 	if err := c.checkMenu(); err != nil {
+		return err
+	}
+	if err := c.checkActions(); err != nil {
 		return err
 	}
 	if err := ValidateSources(c.Sources); err != nil {

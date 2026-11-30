@@ -139,6 +139,20 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 		multiValues: map[string]func() []string{},
 		nav:         &tileNav{},
 	}
+	runner := &actionRunner{d: d, cfg: cfg, env: env, dir: dir,
+		say: func(why string) {
+			if why == "" {
+				b.report("", 0)
+			} else {
+				b.report(why, 1)
+			}
+		},
+		// As Esc does: running an action submits nothing.
+		end:   func() { b.end(result{}) },
+		after: b.refreshAll,
+	}
+	b.acts = newActionMenu(d, root, runner.run)
+	b.acts.current = b.current
 
 	for _, item := range cfg.Items {
 		if row := b.item(item); row != nil {

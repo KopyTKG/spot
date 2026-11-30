@@ -19,6 +19,7 @@ type menuGrid struct {
 	flow     *gtk.FlowBox
 	tiles    []*gtk.FlowBoxChild
 	cols, at int
+	made     func(*gtk.FlowBoxChild, int) // told of each new tile
 }
 
 func newMenuGrid(height int) *menuGrid {
@@ -48,7 +49,7 @@ func (g *menuGrid) fill(labels []string, cols int) {
 	}
 	g.flow.SetMinChildrenPerLine(uint(g.cols))
 	g.flow.SetMaxChildrenPerLine(uint(g.cols))
-	for _, label := range labels {
+	for i, label := range labels {
 		body := gtk.NewBox(gtk.OrientationVertical, 6)
 		body.AddCSSClass("spot-tile-body")
 		body.SetVAlign(gtk.AlignCenter)
@@ -70,6 +71,9 @@ func (g *menuGrid) fill(labels []string, cols int) {
 		child.AddCSSClass("spot-tile")
 		child.SetFocusable(false) // typing goes on into the search
 		child.SetChild(body)
+		if g.made != nil {
+			g.made(child, i)
+		}
 		g.flow.Append(child)
 		g.tiles = append(g.tiles, child)
 	}

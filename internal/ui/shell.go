@@ -49,6 +49,11 @@ func (s *Shell) Init() {
 	cursor.LoadFromString(".spot-picked { background: alpha(currentColor, 0.18); }\n.spot-tile.spot-on { box-shadow: inset 0 -4px currentColor; }\n.spot-tile.spot-unknown { opacity: 0.5; }\n.spot-tile:hover { background: alpha(currentColor, 0.08); }\n.spot-busy { opacity: 0.6; }\n.spot-control:focus-visible, .spot-scale:focus-visible, .spot-toggle:focus-visible { outline: 2px solid alpha(currentColor, 0.8); outline-offset: 2px; }\n.spot-cursor { outline: 2px solid alpha(currentColor, 0.8); outline-offset: -2px; border-radius: 12px; }")
 	gtk.StyleContextAddProviderForDisplay(
 		gdk.DisplayGetDefault(), cursor, uint(gtk.STYLE_PROVIDER_PRIORITY_FALLBACK))
+	// The chosen action must show over the GTK theme, which styles buttons; a
+	// config's CSS is still above this.
+	actions := gtk.NewCSSProvider()
+	actions.LoadFromString(".spot-action.spot-cursor { background: alpha(currentColor, 0.15); }\n.spot-action-key { opacity: 0.6; font-size: smaller; }")
+	gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), actions, uint(gtk.STYLE_PROVIDER_PRIORITY_SETTINGS))
 
 	win := gtk.NewApplicationWindow(s.app)
 	s.win = win

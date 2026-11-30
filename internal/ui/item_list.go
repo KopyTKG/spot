@@ -115,11 +115,25 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			ck.picked = apps.TickedValues
 		}
 	}
+	var rowTarget func() (target, bool) // the selected row, for its actions
+	var rowItems []*gtk.ListItem
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		li, ok := obj.Cast().(*gtk.ListItem)
 		if !ok {
 			return
+		}
+		if item.Actions != "" {
+			rowItems = append(rowItems, li)
+			defer func() { // once the row has its widget
+				b.acts.right(li.Child(), func() (target, bool) {
+					if rowTarget == nil || selection == nil {
+						return target{}, false
+					}
+					selection.SetSelected(li.Position())
+					return rowTarget()
+				})
+			}()
 		}
 		if appRows {
 			box := gtk.NewBox(gtk.OrientationHorizontal, 12)
@@ -484,6 +498,34 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			}
 		}
 		b.listSelection = selection
+		if item.Actions != "" {
+			value := b.values[item.ID] // of the one row, ticked or not
+			rowTarget = func() (target, bool) {
+				obj := selection.SelectedItem()
+				if obj == nil {
+					return target{}, false
+				}
+				t := target{label: selectedOf(obj), value: value(), set: b.cfg.Actions[item.Actions],
+					outside: item.Stdin || item.Run != "" || item.From != "" || apps != nil, allowDash: item.AllowLeadingDash}
+				if apps != nil {
+					if row := apps.PickedRow(); apps.Src != nil && row != nil {
+						t.label = row.Label
+					} else if e := apps.EntryOf(t.label); e != nil {
+						t.label = e.Name
+					}
+				}
+				if t.value == "" { // a group's header
+					return target{}, false
+				}
+				for _, li := range rowItems {
+					if c := li.Child(); c != nil && li.Position() == selection.Selected() && gtk.BaseWidget(c).Mapped() {
+						t.at = c
+					}
+				}
+				return t, true
+			}
+			b.itemTarget = rowTarget
+		}
 		if ck != nil {
 			b.check = ck.key(selection)
 			if apps == nil { // what is ticked, else the selected row

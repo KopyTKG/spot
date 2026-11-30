@@ -48,8 +48,8 @@ func included(root, base, pattern string) ([]string, error) {
 	return found, nil
 }
 
-// readIncluded reads an included file, which may hold only the one table named.
-func readIncluded(file, table, what string) (*Config, error) {
+// readIncluded reads an included file, which may hold only the tables named.
+func readIncluded(file, what string, tables ...string) (*Config, error) {
 	data, err := readRegular(file)
 	if err != nil {
 		return nil, fmt.Errorf("include: %w", err)
@@ -59,7 +59,7 @@ func readIncluded(file, table, what string) (*Config, error) {
 		return nil, fmt.Errorf("include %s: %w", file, err)
 	}
 	for k := range keys {
-		if !strings.EqualFold(k, table) {
+		if !slices.ContainsFunc(tables, func(t string) bool { return strings.EqualFold(k, t) }) {
 			return nil, fmt.Errorf("include %s: only %s belong in it, not %q", file, what, k)
 		}
 	}
@@ -111,7 +111,7 @@ func (c *Config) includeItems(path string) error {
 				if read++; read > maxIncludes {
 					return nil, fmt.Errorf("include: more than %d files", maxIncludes)
 				}
-				part, err := readIncluded(f, "items", "[[items]]")
+				part, err := readIncluded(f, "[[items]]", "items")
 				if err != nil {
 					return nil, err
 				}

@@ -37,6 +37,8 @@ type Page struct {
 	Parse string // a parser mod
 	Group bool   // show only the rows of the group picked on the page before
 
+	Actions string // the name of a set in [actions], for the rows of this page
+
 	// What picking such a row does: exactly one of these.
 	Then     string // go to this page
 	Exec     string // run, with the row in $SPOT_VALUE and $SPOT_LABEL
@@ -73,6 +75,7 @@ type Entry struct {
 	Open     string // close the menu and open a file or URL
 	Hold     bool   // terminal only: wait for Enter before the terminal closes
 	Back     bool   // exec only: the command's dialog gets a Back to this page
+	Actions  string // the name of a set in [actions], instead of the page's
 }
 
 const (
@@ -161,7 +164,7 @@ func (c *Config) include(path string) error {
 		return fmt.Errorf("include: more than %d files", maxIncludes)
 	}
 	for _, f := range files {
-		part, err := readIncluded(f, "page", "[page.*] tables")
+		part, err := readIncluded(f, "[page.*] and [actions] tables", "page", "actions")
 		if err != nil {
 			return err
 		}
@@ -174,6 +177,15 @@ func (c *Config) include(path string) error {
 				c.Pages = map[string]*Page{}
 			}
 			c.Pages[name] = p
+		}
+		for name, set := range part.Actions {
+			if _, ok := c.Actions[name]; ok {
+				return fmt.Errorf("include %s: actions %q are defined twice", f, name)
+			}
+			if c.Actions == nil {
+				c.Actions = map[string][]Action{}
+			}
+			c.Actions[name] = set
 		}
 	}
 	return nil

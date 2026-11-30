@@ -61,3 +61,11 @@
 .spot-meter trough { min-height: 8px; border-radius: 4px; background: rgba(245, 245, 244, 0.08); }
 .spot-meter progress { min-height: 8px; border-radius: 4px; background: #a6c8ff; }
 .spot-meter-text { font-size: 9pt; min-width: 52px; }
+
+/* The menu of actions (right click, Menu key, Shift+F10). */
+.spot-actions-popup > contents, .spot-actions-popup > arrow {
+  background: #1c1917; color: #e7e5e4; border: 1px solid #44403c;
+}
+.spot-actions-popup > contents { padding: 4px; border-radius: 10px; }
+.spot-action { min-height: 26px; padding: 2px 10px; color: #e7e5e4; }
+.spot-action.spot-cursor, .spot-action:hover { background: #3a3531; }

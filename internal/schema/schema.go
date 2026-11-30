@@ -28,7 +28,7 @@ type file struct {
 
 var files = []file{
 	{"dialog.json", "spot dialog or menu", config.Config{}, nil},
-	{"menu-pages.json", "spot menu: an included file with more pages", config.Config{}, []string{"page"}},
+	{"menu-pages.json", "spot: a file included at the top, with more pages or actions", config.Config{}, []string{"page", "actions"}},
 	{"items.json", "spot dialog: an included file with items", config.Config{}, []string{"items"}},
 	{"daemon.json", "spot daemon.toml", config.DaemonConfig{}, nil},
 	{"mods.json", "spot mods.toml", config.ModsFile(), nil},

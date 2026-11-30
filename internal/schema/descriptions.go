@@ -2,6 +2,18 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"Config.actions":                "Named sets of actions, used by actions = \"name\": [actions] name = [ { label = \"…\", exec = \"…\" } ].",
+	"Action.label":                  "Text of the action.",
+	"Action.exec":                   "Run a command; the thing acted on is in $SPOT_VALUE and $SPOT_LABEL.",
+	"Action.terminal":               "The same, in a terminal.",
+	"Action.open":                   "Open a file or URL.",
+	"Action.hold":                   "terminal: wait for Enter before it closes.",
+	"Action.stay":                   "exec: keep the dialog open and read its states again.",
+	"Action.key":                    "A shortcut, such as \"ctrl+d\" or \"F5\".",
+	"Item.actions":                  "Name of a set in [actions], for a right click or the Menu key.",
+	"Tile.actions":                  "Name of a set in [actions], instead of the item's.",
+	"Page.actions":                  "Name of a set in [actions], for the rows of this page.",
+	"Entry.actions":                 "Name of a set in [actions], instead of the page's.",
 	"Item.include":                  "A file below this one's folder whose [[items]] stand here; the entry has no other key.",
 	"Config.title":                  "The dialog's heading.",
 	"Config.anchor":                 "Where on screen: \"center\" (default), \"top\", \"bottom\", \"left\", \"right\", or two such as \"top right\".",

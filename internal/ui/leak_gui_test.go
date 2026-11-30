@@ -11,6 +11,7 @@ import (
 	"time"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/glib/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
@@ -48,20 +49,25 @@ func residentKB(t *testing.T) int {
 // leave nothing behind, neither its widgets nor its list rows.
 func TestClosedDialogsAreFreed(t *testing.T) {
 	const cfg = `
+[actions]
+x = [{ label = "x", exec = "true" }]
 [[items]]
-type  = "list"
-id    = "c"
-stdin = true
+type    = "list"
+id      = "c"
+stdin   = true
+actions = "x"
 [[items]]
 type = "tiles"
 id   = "t"
 [[items.tiles]]
 label = "a"
 value = "a"
+actions = "x"
 [[items]]
 type     = "field"
 id       = "f"
 required = true
+actions  = "x"
 [[items]]
 type  = "switch"
 id    = "s"
@@ -128,5 +134,49 @@ stdout = "{c}"
 	// without a leak the figure wanders by some 50 MB with what ran before.
 	if grown := residentKB(t) - before; grown > 100*1024 {
 		t.Errorf("memory grew %d KB over 200 dialogs", grown)
+	}
+}
+
+// The same with the rows on screen and the menu of actions left open.
+func TestDialogsWithOpenActionsAreFreed(t *testing.T) {
+	gtk.Init()
+	const cfg = "[actions]\nx=[{label='x',exec='true'}]\n[[items]]\ntype='list'\nid='c'\nstdin=true\nactions='x'\n"
+	var refs []*coreglib.WeakRef[*gtk.Box]
+	win := gtk.NewWindow()
+	defer win.Destroy()
+	win.Present()
+	for range 20 {
+		func() {
+			c, err := config.ParseConfig([]byte(cfg), func(string) (string, bool) { return "", false })
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.Items[0].Options = []string{"a", "b", "c"}
+			d := newDialog(c, nil, t.TempDir(), nil, nil)
+			win.SetChild(d.root)
+			if !pump(func() bool { return d.root.Mapped() }) {
+				t.Skip("no window")
+			}
+			settle(30 * time.Millisecond)
+			d.onKey(gdk.KEY_Menu, 0, nil)
+			if !menuOpen(d) {
+				t.Fatal("no menu")
+			}
+			refs = append(refs, coreglib.NewWeakRef(d.root))
+			win.SetChild(nil)
+			d.release()
+		}()
+		collect()
+	}
+	collect()
+	alive := 0
+	for _, r := range refs {
+		if r.Get() != nil {
+			alive++
+		}
+	}
+	// The window may still hold what it showed last.
+	if alive > 1 {
+		t.Errorf("%d of %d are still alive", alive, len(refs))
 	}
 }
