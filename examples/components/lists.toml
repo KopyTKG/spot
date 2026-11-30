@@ -41,5 +41,13 @@ check  = true      # Tab or Space ticks; ticks stay while you search
 actions = "file"
 height = 120
 
+[[items]]
+type    = "list"
+id      = "drink"
+label   = "Two-line rows (details)"
+details = true
+height  = 120
+options = ["Coffee\thot, from beans", "Tea\thot, from leaves", "Lemonade\tcold, and long enough to end in an ellipsis in a narrow window"]
+
 [submit]
 stdout = "{food}"

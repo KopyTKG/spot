@@ -280,6 +280,10 @@
         "default": {
           "description": "The value to start with."
         },
+        "details": {
+          "description": "list: rows are NAME<tab>DETAIL; the detail is shown under the name, and the value is the name.",
+          "type": "boolean"
+        },
         "error": {
           "description": "Message shown when the value is invalid.",
           "type": "string"

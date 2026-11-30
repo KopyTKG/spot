@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.7 — 2026-11-30
+
+- **Two-line rows:** `details = true` on a list shows `NAME<tab>DETAIL` as a name with the detail
+  under it.
+- A long row of a list ends in `…` instead of running out of it.
+
 ## 0.10.6 — 2026-11-30
 
 - A long label no longer pushes the switch of a menu row out of sight.

@@ -19,13 +19,14 @@ type checks struct {
 	picked func() []string                     // all that are ticked
 
 	boxes   map[*gtk.CheckButton]*gtk.ListItem // the boxes on rows
+	name    func(string) string                // of a row, as the summary says it
 	summary *gtk.Label
 	syncing bool // a box is being set from code
 }
 
 // newChecks keeps ticks by the row's own text, for a plain list.
 func (b *builder) newChecks() *checks {
-	c := &checks{b: b, boxes: map[*gtk.CheckButton]*gtk.ListItem{}, summary: gtk.NewLabel("")}
+	c := &checks{b: b, boxes: map[*gtk.CheckButton]*gtk.ListItem{}, summary: gtk.NewLabel(""), name: func(s string) string { return s }}
 	c.summary.AddCSSClass("spot-checked")
 	c.summary.SetXAlign(0)
 	c.summary.SetEllipsize(pango.EllipsizeEnd)
@@ -96,7 +97,11 @@ func (c *checks) tell() {
 	picked := c.picked()
 	text := ""
 	if len(picked) > 0 {
-		text = fmt.Sprintf("%d ticked: %s", len(picked), strings.Join(picked, ", "))
+		names := make([]string, len(picked))
+		for i, p := range picked {
+			names[i] = c.name(p)
+		}
+		text = fmt.Sprintf("%d ticked: %s", len(picked), strings.Join(names, ", "))
 	}
 	c.summary.SetText(text)
 }

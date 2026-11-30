@@ -115,6 +115,16 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			ck.picked = apps.TickedValues
 		}
 	}
+	// With details a row is "NAME<TAB>DETAIL": the name is what it is.
+	nameOf := func(line string) string {
+		if item.Details {
+			line, _, _ = strings.Cut(line, "\t")
+		}
+		return line
+	}
+	if ck != nil && apps == nil {
+		ck.name = nameOf
+	}
 	var rowTarget func() (target, bool) // the selected row, for its actions
 	var rowItems []*gtk.ListItem
 	factory := gtk.NewSignalListItemFactory()
@@ -173,9 +183,16 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			}
 			return
 		}
+		if item.Details {
+			li.SetChild(detailRow(ck, li))
+			return
+		}
 		lbl := gtk.NewLabel("")
 		lbl.AddCSSClass("spot-list-row")
 		lbl.SetXAlign(0)
+		// A long row ends in … rather than running out of the list.
+		lbl.SetEllipsize(pango.EllipsizeEnd)
+		lbl.SetHExpand(true)
 		if sw != nil {
 			li.SetChild(newSwitchRow(lbl))
 			return
@@ -253,6 +270,12 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			return
 		}
 		child := li.Child()
+		if item.Details {
+			if so, ok := li.Item().Cast().(*gtk.StringObject); ok {
+				bindDetailRow(child, li, ck, so.String())
+			}
+			return
+		}
 		if ck != nil {
 			if box, ok := child.(*gtk.Box); ok {
 				if cb, ok := box.FirstChild().(*gtk.CheckButton); ok {
@@ -442,7 +465,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			var picked []string
 			for i := uint(0); i < filterModel.NItems(); i++ {
 				if multiSel.IsSelected(i) {
-					picked = append(picked, selectedOf(filterModel.Item(i)))
+					picked = append(picked, nameOf(selectedOf(filterModel.Item(i))))
 				}
 			}
 			return picked
@@ -456,7 +479,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				want[v] = true
 			}
 			for i, opt := range opts {
-				if want[opt] {
+				if want[nameOf(opt)] {
 					multiSel.SelectItem(uint(i), false)
 				}
 			}
@@ -487,11 +510,11 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				}
 				return ""
 			}
-			return selectedOf(obj)
+			return nameOf(selectedOf(obj))
 		}
 		if item.Default != nil && gs == nil && apps == nil {
 			for i, opt := range opts {
-				if opt == item.DefaultString() || sw != nil && (item.From != "" || item.Parse != "") && sw.key(opt) == item.DefaultString() {
+				if nameOf(opt) == item.DefaultString() || sw != nil && (item.From != "" || item.Parse != "") && sw.key(opt) == item.DefaultString() {
 					selection.SetSelected(uint(i))
 					break
 				}
@@ -505,7 +528,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				if obj == nil {
 					return target{}, false
 				}
-				t := target{label: selectedOf(obj), value: value(), set: b.cfg.Actions[item.Actions],
+				t := target{label: nameOf(selectedOf(obj)), value: value(), set: b.cfg.Actions[item.Actions],
 					outside: item.Stdin || item.Run != "" || item.From != "" || apps != nil, allowDash: item.AllowLeadingDash}
 				if apps != nil {
 					if row := apps.PickedRow(); apps.Src != nil && row != nil {
@@ -532,6 +555,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				one := b.values[item.ID]
 				b.multiValues[item.ID] = func() []string {
 					if picked := ck.picked(); len(picked) > 0 {
+						for i := range picked {
+							picked[i] = nameOf(picked[i])
+						}
 						return picked
 					}
 					if v := one(); v != "" {

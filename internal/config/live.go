@@ -38,6 +38,9 @@ func (it *Item) validateLive() error {
 	if it.Check && (it.Type != "list" && it.Type != "apps" || it.Multi || it.Switches || it.Collapsible) {
 		return fail("check applies to a plain list or to apps with sources (not multi, switches or collapsible)")
 	}
+	if it.Details && (it.Type != "list" || it.Switches || it.Collapsible || it.From != "" || it.Parse != "") {
+		return fail("details applies to a plain list (not switches, collapsible, from or parse)")
+	}
 	if it.Switches && (it.Type != "list" || it.Multi || it.Collapsible) {
 		return fail("switches only applies to a plain list (not multi or collapsible)")
 	}

@@ -81,6 +81,7 @@ type Item struct {
 	Multi       bool     // list: allow several rows to be selected
 	Check       bool     // list, apps with sources: tick several rows; ticks stay while searching
 	Match       string   // list: "contains" (default) | "smart" (see smartScore)
+	Details     bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
 	Separator   *string  // list (multi): joins the selected options (default newline)
 	Query       string   // list, apps: text the search box starts with (SPOT_QUERY overrides it)
 	HideEmpty   bool     `toml:"hide_empty"` // list, apps: the results list is hidden while it has no rows (a bare search bar)

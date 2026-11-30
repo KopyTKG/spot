@@ -2,6 +2,7 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"Item.details":                  "list: rows are NAME<tab>DETAIL; the detail is shown under the name, and the value is the name.",
 	"Action.confirm":                "A question asked before it is done.",
 	"Entry.heading":                 "The title of a section; the entry is nothing else.",
 	"Entry.keywords":                "Words a search finds the entry by; not shown.",

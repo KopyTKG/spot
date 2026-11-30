@@ -358,6 +358,7 @@ Searchable list: type to filter, Up/Down to move, Enter to pick.
 |-----|---------|-------------|
 | `options` | none | Array of strings |
 | `stdin` | `false` | Read newline-delimited options from stdin instead (dmenu style) |
+| `details` | `false` | Rows are `NAME<tab>DETAIL`: the name, with the detail under it. The value is the name; searching matches both. Classes `.spot-detail`, `.spot-app-name`, `.spot-app-comment` |
 | `check` | `false` | A tick box on every row: Tab ticks and moves on, Space ticks while the search is empty. Ticks stay while you search, and are listed under the list. The value is every ticked row (joined like `multi`), or the selected row when none is ticked. Also on `apps` with `[[sources]]`: `{value}` in `activate` is then each ticked value, quoted, one after another |
 | `run` | none | A command whose output lines are the rows (or, with `parse`, what a [mod parser](modding.md) reads). Like rows from `stdin`, they are never pasted into `submit.exec`: read `$SPOT_VALUE_<ID>`. A row starting with `-` stops the submit unless `allow_leading_dash` |
 | `height` | `320` | Minimum list height in px |
