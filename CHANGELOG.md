@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## 0.10.5 — unreleased
+## 0.10.5 — 2026-11-30
 
 - **Menus:** section headings, switch rows (`switch`, `button` or `checkbox` look), hidden search
   `keywords`, and `confirm`. A mod's page can give headings and switch rows, never a command.

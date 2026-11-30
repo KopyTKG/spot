@@ -142,6 +142,7 @@ Not tied to a release above:
 | 0.10.2 | Menu pages as a grid of tiles (`columns`) |
 | 0.10.3 | Rows from a command's lines (`run`); tile hover; component demos readable on light themes |
 | 0.10.4 | Tick boxes on lists and launcher sources (`check`), kept while searching |
+| 0.10.5 | Actions on right click and keys, menu headings, switch rows, search words and confirm, dialog includes, editor schema, meter tooltip |
 
 ## Not planned
 

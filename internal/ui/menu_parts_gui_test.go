@@ -208,14 +208,14 @@ func TestMenuModSwitches(t *testing.T) {
 func TestMenuPartsConfig(t *testing.T) {
 	noEnv := func(string) (string, bool) { return "", false }
 	for entry, want := range map[string]string{
-		"heading='a'\nexec='x'":                        "no other keys",
-		"heading='a'\nlabel='b'":                       "no other keys",
-		"label='a'\nstate='x'":                         "both state and on_change",
-		"label='a'\non_change='x'":                     "both state and on_change",
-		"label='a'\nexec='x'\nstate='y'\non_change='z'": "exactly one",
-		"label='a'\nexec='x'\nlook='button'":           "go with a switch",
+		"heading='a'\nexec='x'":                            "no other keys",
+		"heading='a'\nlabel='b'":                           "no other keys",
+		"label='a'\nstate='x'":                             "both state and on_change",
+		"label='a'\non_change='x'":                         "both state and on_change",
+		"label='a'\nexec='x'\nstate='y'\non_change='z'":    "exactly one",
+		"label='a'\nexec='x'\nlook='button'":               "go with a switch",
 		"label='a'\nstate='x'\non_change='y'\nlook='knob'": "unknown",
-		"label='a'\npage='main'\nconfirm='sure?'":      "confirm goes",
+		"label='a'\npage='main'\nconfirm='sure?'":          "confirm goes",
 	} {
 		_, err := config.ParseConfig([]byte("[[page.main.entry]]\n"+entry+"\n"), noEnv)
 		if err == nil || !strings.Contains(err.Error(), want) {
