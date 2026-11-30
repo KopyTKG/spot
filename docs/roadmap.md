@@ -44,10 +44,16 @@ What mid and big tools need, and widgets alone do not give:
 | [0.9](https://github.com/KopyTKG/spot/milestone/1) | **Daemon mods** (experimental): parser and provider mods in embedded Lua, run in separate mod host processes; `spot get` / `watch` / `call` ([#16](https://github.com/KopyTKG/spot/issues/16), [draft](modding.md)) | a sockets mod feeding a table and a bar counter |
 | [0.10](https://github.com/KopyTKG/spot/milestone/2) | Pages and menu trees, searchable across every level, fed by mods ([#25](https://github.com/KopyTKG/spot/issues/25)) | a whole system menu in one config |
 | [0.10.x](https://github.com/KopyTKG/spot/milestone/7) | **Components:** menus get section headings, switch rows, search words and confirm ([#39](https://github.com/KopyTKG/spot/issues/39)); a meter, state on tiles, per-tile CSS classes ([#18](https://github.com/KopyTKG/spot/issues/18)) | the system menu regrouped, a quick-settings grid |
+| [0.10.x](https://github.com/KopyTKG/spot/milestone/8) | **Fewer wrapper scripts:** list rows ([#46](https://github.com/KopyTKG/spot/issues/46)) and initial values ([#48](https://github.com/KopyTKG/spot/issues/48)) from commands, a config finding its folder ([#50](https://github.com/KopyTKG/spot/issues/50)), opening dialogs in one process ([#49](https://github.com/KopyTKG/spot/issues/49)), list previews ([#47](https://github.com/KopyTKG/spot/issues/47)), an image item ([#45](https://github.com/KopyTKG/spot/issues/45)) | wrapper scripts of a real setup removed |
 | [0.11](https://github.com/KopyTKG/spot/milestone/5) | **Trust:** approvals only root can write, fingerprints for configs, CSS and scripts, a built-in manager ([draft](framework.md)) | a cloned setup reviewed and approved in one window |
 | [0.12](https://github.com/KopyTKG/spot/milestone/6) | **Actions:** built-in actions for mods, root commands confirmed each time, unsandboxed mods as an alpha ([draft](framework.md)) | real shell scripts replaced |
 | [0.13](https://github.com/KopyTKG/spot/milestone/3) | Layout containers; live lists and tables; row actions | firewall and "Open With" tools |
 | [0.14](https://github.com/KopyTKG/spot/milestone/4) | Window mode; a long-running backend exchanging JSON lines with the window | a small control centre |
+
+**What removes shell scripts.** From a real setup of 63: [0.10.x](https://github.com/KopyTKG/spot/milestone/8)
+takes away wrappers around dialogs, root commands ([#37](https://github.com/KopyTKG/spot/issues/37)) most of a firewall tool, built-in
+actions ([#36](https://github.com/KopyTKG/spot/issues/36)) toggles that talk to the compositor or services. Large programs that happen to use
+dialogs stay programs.
 
 Daemon mods come first because they make real tools much easier to build, and need no new layout or
 widget: today's lists and controls can show their data. Their API stays experimental until menu
