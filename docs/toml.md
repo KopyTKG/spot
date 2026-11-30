@@ -313,7 +313,7 @@ outside it are refused), and a file cannot include itself. Menus take more pages
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`. An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`. An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
 | `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading |
 | `placeholder` | field, password, text, list | Greyed-out hint text |
@@ -401,6 +401,7 @@ Searchable list: type to filter, Up/Down to move, Enter to pick.
 | `multi` | `false` | Allow selecting several rows |
 | `separator` | newline | Joins the selection of a `multi` list in `{id}` templates |
 | `collapsible` | `false` | Group the options under headers that fold and unfold; see [Collapsible lists](#collapsible-lists) |
+| `default` (collapsible) | none | A group's name, or a row of it: that group starts open, with it selected |
 | `collapsed` | `true` | (collapsible) Groups start folded |
 | `group_separator` | tab | (collapsible) What splits `GROUP` from `ROW` in an option |
 
@@ -686,6 +687,42 @@ A few options side by side, one of them chosen.
 ### `separator`
 
 A line between groups of items, under its `label` if it has one.
+
+### `image`
+
+A picture in the dialog: a file, or the file a command names, asked again after changes like a
+meter.
+
+```toml
+[[items]]
+type   = "image"
+id     = "qr"
+state  = "./make-qr.sh"     # prints a path; or file = "logo.png" (~/ or beside the config)
+height = 240
+```
+
+Only plain files up to 8 MB and 16 megapixels (PNG, JPEG, GIF, SVG, XPM); the size is read from the
+header before anything is decoded, and what does not pass is said under the item. A mod cannot name
+the file. Actions get the path as `$SPOT_VALUE`. Classes: `.spot-image`, `.spot-image-note`.
+
+### Preview beside a list
+
+```toml
+[[items]]
+type          = "list"
+id            = "pkg"
+run           = "pacman -Qq"
+preview       = 'pacman -Qi "$SPOT_VALUE"'
+preview_width = 420
+```
+
+`preview` is run for the selected row of a list or `apps` item and its output shown beside, as plain
+text (colour codes and control characters are removed). The row is in `$SPOT_VALUE` and
+`$SPOT_LABEL`, never in the command's text; one from a command, mod or stdin that starts with a dash
+is refused unless `allow_leading_dash = true`. It runs when the selection has rested for a moment,
+is stopped when the selection moves on or after `timeout`, and only the first 64 KB are shown. With
+`preview_type = "image"` the command prints the path of a picture. Make the dialog's `width` wide
+enough for both. Classes: `.spot-preview`, `.spot-preview-text`, `.spot-preview-row`.
 
 ### `meter`
 

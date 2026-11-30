@@ -73,3 +73,7 @@
 /* Menus: section headings and switch rows. */
 .spot-heading { color: #a8a29e; }
 .spot-menu-switch.spot-switch-button { min-height: 20px; padding: 0 10px; }
+
+/* The preview beside a list. */
+.spot-preview { background: rgba(245, 245, 244, 0.03); border-radius: 8px; }
+.spot-preview-text { font-size: 9pt; padding: 8px 10px; }

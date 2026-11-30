@@ -52,8 +52,29 @@ func (it *Item) validateLive() error {
 	if it.Switches && (it.Type != "list" || it.Multi || it.Collapsible) {
 		return fail("switches only applies to a plain list (not multi or collapsible)")
 	}
+	switch {
+	case it.Type == "image":
+		switch {
+		case (it.File == "") == (it.State == ""):
+			return fail("an image wants file, or state naming one")
+		case it.OnChange != "" || it.Call != "" || it.From != "" || it.Default != nil || it.DefaultRun != "":
+			return fail("an image only shows: it takes file or state (a mod does not choose what file is read)")
+		}
+	case it.File != "":
+		return fail("file only applies to an image")
+	}
+	switch {
+	case it.Preview == "" && (it.PreviewType != "" || it.PreviewWidth != 0):
+		return fail("preview_type and preview_width go with preview")
+	case it.Preview != "" && (it.Type != "list" && it.Type != "apps" || it.Multi):
+		return fail("preview applies to lists (not multi) and apps")
+	case it.PreviewType != "" && it.PreviewType != "text" && it.PreviewType != "image":
+		return fail("preview_type: unknown %q (want \"text\" or \"image\")", it.PreviewType)
+	case it.PreviewWidth < 0:
+		return fail("preview_width must not be negative")
+	}
 	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Switches
-	if !live && it.Type != "meter" && (it.State != "" || it.OnChange != "") {
+	if !live && it.Type != "meter" && it.Type != "image" && (it.State != "" || it.OnChange != "") {
 		return fail("state and on_change only apply to switch, segmented, scale, meter, lists with switches and tiles")
 	}
 	if it.Type == "meter" {

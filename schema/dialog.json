@@ -307,6 +307,10 @@
           "description": "button: the command it runs.",
           "type": "string"
         },
+        "file": {
+          "description": "image: the picture to show; ~/ or relative to the config's folder.",
+          "type": "string"
+        },
         "format": {
           "description": "meter: text beside the bar, with {value}.",
           "type": "string"
@@ -406,6 +410,22 @@
           "description": "Grey text in an empty field or search box.",
           "type": "string"
         },
+        "preview": {
+          "description": "list, apps: a command run for the selected row ($SPOT_VALUE); its output is shown beside.",
+          "type": "string"
+        },
+        "preview_type": {
+          "description": "preview: \"text\" (default), or \"image\" when the command prints a picture's path.",
+          "enum": [
+            "text",
+            "image"
+          ],
+          "type": "string"
+        },
+        "preview_width": {
+          "description": "preview: width in pixels. Default 360.",
+          "type": "integer"
+        },
         "query": {
           "description": "list, apps: text the search box starts with.",
           "type": "string"
@@ -465,7 +485,8 @@
             "button",
             "segmented",
             "separator",
-            "meter"
+            "meter",
+            "image"
           ],
           "type": "string"
         }

@@ -138,6 +138,8 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-actions-popup` | The menu of [actions](toml.md#actions): style its `> contents` and `> arrow` |
 | `.spot-action`, `.spot-action-key` | One action and its shortcut; the chosen one has `.spot-cursor` |
 | `.spot-action-question` | The question of `confirm` |
+| `.spot-image`, `.spot-image-note` | An `image` item and why its picture is not shown |
+| `.spot-preview`, `.spot-preview-text`, `.spot-preview-row` | The preview beside a list |
 | `.spot-heading` | A section heading of a menu, or of an application list ordered for a target |
 | `.spot-app-default`, `.spot-app-recent` | The row of the target's default application, and of one that can open it |
 | `.spot-menu-row`, `.spot-menu-switch` | A menu row, and the switch of one that has it (the row also has `.spot-on`, `.spot-unknown`, `.spot-busy`) |

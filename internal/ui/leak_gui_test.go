@@ -90,6 +90,15 @@ type     = "list"
 id       = "w"
 switches = true
 options  = ["a\ta\ton"]
+[[items]]
+type = "image"
+id   = "im"
+file = "/nonexistent.png"
+[[items]]
+type    = "list"
+id      = "pv"
+options = ["a"]
+preview = "true"
 [submit]
 stdout = "{c}"
 `

@@ -53,6 +53,7 @@ type builder struct {
 	acts       *actionMenu
 	itemTarget func() (target, bool) // of the item being built: what its actions act on
 	meterValue func() string
+	imageValue func() string
 
 	// live controls (see live.go)
 	refreshers []func()   // re-read each state
@@ -99,6 +100,8 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		b.scale(item, row)
 	case "meter":
 		b.meter(item, row)
+	case "image":
+		b.image(item, row)
 	case "switch":
 		b.switchItem(item, row)
 	case "segmented":
@@ -117,7 +120,7 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		of = b.wholeItem(item, row)
 		b.acts.right(row, of)
 	}
-	if item.Type != "meter" && item.Type != "separator" {
+	if item.Type != "meter" && item.Type != "image" && item.Type != "separator" {
 		s := stop{row: row, kind: item.Type, target: of}
 		if len(b.nav.groups) > groups {
 			s.tiles = b.nav.groups[groups]
@@ -154,13 +157,15 @@ func (b *builder) item(item config.Item) *gtk.Box {
 
 // wholeItem is the target of an item that is one thing: its value now.
 func (b *builder) wholeItem(item config.Item, row *gtk.Box) func() (target, bool) {
-	meter := b.meterValue
+	meter, picture := b.meterValue, b.imageValue
 	return func() (target, bool) {
 		t := target{label: item.Label, set: b.cfg.Actions[item.Actions], outside: item.From != "", allowDash: item.AllowLeadingDash, at: row}
 		if get := b.values[item.ID]; get != nil {
 			t.value = get()
 		} else if item.Type == "meter" && meter != nil {
 			t.value = meter()
+		} else if item.Type == "image" && picture != nil {
+			t.value = picture()
 		}
 		return t, true
 	}

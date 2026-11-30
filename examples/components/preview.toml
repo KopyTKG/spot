@@ -1,0 +1,21 @@
+# A picture in a dialog, and a preview beside a list.
+
+title  = "Pictures and previews"
+width  = 720
+style  = "style.css"
+toggle = true
+
+[[items]]
+type   = "image"
+id     = "picture"
+file   = "picture.png"      # beside this file; state = "command" names one instead
+height = 90
+
+[[items]]
+type          = "list"
+id            = "file"
+label         = "The demo files; the selected one beside"
+run           = 'ls "$SPOT_CONFIG_DIR"'
+preview       = 'head -c 4000 -- "$SPOT_CONFIG_DIR/$SPOT_VALUE" | tr -cd "\\11\\12\\40-\\176"'
+preview_width = 400
+height        = 300

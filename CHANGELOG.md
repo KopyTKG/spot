@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.12 — unreleased
+
+- **`type = "image"`:** a picture in a dialog, from a file or a command.
+- **`preview`** on lists and `apps`: a command's output for the selected row, beside the list.
+- A collapsible list opens at its `default` group or row.
+
 ## 0.10.11 — 2026-11-30
 
 - A menu's hidden `keywords` match whole words and their beginnings only, no longer letters

@@ -26,6 +26,10 @@ label = "  Lists"
 dialog = 'lists.toml'
 
 [[page.main.entry]]
+label = "  Pictures and previews"
+dialog = 'preview.toml'
+
+[[page.main.entry]]
 label = "  A form"
 dialog = 'form.toml'
 

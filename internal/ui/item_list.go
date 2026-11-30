@@ -37,6 +37,21 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			collapsed[g] = item.CollapsedByDefault()
 		}
 		entries = gs.Flatten(collapsed, "", item.Match)
+		// default names a group, or a row of one: that group starts open.
+		if item.Default != nil {
+			want := item.DefaultString()
+			if slices.Contains(gs.Order, want) {
+				collapsed[want] = false
+			} else {
+				for _, e := range gs.Flatten(map[string]bool{}, "", item.Match) {
+					if !e.Header && e.Value == want {
+						collapsed[e.Group] = false
+						break
+					}
+				}
+			}
+			entries = gs.Flatten(collapsed, "", item.Match)
+		}
 		opts = match.EntryTexts(entries)
 	}
 	var sw *switchRows
@@ -585,6 +600,49 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			}
 		}
 		b.listSelection = selection
+		if gs != nil && item.Default != nil {
+			want := item.DefaultString()
+			at := slices.IndexFunc(entries, func(e match.GroupEntry) bool { return !e.Header && e.Value == want })
+			if at < 0 {
+				at = slices.IndexFunc(entries, func(e match.GroupEntry) bool { return e.Header && e.Group == want })
+			}
+			if at >= 0 {
+				selection.SetSelected(uint(at))
+				coreglib.IdleAdd(func() { // once there are rows to scroll to
+					if !d.done {
+						lv.ScrollTo(uint(at), gtk.ListScrollFocus|gtk.ListScrollSelect, nil)
+					}
+				})
+			}
+		}
+		if item.Preview != "" {
+			pv := b.newPreview(item, h)
+			value := b.values[item.ID] // of the one selected row
+			update := func() {
+				obj := selection.SelectedItem()
+				if obj == nil {
+					pv.follow("", "", false, false)
+					return
+				}
+				label := nameOf(selectedOf(obj))
+				if apps != nil {
+					if row := apps.PickedRow(); apps.Src != nil && row != nil {
+						label = row.Label
+					} else if e := apps.EntryOf(label); e != nil {
+						label = e.Name
+					}
+				}
+				pv.follow(label, value(), item.Stdin || item.Run != "" || item.From != "" || apps != nil, true)
+			}
+			d.hook(selection, selection.NotifyProperty("selected-item", update))
+			side := gtk.NewBox(gtk.OrientationHorizontal, 12)
+			side.AddCSSClass("spot-preview-row")
+			row.InsertChildAfter(side, scrolled)
+			row.Remove(scrolled)
+			side.Append(scrolled)
+			side.Append(pv.view)
+			update()
+		}
 		if item.Actions != "" {
 			value := b.values[item.ID] // of the one row, ticked or not
 			rowTarget = func() (target, bool) {

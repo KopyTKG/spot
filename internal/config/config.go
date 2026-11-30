@@ -66,37 +66,41 @@ type Opacity struct {
 }
 
 type Item struct {
-	Include     string // a file whose items stand here; the entry has no other key
-	Type        string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter
-	ID          string
-	Label       string
-	Placeholder string
-	Default     any      // string; bool for toggle, number for scale
-	DefaultRun  string   `toml:"default_run"` // a command printing the value to start with
-	Options     []string // select, list
-	Stdin       bool     // list: read newline-delimited options from stdin
-	Height      int      // list, text: min content height in px
-	Columns     int      // tiles: max children per row (default 3)
-	Tiles       []Tile   // tiles: per-tile icon/label/value
-	Current     string   // tiles: value of the tile marked as the live setting (.spot-active)
-	Multi       bool     // list: allow several rows to be selected
-	Check       bool     // list, apps with sources: tick several rows; ticks stay while searching
-	Match       string   // list: "contains" (default) | "smart" (see smartScore)
-	Details     bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
-	Separator   *string  // list (multi): joins the selected options (default newline)
-	Query       string   // list, apps: text the search box starts with (SPOT_QUERY overrides it)
-	HideEmpty   bool     `toml:"hide_empty"` // list, apps: the results list is hidden while it has no rows (a bare search bar)
-	Collapsible bool     // list: options are "GROUP<TAB>ROW"; groups fold and unfold (see package match)
-	Collapsed   *bool    // list (collapsible): groups start folded (default true)
-	GroupSep    *string  `toml:"group_separator"` // list (collapsible): what splits group from row (default tab)
-	On          *string  // toggle: value when checked (default "true")
-	Off         *string  // toggle: value when unchecked (default "false")
-	Min         *float64 // scale (default 0)
-	Max         *float64 // scale (default 100)
-	Step        *float64 // scale (default 1)
-	Required    bool     // field, password, text, select, list: must not be empty
-	Pattern     string   // field, password, text: regexp the value must match
-	Error       string   // message shown when the item is invalid
+	Include      string // a file whose items stand here; the entry has no other key
+	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter
+	ID           string
+	Label        string
+	Placeholder  string
+	Default      any      // string; bool for toggle, number for scale
+	DefaultRun   string   `toml:"default_run"` // a command printing the value to start with
+	Options      []string // select, list
+	Stdin        bool     // list: read newline-delimited options from stdin
+	Height       int      // list, text: min content height in px
+	Columns      int      // tiles: max children per row (default 3)
+	Tiles        []Tile   // tiles: per-tile icon/label/value
+	Current      string   // tiles: value of the tile marked as the live setting (.spot-active)
+	Multi        bool     // list: allow several rows to be selected
+	Check        bool     // list, apps with sources: tick several rows; ticks stay while searching
+	Match        string   // list: "contains" (default) | "smart" (see smartScore)
+	Details      bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
+	File         string   // image: the picture to show (or state: a command naming it)
+	Preview      string   // list, apps: a command run for the selected row, shown beside
+	PreviewType  string   `toml:"preview_type"`  // "text" (default) | "image"
+	PreviewWidth int      `toml:"preview_width"` // px (default 360)
+	Separator    *string  // list (multi): joins the selected options (default newline)
+	Query        string   // list, apps: text the search box starts with (SPOT_QUERY overrides it)
+	HideEmpty    bool     `toml:"hide_empty"` // list, apps: the results list is hidden while it has no rows (a bare search bar)
+	Collapsible  bool     // list: options are "GROUP<TAB>ROW"; groups fold and unfold (see package match)
+	Collapsed    *bool    // list (collapsible): groups start folded (default true)
+	GroupSep     *string  `toml:"group_separator"` // list (collapsible): what splits group from row (default tab)
+	On           *string  // toggle: value when checked (default "true")
+	Off          *string  // toggle: value when unchecked (default "false")
+	Min          *float64 // scale (default 0)
+	Max          *float64 // scale (default 100)
+	Step         *float64 // scale (default 1)
+	Required     bool     // field, password, text, select, list: must not be empty
+	Pattern      string   // field, password, text: regexp the value must match
+	Error        string   // message shown when the item is invalid
 
 	// Live controls: they apply at once and the dialog stays open (see live.go).
 	State    string   // switch, segmented, scale, list (switches): command printing the current value

@@ -2,6 +2,10 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"Item.file":                     "image: the picture to show; ~/ or relative to the config's folder.",
+	"Item.preview":                  "list, apps: a command run for the selected row ($SPOT_VALUE); its output is shown beside.",
+	"Item.preview_type":             "preview: \"text\" (default), or \"image\" when the command prints a picture's path.",
+	"Item.preview_width":            "preview: width in pixels. Default 360.",
 	"AppsConfig.rank":               "\"mime\": with $SPOT_TARGET, order by what can open it: default, recommended, others.",
 	"Entry.dialog":                  "Show another config in this window (no second process), with Back to here.",
 	"Tile.dialog":                   "Picking the tile shows another config, with Back to here.",
@@ -195,14 +199,15 @@ var descriptions = map[string]string{
 
 // values are the keys that take only these.
 var values = map[string][]string{
-	"AppsConfig.rank": {"mime"},
-	"Entry.look":      {"switch", "button", "checkbox"},
-	"Config.keyboard": {"exclusive", "on-demand", "ondemand", "none"},
-	"Item.type":       {"field", "password", "text", "select", "list", "apps", "tiles", "toggle", "scale", "switch", "button", "segmented", "separator", "meter"},
-	"Item.match":      {"contains", "smart"},
-	"Item.look":       {"switch", "button", "checkbox"},
-	"Back.show":       {"auto", "never"},
-	"Submit.format":   {"json"},
-	"Submit.on_error": {"show", "exit"},
-	"Manifest.type":   {"provider", "parser"},
+	"Item.preview_type": {"text", "image"},
+	"AppsConfig.rank":   {"mime"},
+	"Entry.look":        {"switch", "button", "checkbox"},
+	"Config.keyboard":   {"exclusive", "on-demand", "ondemand", "none"},
+	"Item.type":         {"field", "password", "text", "select", "list", "apps", "tiles", "toggle", "scale", "switch", "button", "segmented", "separator", "meter", "image"},
+	"Item.match":        {"contains", "smart"},
+	"Item.look":         {"switch", "button", "checkbox"},
+	"Back.show":         {"auto", "never"},
+	"Submit.format":     {"json"},
+	"Submit.on_error":   {"show", "exit"},
+	"Manifest.type":     {"provider", "parser"},
 }
