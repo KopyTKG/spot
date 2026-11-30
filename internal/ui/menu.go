@@ -657,10 +657,8 @@ func (m *menu) find(query string) []menuRow {
 			continue
 		}
 		s := match.SmartScore(r.text, query)
-		if s < 0 && r.entry.Keywords != "" { // words that are not shown count less
-			if s = match.SmartScore(r.entry.Keywords, query); s > 0 {
-				s /= 2
-			}
+		if s < 0 && hasWords(r.entry.Keywords, query) { // words that are not shown count less
+			s = 1
 		}
 		if s < 0 {
 			continue
@@ -711,8 +709,11 @@ func (m *menu) find(query string) []menuRow {
 			score := match.SmartScore(name, query)
 			if score >= 0 {
 				score += 10000
-			} else if score = match.SmartScore(strings.Join(crumbs, " ")+" "+name+" "+e.Keywords, query); score < 0 {
-				continue
+			} else if score = match.SmartScore(strings.Join(crumbs, " ")+" "+name, query); score < 0 {
+				if !hasWords(e.Keywords+" "+name+" "+strings.Join(crumbs, " "), query) || e.Keywords == "" {
+					continue
+				}
+				score = 1
 			}
 			text := iconOf(e.Label) + strings.Join(append(slices.Clone(crumbs), name), " › ")
 			far = append(far, hit{menuRow{text: text, entry: e, page: p.page, below: p.way, at: at}, score})
@@ -819,4 +820,18 @@ func menuCommand(cfg *config.Config, path string, r menuRow, env, given []string
 // shellQuote makes s one word of a shell command.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// hasWords reports whether every word typed begins one of words. Words that
+// are not shown must not match by letters scattered over them: a long list
+// would match nearly anything.
+func hasWords(words, query string) bool {
+	have := strings.Fields(strings.ToLower(words))
+	typed := strings.Fields(strings.ToLower(query))
+	for _, w := range typed {
+		if !slices.ContainsFunc(have, func(h string) bool { return strings.HasPrefix(h, w) }) {
+			return false
+		}
+	}
+	return len(typed) > 0 && len(have) > 0
 }

@@ -1065,6 +1065,7 @@ confirm = "Reboot now?"
 - **A switch** is an entry with `state` and `on_change`. Enter flips it and the menu stays, with the
   search and the selection. The state is read when the page is shown and again after a flip; one that
   cannot be read shows `…` and is not changed on a guess.
+- **`keywords`** are found by whole words or their beginnings (`unin` finds `uninstall`).
 - **`confirm`** asks before `exec`, `terminal` or `open`. *Cancel* is chosen to begin with, so
   Enter twice does nothing. [Actions](#actions) take `confirm` too.
 - A page fed by a mod can give `"heading": true` rows, and switch rows (`"state": true`) when the
