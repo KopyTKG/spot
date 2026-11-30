@@ -57,6 +57,24 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		}
 	}
 
+	// What an item starts with, where a command says. It is only ever a value.
+	for i := range cfg.Items {
+		if it := &cfg.Items[i]; it.DefaultRun != "" {
+			out, err := output(it.DefaultRun, req.Env, req.Dir, it.CommandTimeout())
+			if err != nil {
+				it.DefaultNote = fmt.Sprintf("%s: %v", it.DefaultRun, err)
+				continue
+			}
+			v := strings.TrimRight(string(out), "\n")
+			if it.Type != "text" { // one line: the last
+				v = config.LastLine(v)
+			}
+			if v != "" {
+				it.Default = v
+			}
+		}
+	}
+
 	if cfg.UsesMods() {
 		// A dialog that can call mods must not be someone else's to change (S17).
 		for _, f := range append([]string{req.Config}, cfg.Files...) {

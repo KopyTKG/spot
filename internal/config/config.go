@@ -72,6 +72,7 @@ type Item struct {
 	Label       string
 	Placeholder string
 	Default     any      // string; bool for toggle, number for scale
+	DefaultRun  string   `toml:"default_run"` // a command printing the value to start with
 	Options     []string // select, list
 	Stdin       bool     // list: read newline-delimited options from stdin
 	Height      int      // list, text: min content height in px
@@ -117,6 +118,7 @@ type Item struct {
 	Actions          string // the name of a set in [actions]
 	Rows             []Row  `toml:"-"` // what from or parse gave, before the dialog opens
 	Note             string `toml:"-"` // why it gave nothing, or something old
+	DefaultNote      string `toml:"-"` // why default_run gave nothing
 
 	pattern *regexp.Regexp
 }
@@ -242,7 +244,7 @@ func applyEnv(cfg *Config, env func(string) (string, bool)) {
 	if v, ok := env("SPOT_DEFAULT"); ok {
 		for i := range cfg.Items {
 			if takesDefault(cfg.Items[i].Type) {
-				cfg.Items[i].Default = v
+				cfg.Items[i].Default, cfg.Items[i].DefaultRun = v, "" // the caller said
 				break
 			}
 		}
@@ -256,7 +258,7 @@ func applyEnv(cfg *Config, env func(string) (string, bool)) {
 			continue
 		}
 		if v, ok := env("SPOT_DEFAULT_" + strings.ToUpper(SanitizeID(it.ID))); ok {
-			it.Default = v
+			it.Default, it.DefaultRun = v, ""
 		}
 		// SPOT_CURRENT_<ID> marks the tile that is the live setting, e.g. the
 		// power profile in use, independently of what is selected.

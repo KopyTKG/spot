@@ -5,6 +5,7 @@ AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [
 
 ## 0.10.8 — unreleased
 
+- **`default_run`:** an item starts with what a command prints, with no wrapper script.
 - **`$SPOT_CONFIG_DIR`:** commands of a config can find the files beside it, wherever `spot` was
   called from. The component demos now run from anywhere.
 

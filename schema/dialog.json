@@ -280,6 +280,10 @@
         "default": {
           "description": "The value to start with."
         },
+        "default_run": {
+          "description": "A command whose output is the value to start with; run when the dialog opens.",
+          "type": "string"
+        },
         "details": {
           "description": "list: rows are NAME<tab>DETAIL; the detail is shown under the name, and the value is the name.",
           "type": "boolean"

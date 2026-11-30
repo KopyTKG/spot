@@ -38,6 +38,14 @@ func (it *Item) validateLive() error {
 	if it.Check && (it.Type != "list" && it.Type != "apps" || it.Multi || it.Switches || it.Collapsible) {
 		return fail("check applies to a plain list or to apps with sources (not multi, switches or collapsible)")
 	}
+	if it.DefaultRun != "" {
+		switch {
+		case it.Type != "field" && it.Type != "text" && it.Type != "select" && it.Type != "list" && it.Type != "tiles" && it.Type != "toggle" && it.Type != "scale" && it.Type != "segmented":
+			return fail("default_run applies to field, text, select, list, tiles, toggle, scale and segmented (not password; a switch has state)")
+		case it.Default != nil:
+			return fail("default or default_run, not both")
+		}
+	}
 	if it.Details && (it.Type != "list" || it.Switches || it.Collapsible || it.From != "" || it.Parse != "") {
 		return fail("details applies to a plain list (not switches, collapsible, from or parse)")
 	}

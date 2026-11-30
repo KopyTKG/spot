@@ -301,6 +301,7 @@ outside it are refused), and a file cannot include itself. Menus take more pages
 | `query` | list, apps | Text the search box starts with (`SPOT_QUERY` overrides it) |
 | `hide_empty` | list, apps | Hide the results list while it has no rows: just a search bar until you type something that matches (a Spotlight / run-dialog look) |
 | `default` | field, text, select, list, tiles, toggle, scale, switch, segmented | Initial value. For `tiles` it is a tile `value`; for `toggle` `true` or `false`; for `scale` a number; for a multi `list` the options joined by `separator` |
+| `default_run` | field, text, select, list, tiles, toggle, scale, segmented | A command whose output is the value to start with: its last line (all of it for `text`). Run when the dialog opens, limited by `timeout`. If it fails the item starts empty and says why. `SPOT_DEFAULT_<ID>` from the caller wins, and then it is not run |
 | `required` | field, password, text, select, list | An empty value blocks submission |
 | `pattern` | field, password, text, select, list | A non-empty value must match this [Go regexp](https://pkg.go.dev/regexp/syntax). Unanchored: write `^...$` |
 | `error` | any validated item | Message shown under the item when it is invalid |

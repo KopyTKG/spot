@@ -130,6 +130,9 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		}
 		b.stops = append(b.stops, s)
 	}
+	if item.DefaultNote != "" {
+		b.report(item.DefaultNote, 1)
+	}
 	if item.Required || item.HasPattern() {
 		if _, ok := b.values[item.ID]; ok {
 			ck := &check{item: item, widget: gtk.BaseWidget(input)}
