@@ -3,6 +3,11 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.6 — 2026-11-30
+
+- A long label no longer pushes the switch of a menu row out of sight.
+- A meter's tooltip no longer repeats a number its text already shows.
+
 ## 0.10.5 — 2026-11-30
 
 - **Menus:** section headings, switch rows (`switch`, `button` or `checkbox` look), hidden search

@@ -670,7 +670,7 @@ format = "{value} %"
 | `format` | `{value}` | The text beside the bar |
 
 It is read when the dialog opens and after every change made in it, not on a timer. A value that
-cannot be read shows `…`. Hovering shows the exact number, under the formatted text. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
+cannot be read shows `…`. Hovering shows the formatted text, with the number under it when the text does not hold it. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
 `.spot-meter-text`, `.spot-unknown`.
 
 ### Lists with switches

@@ -129,7 +129,7 @@ func TestLiveTiles(t *testing.T) {
 	if f, _ := v.meterText(); f < 0.869 || f > 0.871 {
 		t.Errorf("fraction %v", f)
 	}
-	if got := v.meterTip(); got != "87 %\n87" {
+	if got := v.meterTip(); got != "87 %" {
 		t.Errorf("tooltip %q", got)
 	}
 	for _, class := range []string{"spot-value-a", "warm"} {

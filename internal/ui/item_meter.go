@@ -53,11 +53,7 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 		bar.SetFraction(max(0, min(1, (n-low)/(high-low))))
 		said := strings.ReplaceAll(format, "{value}", v)
 		text.SetText(said)
-		tip := v // the number itself, under what the format makes of it
-		if said != v {
-			tip = said + "\n" + v
-		}
-		box.SetTooltipText(tip)
+		box.SetTooltipText(meterTip(said, v))
 	}
 	c.busy = func(bool) {}
 	c.unsure = func(unsure bool) {
@@ -70,4 +66,13 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 	}
 	c.unsure(true)
 	b.refreshers = append(b.refreshers, c.refresh)
+}
+
+// meterTip is what hovering a meter says: its text, and under it the number
+// when the text does not hold it (format = "full", say).
+func meterTip(said, value string) string {
+	if strings.Contains(said, value) {
+		return said
+	}
+	return said + "\n" + value
 }

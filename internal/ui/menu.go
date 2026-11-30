@@ -11,6 +11,7 @@ import (
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/launcher"
@@ -141,6 +142,8 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			lbl.AddCSSClass("spot-list-row")
 			lbl.SetXAlign(0)
 			lbl.SetHExpand(true)
+			// A long label gives way: it must not push a switch out of the list.
+			lbl.SetEllipsize(pango.EllipsizeEnd)
 			box := gtk.NewBox(gtk.OrientationHorizontal, 12)
 			box.AddCSSClass("spot-menu-row")
 			box.Append(lbl)
