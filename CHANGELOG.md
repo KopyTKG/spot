@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## 0.10.13 — unreleased
+## 0.10.13 — 2026-11-30
 
 - Tiles with `current = "default"` badge the tile the dialog starts on, as found by `default_run`.
 

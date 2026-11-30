@@ -150,6 +150,7 @@ Not tied to a release above:
 | 0.10.10 | Open with: `rank = "mime"` orders applications for `$SPOT_TARGET` |
 | 0.10.11 | Menu `keywords` match words, not scattered letters |
 | 0.10.12 | `image` items, a `preview` beside lists, collapsible lists open at their `default` |
+| 0.10.13 | Tiles: `current = "default"` badges the starting tile |
 
 ## Not planned
 
