@@ -15,6 +15,23 @@
 .spot-tile-pick { opacity: 0; font-size: 1px; }
 .spot-tile.spot-cursor { outline: 2px solid #7aa2f7; outline-offset: -2px; }
 
+/* Everything has its own colours, so that it reads the same on a light and on a
+   dark system theme. */
+.spot-list, .spot-list row, .spot-list-row, .spot-toggle, .spot-switch { color: #e7e5e4; }
+.spot-search, .spot-field, .spot-password, .spot-text, .spot-text text {
+  background: #292524; color: #fafaf9; caret-color: #fafaf9;
+}
+.spot-search image { color: #a8a29e; }
+.spot-button, .spot-segment, .spot-switch-button, .spot-back, .spot-select > button {
+  background: #292524; color: #fafaf9; border-color: rgba(245, 245, 244, 0.12);
+}
+.spot-segment:checked, .spot-switch-button:checked { background: #44403c; }
+
+/* Under the pointer. */
+.spot-tile:hover { background: rgba(245, 245, 244, 0.08); border-color: rgba(245, 245, 244, 0.25); }
+.spot-list row:hover { background: rgba(245, 245, 244, 0.06); }
+.spot-button:hover, .spot-segment:hover, .spot-switch-button:hover { background: #3a3532; }
+
 /* The chosen tile of a menu grid. */
 .spot-menu-grid .spot-tile.spot-cursor { background: rgba(122, 162, 247, 0.16); }
 

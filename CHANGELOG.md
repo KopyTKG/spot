@@ -3,6 +3,14 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.3 — unreleased
+
+- **Rows from a command:** a list or a menu page with `run` and no `parse` shows one row per line, so a
+  dialog needs no wrapper script to pipe them in.
+- Tiles show when the pointer is over them, also without a stylesheet that says so.
+- The component demos are readable on a light system theme, and their *Charge* button no longer lowers
+  the battery.
+
 ## 0.10.2 — 2026-11-28
 
 - **Menus can be a grid:** `columns` under `[menu]`, or per page, shows entries as tiles; typing turns

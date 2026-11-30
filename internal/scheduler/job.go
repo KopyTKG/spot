@@ -39,6 +39,19 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		}
 	}
 
+	// Rows that are a command's lines need no mod: they are read here, and from
+	// then on are like rows from stdin.
+	for i := range cfg.Items {
+		if it := &cfg.Items[i]; it.Type == "list" && it.Lines() {
+			out, err := output(it.Run, req.Env, req.Dir, it.CommandTimeout())
+			if err != nil {
+				it.Note = fmt.Sprintf("%s: %v", it.Run, err)
+				continue
+			}
+			it.Options = stdinLines(string(out))
+		}
+	}
+
 	if cfg.UsesMods() {
 		// A dialog that can call mods must not be someone else's to change (S17).
 		for _, f := range append([]string{req.Config}, cfg.Files...) {
@@ -75,6 +88,9 @@ func stdinLines(s string) []string {
 // fetch gets what an item shows from a mod, before the dialog is drawn. A
 // failure does not keep the dialog from opening: it is said under the item.
 func fetch(it *config.Item, req protocol.Request, mods config.ModSource) {
+	if it.Lines() {
+		return // already read, with no mod
+	}
 	rows := func(raw []byte, err error) {
 		if err == nil {
 			it.Rows, err = config.Rows(raw)
@@ -111,6 +127,24 @@ func fetch(it *config.Item, req protocol.Request, mods config.ModSource) {
 // what a command prints. note says why there are none, or that they are old.
 func Fetch(from, run, parse string, env []string, dir string, mods config.ModSource) (rows []config.Row, note string) {
 	it := config.Item{Type: "list", From: from, Run: run, Parse: parse}
+	if it.Lines() {
+		// A line is a row; "LABEL<TAB>KEY" gives it a key of its own.
+		out, err := output(run, env, dir, it.CommandTimeout())
+		if err != nil {
+			return nil, fmt.Sprintf("%s: %v", run, err)
+		}
+		for _, line := range stdinLines(string(out)) {
+			if line == "" || strings.ContainsRune(line, 0) {
+				continue
+			}
+			label, key, ok := strings.Cut(line, "\t")
+			if !ok || key == "" {
+				key = label
+			}
+			rows = append(rows, config.Row{Label: label, Key: key})
+		}
+		return rows, ""
+	}
 	fetch(&it, protocol.Request{Env: env, Dir: dir}, mods)
 	return it.Rows, it.Note
 }

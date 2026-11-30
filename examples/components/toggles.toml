@@ -78,7 +78,7 @@ format = "{value} GB"
 type  = "button"
 id    = "charge"
 label = "  Charge the battery"
-exec  = "./demo.sh add battery 10"
+exec  = "./demo.sh add battery 10 72"
 
 [submit]
 stdout = "{q}"

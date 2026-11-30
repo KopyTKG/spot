@@ -39,6 +39,11 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	}
 	var sw *switchRows
 	switch {
+	case item.Lines() && !item.Switches:
+		if item.Note != "" { // why there are no rows
+			b.errLabel.SetText(item.Note)
+			b.errLabel.SetVisible(true)
+		}
 	case item.From != "" || item.Parse != "":
 		sw = modRows(item.Rows)
 		opts = sw.labels
@@ -47,6 +52,10 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			b.errLabel.SetVisible(true)
 		}
 	case item.Switches:
+		if item.Note != "" {
+			b.errLabel.SetText(item.Note)
+			b.errLabel.SetVisible(true)
+		}
 		sw = parseSwitchRows(&item, opts)
 		opts = sw.labels
 	}

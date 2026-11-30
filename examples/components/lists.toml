@@ -24,5 +24,12 @@ collapsible = true
 height      = 200
 options     = ["Fruit\tApple", "Fruit\tPear", "Vegetable\tCarrot", "Vegetable\tLeek", "Bread\tRye"]
 
+[[items]]
+type   = "list"
+id     = "file"
+label  = "Rows from a command (run)"
+run    = "ls"
+height = 120
+
 [submit]
 stdout = "{food}"

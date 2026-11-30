@@ -45,7 +45,10 @@ var (
 
 // foreign reports whether the item's value can be chosen by someone else: a mod
 // or a parser's input.
-func (it *Item) foreign() bool { return it.From != "" || it.Parse != "" }
+func (it *Item) foreign() bool { return it.From != "" || it.Parse != "" || it.Run != "" }
+
+// Lines reports whether a list's rows are the lines a command prints, as they are.
+func (it *Item) Lines() bool { return it.Run != "" && it.Parse == "" }
 
 // UsesMods reports whether the dialog reaches any mod.
 func (c *Config) UsesMods() bool {
@@ -53,12 +56,12 @@ func (c *Config) UsesMods() bool {
 		return true
 	}
 	for _, p := range c.Pages {
-		if p.Dynamic() || p.Call != "" {
+		if p.From != "" || p.Parse != "" || p.Call != "" {
 			return true
 		}
 	}
 	for _, it := range c.Items {
-		if it.foreign() || it.Call != "" {
+		if it.From != "" || it.Parse != "" || it.Call != "" {
 			return true
 		}
 		for _, t := range it.Tiles {
@@ -108,11 +111,15 @@ func (it *Item) validateMods() error {
 		switch {
 		case it.Type != "list":
 			return fail("run and parse only apply to lists")
-		case it.Run == "" || it.Parse == "":
-			return fail("run and parse go together")
-		case len(it.Options) > 0 || it.Stdin || it.Multi || it.Collapsible:
-			return fail("a list with parse takes no options, stdin, multi or collapsible")
-		case !modName.MatchString(it.Parse):
+		case it.Run == "":
+			return fail("parse reads what run prints: say run")
+		case it.From != "":
+			return fail("run or from, not both")
+		case len(it.Options) > 0 || it.Stdin:
+			return fail("a list with run takes no options or stdin")
+		case it.Parse != "" && (it.Multi || it.Collapsible):
+			return fail("a list with parse takes no multi or collapsible")
+		case it.Parse != "" && !modName.MatchString(it.Parse):
 			return fail("parse: the name of a parser")
 		}
 	}
@@ -129,7 +136,7 @@ func (it *Item) validateMods() error {
 func (c *Config) checkModValues() error {
 	for _, it := range c.Items {
 		if it.foreign() && it.ID != "" && strings.Contains(c.Submit.Exec, "{"+it.ID+"}") {
-			return fmt.Errorf("submit.exec: {%s} is pasted into the command, and a mod chooses that value: use \"$%s\" instead", it.ID, valueVar(it.ID))
+			return fmt.Errorf("submit.exec: {%s} is pasted into the command, and that value comes from outside: use \"$%s\" instead", it.ID, valueVar(it.ID))
 		}
 	}
 	return nil

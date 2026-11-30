@@ -337,8 +337,8 @@ func (c *Config) checkDynamic(name string, p *Page) error {
 	switch {
 	case p.From != "" && (p.Run != "" || p.Parse != ""):
 		return fail("from, or run and parse, not both")
-	case p.From == "" && (p.Run == "" || p.Parse == ""):
-		return fail("run and parse go together")
+	case p.From == "" && p.Run == "":
+		return fail("parse reads what run prints: say run")
 	case p.From != "" && !modItem.MatchString(p.From):
 		return fail("from: say <mod>.<value>")
 	case p.Parse != "" && !modName.MatchString(p.Parse):

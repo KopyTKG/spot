@@ -283,6 +283,7 @@ Searchable list: type to filter, Up/Down to move, Enter to pick.
 |-----|---------|-------------|
 | `options` | none | Array of strings |
 | `stdin` | `false` | Read newline-delimited options from stdin instead (dmenu style) |
+| `run` | none | A command whose output lines are the rows (or, with `parse`, what a [mod parser](modding.md) reads). Like rows from `stdin`, they are never pasted into `submit.exec`: read `$SPOT_VALUE_<ID>`. A row starting with `-` stops the submit unless `allow_leading_dash` |
 | `height` | `320` | Minimum list height in px |
 | `match` | `contains` | How typing filters: `contains` (case-insensitive substring) or `smart` (see below) |
 | `multi` | `false` | Allow selecting several rows |
@@ -837,7 +838,7 @@ exec  = 'xdg-terminal-exec ssh "$SPOT_VALUE"'
 
 | Key | |
 |-----|---|
-| `from`, or `run` and `parse` | Where the rows come from |
+| `from`, or `run` (with or without `parse`) | Where the rows come from. Without `parse` each line of `run` is a row; `LABEL<TAB>KEY` gives it a key of its own |
 | `then`, `exec`, `terminal` or `call` | **Exactly one:** go to a page; run a command; run it in a terminal (`hold` works); make a mod's request with the row's key |
 | `group` | Show only the rows whose `group` is the key picked on the page before |
 | `allow_leading_dash` | Let a key that starts with `-` reach the action |
