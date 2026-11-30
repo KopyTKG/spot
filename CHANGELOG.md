@@ -3,6 +3,11 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.9 — unreleased
+
+- **`dialog = "other.toml"`** on a menu entry or a tile opens it in the same window: no second
+  process, no gap, and Back returns to where you were.
+
 ## 0.10.8 — 2026-11-30
 
 - **`default_run`:** an item starts with what a command prints, with no wrapper script.

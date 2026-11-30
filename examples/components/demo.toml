@@ -15,23 +15,19 @@ height      = 320
 
 [[page.main.entry]]
 label = "  Tiles that switch, and meters"
-exec = 'spot "$SPOT_CONFIG_DIR/toggles.toml"'
-back = true
+dialog = 'toggles.toml'
 
 [[page.main.entry]]
 label = "  Controls that apply at once"
-exec = 'spot "$SPOT_CONFIG_DIR/controls.toml"'
-back = true
+dialog = 'controls.toml'
 
 [[page.main.entry]]
 label = "  Lists"
-exec = 'spot "$SPOT_CONFIG_DIR/lists.toml"'
-back = true
+dialog = 'lists.toml'
 
 [[page.main.entry]]
 label = "  A form"
-exec = 'spot "$SPOT_CONFIG_DIR/form.toml"'
-back = true
+dialog = 'form.toml'
 
 [[page.main.entry]]
 label = "  Menu pages"

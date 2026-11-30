@@ -73,6 +73,7 @@ type Entry struct {
 	Exec     string // close the menu and run a command
 	Terminal string // close the menu and run a command in a terminal
 	Open     string // close the menu and open a file or URL
+	Dialog   string // show another config in this window, with Back to here
 	Hold     bool   // terminal only: wait for Enter before the terminal closes
 	Back     bool   // exec only: the command's dialog gets a Back to this page
 	Actions  string // the name of a set in [actions], instead of the page's
@@ -294,13 +295,13 @@ func (c *Config) checkMenu() error {
 				return fmt.Errorf("%s: a label is one line", where)
 			}
 			actions := 0
-			for _, a := range []string{e.Page, e.Exec, e.Terminal, e.Open, e.State + e.OnChange} {
+			for _, a := range []string{e.Page, e.Exec, e.Terminal, e.Open, e.Dialog, e.State + e.OnChange} {
 				if a != "" {
 					actions++
 				}
 			}
 			if actions != 1 {
-				return fmt.Errorf("%s (%q): wants exactly one of page, exec, terminal, open, or state with on_change", where, WithoutIcon(e.Label))
+				return fmt.Errorf("%s (%q): wants exactly one of page, exec, terminal, open, dialog, or state with on_change", where, WithoutIcon(e.Label))
 			}
 			switch {
 			case (e.State == "") != (e.OnChange == ""):
@@ -309,8 +310,10 @@ func (c *Config) checkMenu() error {
 				return fmt.Errorf("%s: look, on and off go with a switch", where)
 			case e.Look != "" && e.Look != "switch" && e.Look != "button" && e.Look != "checkbox":
 				return fmt.Errorf("%s: look: unknown %q (want \"switch\", \"button\" or \"checkbox\")", where, e.Look)
-			case e.Confirm != "" && e.Exec == "" && e.Terminal == "" && e.Open == "":
-				return fmt.Errorf("%s: confirm goes with exec, terminal or open", where)
+			case e.Confirm != "" && e.Exec == "" && e.Terminal == "" && e.Open == "" && e.Dialog == "":
+				return fmt.Errorf("%s: confirm goes with exec, terminal, open or dialog", where)
+			case strings.HasPrefix(e.Dialog, "-"):
+				return fmt.Errorf("%s: dialog takes a config file", where)
 			}
 			if e.Page != "" && c.Pages[e.Page] == nil {
 				return fmt.Errorf("%s: there is no page %q", where, e.Page)

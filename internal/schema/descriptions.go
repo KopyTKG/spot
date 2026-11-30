@@ -2,6 +2,8 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"Entry.dialog":                  "Show another config in this window (no second process), with Back to here.",
+	"Tile.dialog":                   "Picking the tile shows another config, with Back to here.",
 	"Item.default_run":              "A command whose output is the value to start with; run when the dialog opens.",
 	"Item.details":                  "list: rows are NAME<tab>DETAIL; the detail is shown under the name, and the value is the name.",
 	"Action.confirm":                "A question asked before it is done.",

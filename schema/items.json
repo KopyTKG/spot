@@ -240,6 +240,10 @@
           "description": "CSS classes of this tile.",
           "type": "string"
         },
+        "dialog": {
+          "description": "Picking the tile shows another config, with Back to here.",
+          "type": "string"
+        },
         "from": {
           "description": "A mod's value that says on or off.",
           "type": "string"

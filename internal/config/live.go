@@ -132,6 +132,8 @@ func (t *Tile) validate() error {
 		}
 	}
 	switch {
+	case t.Dialog != "" && (t.Live() || t.Flips()):
+		return errors.New("dialog goes with a plain tile, without state, from, on_change and call")
 	case t.State != "" && t.From != "":
 		return errors.New("state or from, not both")
 	case t.OnChange != "" && t.Call != "":

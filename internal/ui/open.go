@@ -1,0 +1,42 @@
+package ui
+
+import (
+	"errors"
+	"os"
+	"slices"
+	"unicode/utf8"
+
+	"gitlab.com/KopyTKG/spot/internal/launcher"
+	"gitlab.com/KopyTKG/spot/internal/scheduler"
+)
+
+// openDialog shows the config a menu entry or a tile names. One that has to have
+// a process of its own is started as `spot <file>`, with back as the command of
+// its Back; the dialog asking is then over (end).
+func openDialog(d *dialog, from, name string, env []string, dir, back string, say func(string), end func()) {
+	own := func() {
+		self, err := os.Executable()
+		if err != nil || !utf8.ValidString(self) {
+			self = "spot"
+		}
+		env := slices.Clip(withoutEnv(env, "SPOT_BACK"))
+		if back != "" {
+			env = append(env, "SPOT_BACK="+back)
+		}
+		cmd := shellQuote(self) + " " + shellQuote(scheduler.OpenedPath(from, name, env))
+		end()
+		launcher.SpawnDetached(cmd, env, dir)
+	}
+	if d.open == nil {
+		own()
+		return
+	}
+	say("")
+	d.open(name, func(err error) {
+		if errors.Is(err, scheduler.ErrOwnProcess) {
+			own()
+			return
+		}
+		say(err.Error())
+	})
+}

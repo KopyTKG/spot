@@ -40,9 +40,14 @@ type dialog struct {
 
 	out, errOut bytes.Buffer // what `spot` prints to stdout / stderr when this ends
 
-	onKey  func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool // window key press, capture phase
-	cancel func()                                                              // Esc, click outside, client gone
-	finish func(result)                                                        // set by the shell
+	onKey func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool // window key press, capture phase
+	// open shows another config in this window; failed is told why it did not
+	// happen. nil outside a shell.
+	open    func(name string, failed func(error))
+	path    string       // the config file, "" when there is none
+	resumed func()       // back on screen after one it opened: states may have changed
+	cancel  func()       // Esc, click outside, client gone
+	finish  func(result) // set by the shell
 
 	done bool
 	busy bool // submit.exec is running
@@ -201,6 +206,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 	b.end = end
 	b.submit = b.submitter(root, execErr, end)
 	d.onKey = b.keys(back, goBack, end)
+	d.resumed = b.refreshAll
 	b.refreshAll()
 	return d
 }

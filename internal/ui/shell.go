@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"log"
 
@@ -144,12 +145,36 @@ func (s *Shell) Present(j *scheduler.Job) {
 	} else {
 		d = newDialog(j.Cfg, j.Env, j.Dir, j.Back, j.Mods)
 	}
+	opening := false
+	d.open = func(name string, failed func(error)) {
+		if opening || d.done {
+			return
+		}
+		opening = true
+		req := scheduler.ChildRequest(j, name)
+		go func() { // its commands may take a moment
+			child, err := scheduler.Child(req, j.Mods)
+			coreglib.IdleAdd(func() {
+				opening = false
+				if d.done {
+					return
+				}
+				if err == nil && !s.Sched.Nest(j, child) {
+					err = errors.New("too many dialogs are already waiting")
+				}
+				if err != nil {
+					failed(err)
+				}
+			})
+		}()
+	}
 	d.finish = func(r result) {
 		if r.then != asAsked {
 			j.Follows(r.then == thenDialog)
 		}
 		s.Sched.Complete(j, s.answer(d, r))
 	}
+	d.path = j.Config
 	j.View = d
 	s.show(j)
 	if !s.mapped {
@@ -164,6 +189,9 @@ func (s *Shell) Suspend(j *scheduler.Job) {
 
 func (s *Shell) Resume(j *scheduler.Job) {
 	s.show(j)
+	if f := view(j).resumed; f != nil {
+		f()
+	}
 	if f, ok := view(j).saved.(interface{ GrabFocus() bool }); ok {
 		coreglib.IdleAdd(func() { f.GrabFocus() })
 	}

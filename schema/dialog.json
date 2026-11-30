@@ -178,6 +178,10 @@
           "description": "A question asked before exec, terminal or open.",
           "type": "string"
         },
+        "dialog": {
+          "description": "Show another config in this window (no second process), with Back to here.",
+          "type": "string"
+        },
         "exec": {
           "description": "Close the menu and run a command.",
           "type": "string"
@@ -677,6 +681,10 @@
         },
         "class": {
           "description": "CSS classes of this tile.",
+          "type": "string"
+        },
+        "dialog": {
+          "description": "Picking the tile shows another config, with Back to here.",
           "type": "string"
         },
         "from": {

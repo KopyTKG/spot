@@ -30,6 +30,7 @@ For a single commented file with every key and its default, see
 - [`[back]`](#back)
 - [Actions](#actions)
 - [The config's folder](#the-configs-folder)
+- [Opening another dialog](#opening-another-dialog)
 - [Parts in files of their own](#parts-in-files-of-their-own)
 - [Items](#items)
   - [Common keys](#common-keys)
@@ -266,6 +267,24 @@ exec  = 'spot "$SPOT_CONFIG_DIR/other.toml"'
 
 Every command of a dialog or menu has it, terminal entries too. A config that is not a file
 (`spot <(generate)`) has none.
+
+## Opening another dialog
+
+`dialog = "other.toml"` on a menu entry or a plain tile shows that config in the same window, with
+no second process and no gap:
+
+```toml
+[[page.main.entry]]
+label  = "Toggle"
+dialog = "quick.toml"        # beside this config; ~/ and absolute paths work too
+```
+
+**Back** (the button or Alt+Left; Backspace too where there is no text to delete) returns to where
+you were, with the search and selection as they were, and states read again. Any other end of the
+opened dialog closes both, and its own `[submit]` runs as usual. What it prints to standard output
+goes nowhere, so a dialog a script reads from is still run by that script. The menu's key, pressed
+while it is up (`toggle = true`), closes everything. A dialog that asks for a password is started as
+a process of its own, as `exec = "spot …"` would.
 
 ## Parts in files of their own
 

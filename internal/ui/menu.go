@@ -478,6 +478,15 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		perform := func() {
+			if r.entry.Dialog != "" {
+				self, err := os.Executable()
+				if err != nil || !utf8.ValidString(self) {
+					self = "spot"
+				}
+				openDialog(d, path, r.entry.Dialog, env, dir, shellQuote(self)+" --page "+shellQuote(r.page)+" "+shellQuote(path),
+					say, func() { end(result{submitted: true, then: thenDialog}) })
+				return
+			}
 			cmd, runEnv := menuCommand(cfg, path, r, env, given)
 			// Close first: what runs may want the keyboard or the screen. One that
 			// opens a dialog with a Back here gets the window handed over.
@@ -549,6 +558,12 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		moveSelection(selection, lv, i-int(selection.Selected()))
+	}
+
+	d.resumed = func() {
+		switches.forget()
+		switches.read(m.rows)
+		switches.redraw()
 	}
 
 	d.hook(btn, btn.ConnectClicked(goBack))

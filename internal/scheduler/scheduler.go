@@ -24,6 +24,7 @@ type Job struct {
 	View   any                    // the presenter\'s widgets, set while the dialog exists
 
 	finished bool
+	parent   *Job // what it was opened from (see Nest)
 }
 
 // Follows records what the dialog itself knows of what comes after it: another
@@ -110,6 +111,11 @@ func (s *Scheduler) toggled(j *Job) bool {
 		j.Reply <- cancelled
 		s.Complete(s.Cur, cancelled) // the key pressed again: close it
 		return true
+	case s.openedBy(s.Cur, same):
+		j.finished = true
+		j.Reply <- cancelled
+		s.Complete(s.Cur, cancelled) // and with it what it was opened from
+		return true
 	case slices.ContainsFunc(s.queue, same):
 		j.finished = true
 		j.Reply <- cancelled
@@ -132,6 +138,9 @@ func (s *Scheduler) Complete(j *Job, r protocol.Response) {
 	j.finished = true
 	j.Reply <- r
 	s.P.Retire(j)
+	if r.Code != protocol.ExitBack {
+		s.endParents(j)
+	}
 
 	switch {
 	case j != s.Cur: // a waiting or covered dialog ended early (client gone)
@@ -212,4 +221,17 @@ func (s *Scheduler) Quit() {
 		s.stopGrace()
 		s.OnIdle()
 	}
+}
+
+// openedBy reports whether one of those j was opened from matches.
+func (s *Scheduler) openedBy(j *Job, match func(*Job) bool) bool {
+	if j == nil {
+		return false
+	}
+	for p := j.parent; p != nil; p = p.parent {
+		if match(p) {
+			return true
+		}
+	}
+	return false
 }

@@ -79,6 +79,15 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 			tileBox.Append(state)
 			flips[i] = b.liveTile(item, tl, child, state)
 		}
+		if name := tl.Dialog; name != "" { // picking it opens that, also with Enter
+			flips[i] = func() {
+				openDialog(d, d.path, name, b.env, b.dir, "", func(why string) {
+					if why != "" {
+						b.report(why, 1)
+					}
+				}, func() { b.end(result{submitted: true, then: thenDialog}) })
+			}
+		}
 		child.SetChild(tileBox)
 		set := tl.Actions
 		if set == "" {

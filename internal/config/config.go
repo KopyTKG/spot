@@ -130,6 +130,7 @@ type Tile struct {
 	Class string // CSS classes of this tile, beside spot-value-<value>
 
 	Actions string // the name of a set in [actions], instead of the item's
+	Dialog  string // picking it shows another config, with Back to here
 
 	// A tile with a state shows whether something is on. With on_change (or
 	// call) picking it flips that, and the dialog stays open.
