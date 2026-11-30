@@ -145,6 +145,7 @@ Not tied to a release above:
 | 0.10.5 | Actions on right click and keys, menu headings, switch rows, search words and confirm, dialog includes, editor schema, meter tooltip |
 | 0.10.6 | Menu switches stay in sight beside long labels; a meter tooltip without a repeated number |
 | 0.10.7 | Two-line list rows (`details`); long rows end in an ellipsis |
+| 0.10.8 | `$SPOT_CONFIG_DIR` for commands of a config, `default_run` |
 
 ## Not planned
 
