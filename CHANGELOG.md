@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## 0.10.3 — unreleased
+## 0.10.3 — 2026-11-30
 
 - **Rows from a command:** a list or a menu page with `run` and no `parse` shows one row per line, so a
   dialog needs no wrapper script to pipe them in.

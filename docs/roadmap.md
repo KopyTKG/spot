@@ -140,6 +140,7 @@ Not tied to a release above:
 | 0.10 | Menus: pages in one window with Back, search into the pages below, includes, `spot --page`, pages fed by mods |
 | 0.10.1 | Tiles that switch, a meter, per-tile CSS classes, component demos; controls and lists work from the keyboard |
 | 0.10.2 | Menu pages as a grid of tiles (`columns`) |
+| 0.10.3 | Rows from a command's lines (`run`); tile hover; component demos readable on light themes |
 
 ## Not planned
 
