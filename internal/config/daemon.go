@@ -189,6 +189,9 @@ const (
 // wrongKind is how the library words a value of the wrong type.
 var wrongKind = regexp.MustCompile(`cannot decode TOML (\w+) into (?:struct field )?\S*?\.?(\w+) of type`)
 
+// ModsFile is mods.toml as it is read, for the schema.
+func ModsFile() any { return modsFile{} }
+
 // Mods is what mods.toml says. It is a file of its own, so that a spot without
 // mods, which refuses keys of daemon.toml it does not know, is not disturbed.
 type Mods struct {

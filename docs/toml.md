@@ -1,5 +1,7 @@
 # TOML reference
 
+Your editor can check these files as you write them: [editors.md](editors.md).
+
 A spot config is one TOML file. Top-level keys describe the window, `[opacity]`
 tunes the fade, `[[items]]` are the widgets (top to bottom, in file order) and
 `[submit]` says what happens on Enter.

@@ -1,0 +1,741 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "AppOverride": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "The whole command; {exec} still works.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The desktop id.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AppsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "desktop": {
+          "description": "Names OnlyShowIn and NotShowIn are checked against.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "exclude": {
+          "description": "Globs on the desktop id or name to leave out.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "frecency": {
+          "description": "Rank by how often and recently launched. Default true.",
+          "type": "boolean"
+        },
+        "icon_size": {
+          "description": "Icon size in pixels. Default 32.",
+          "type": "integer"
+        },
+        "icon_size_selected": {
+          "description": "Icon size of the selected row.",
+          "type": "integer"
+        },
+        "icons": {
+          "description": "Show icons. Default true.",
+          "type": "boolean"
+        },
+        "launch": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/AppsLaunch"
+            }
+          ],
+          "description": "How applications are started."
+        },
+        "max_results": {
+          "description": "Most rows shown; 0 is all.",
+          "type": "integer"
+        },
+        "override": {
+          "description": "A different command for single applications.",
+          "items": {
+            "$ref": "#/definitions/AppOverride"
+          },
+          "type": "array"
+        },
+        "paths": {
+          "description": "Folders scanned for applications.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "show_comment": {
+          "description": "Show each application's comment. Default true.",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "AppsLaunch": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "description": "Template with {exec}. Default \"{exec}\".",
+          "type": "string"
+        },
+        "cwd": {
+          "description": "Working directory.",
+          "type": "string"
+        },
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Extra environment variables.",
+          "type": "object"
+        },
+        "terminal": {
+          "description": "Wraps terminal applications, with {exec}.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Back": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "Text of the control. Default \"‹ Back\".",
+          "type": "string"
+        },
+        "show": {
+          "description": "\"auto\": shown when asked for; \"never\": not shown.",
+          "enum": [
+            "auto",
+            "never"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "back": {
+          "description": "exec: the command's dialog gets a Back to this page.",
+          "type": "boolean"
+        },
+        "exec": {
+          "description": "Close the menu and run a command.",
+          "type": "string"
+        },
+        "hold": {
+          "description": "terminal: wait for Enter before it closes.",
+          "type": "boolean"
+        },
+        "label": {
+          "description": "Text of the row; a leading glyph is its icon.",
+          "type": "string"
+        },
+        "open": {
+          "description": "Close the menu and open a file or URL.",
+          "type": "string"
+        },
+        "page": {
+          "description": "Go to this page.",
+          "type": "string"
+        },
+        "terminal": {
+          "description": "Close the menu and run a command in a terminal.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Item": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_leading_dash": {
+          "description": "Let a value from a command or mod start with a dash.",
+          "type": "boolean"
+        },
+        "call": {
+          "description": "A mod's request a change makes, as <mod>.<request>.",
+          "type": "string"
+        },
+        "check": {
+          "description": "list, apps with sources: a tick box on every row; ticks stay while searching.",
+          "type": "boolean"
+        },
+        "close": {
+          "description": "button: start the command and close the dialog.",
+          "type": "boolean"
+        },
+        "collapsed": {
+          "description": "collapsible list: groups start folded. Default true.",
+          "type": "boolean"
+        },
+        "collapsible": {
+          "description": "list: rows are \"GROUP<tab>ROW\" and groups fold.",
+          "type": "boolean"
+        },
+        "columns": {
+          "description": "tiles: most tiles in a row. Default 3.",
+          "type": "integer"
+        },
+        "current": {
+          "description": "tiles: value of the tile that is the live setting.",
+          "type": "string"
+        },
+        "default": {
+          "description": "The value to start with."
+        },
+        "error": {
+          "description": "Message shown when the value is invalid.",
+          "type": "string"
+        },
+        "exec": {
+          "description": "button: the command it runs.",
+          "type": "string"
+        },
+        "format": {
+          "description": "meter: text beside the bar, with {value}.",
+          "type": "string"
+        },
+        "from": {
+          "description": "A mod's value to show, as <mod>.<value>.",
+          "type": "string"
+        },
+        "group_separator": {
+          "description": "collapsible list: what splits group from row. Default tab.",
+          "type": "string"
+        },
+        "height": {
+          "description": "list, text: minimum height in pixels.",
+          "type": "integer"
+        },
+        "hide_empty": {
+          "description": "list, apps: hide the results while there are none.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "Name of the value, used as {id} and SPOT_VALUE_<ID>.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text shown with the item.",
+          "type": "string"
+        },
+        "labels": {
+          "description": "segmented: what each option shows.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "look": {
+          "description": "switch: how it looks. Default \"switch\".",
+          "enum": [
+            "switch",
+            "button",
+            "checkbox"
+          ],
+          "type": "string"
+        },
+        "match": {
+          "description": "list: how searching matches. Default \"contains\" (\"smart\" for apps).",
+          "enum": [
+            "contains",
+            "smart"
+          ],
+          "type": "string"
+        },
+        "max": {
+          "description": "scale, meter: highest value. Default 100.",
+          "type": "number"
+        },
+        "min": {
+          "description": "scale, meter: lowest value. Default 0.",
+          "type": "number"
+        },
+        "multi": {
+          "description": "list: several rows can be selected.",
+          "type": "boolean"
+        },
+        "off": {
+          "description": "toggle, switch: the value when off. Default \"false\".",
+          "type": "string"
+        },
+        "on": {
+          "description": "toggle, switch: the value when on. Default \"true\".",
+          "type": "string"
+        },
+        "on_change": {
+          "description": "A command that applies a new value ({value}); the dialog stays open.",
+          "type": "string"
+        },
+        "options": {
+          "description": "The choices of a select, list or segmented control.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "parse": {
+          "description": "list: a parser mod for what run prints.",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "A regular expression the value must match.",
+          "type": "string"
+        },
+        "placeholder": {
+          "description": "Grey text in an empty field or search box.",
+          "type": "string"
+        },
+        "query": {
+          "description": "list, apps: text the search box starts with.",
+          "type": "string"
+        },
+        "required": {
+          "description": "The value must not be empty.",
+          "type": "boolean"
+        },
+        "run": {
+          "description": "list: a command whose output lines are the rows.",
+          "type": "string"
+        },
+        "separator": {
+          "description": "list with multi or check: joins the chosen values. Default newline.",
+          "type": "string"
+        },
+        "state": {
+          "description": "A command printing the current value of a live control.",
+          "type": "string"
+        },
+        "stdin": {
+          "description": "list: read the rows from standard input, one per line.",
+          "type": "boolean"
+        },
+        "step": {
+          "description": "scale: step. Default 1.",
+          "type": "number"
+        },
+        "switches": {
+          "description": "list: rows are \"LABEL<tab>KEY<tab>on|off\"; rows with a state are switches.",
+          "type": "boolean"
+        },
+        "tiles": {
+          "description": "The tiles of a tiles item.",
+          "items": {
+            "$ref": "#/definitions/Tile"
+          },
+          "type": "array"
+        },
+        "timeout": {
+          "description": "Milliseconds a control's command may take. Default 10000.",
+          "type": "integer"
+        },
+        "type": {
+          "description": "What kind of item this is.",
+          "enum": [
+            "field",
+            "password",
+            "text",
+            "select",
+            "list",
+            "apps",
+            "tiles",
+            "toggle",
+            "scale",
+            "switch",
+            "button",
+            "segmented",
+            "separator",
+            "meter"
+          ],
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MenuConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "description": "Show pages as tiles this many wide; 0 or 1 is a list.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Height of the list in pixels.",
+          "type": "integer"
+        },
+        "placeholder": {
+          "description": "Grey text in the search box.",
+          "type": "string"
+        },
+        "start": {
+          "description": "The first page. Default \"main\".",
+          "type": "string"
+        },
+        "terminal": {
+          "description": "The command that opens a terminal. Default xdg-terminal-exec.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Opacity": {
+      "additionalProperties": false,
+      "properties": {
+        "inside": {
+          "description": "Percent opaque while the pointer is over the dialog. Default 100.",
+          "type": "number"
+        },
+        "outside": {
+          "description": "Percent while it is outside. Default 85.",
+          "type": "number"
+        },
+        "transition": {
+          "description": "Fade time in milliseconds. Default 150; 0 is instant.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Page": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_leading_dash": {
+          "description": "Let a row's value start with a dash.",
+          "type": "boolean"
+        },
+        "call": {
+          "description": "Picking a row makes this mod request.",
+          "type": "string"
+        },
+        "columns": {
+          "description": "Tiles wide, instead of [menu] columns.",
+          "type": "integer"
+        },
+        "entry": {
+          "description": "The rows written here.",
+          "items": {
+            "$ref": "#/definitions/Entry"
+          },
+          "type": "array"
+        },
+        "exec": {
+          "description": "Picking a row runs this, with SPOT_VALUE and SPOT_LABEL.",
+          "type": "string"
+        },
+        "from": {
+          "description": "A mod's value that gives rows, as <mod>.<value>.",
+          "type": "string"
+        },
+        "group": {
+          "description": "Show only the rows of the group picked on the page before.",
+          "type": "boolean"
+        },
+        "hold": {
+          "description": "terminal: wait for Enter before it closes.",
+          "type": "boolean"
+        },
+        "parse": {
+          "description": "A parser mod for what run prints.",
+          "type": "string"
+        },
+        "run": {
+          "description": "A command whose output gives rows (through parse, when set).",
+          "type": "string"
+        },
+        "terminal": {
+          "description": "The same, in a terminal.",
+          "type": "string"
+        },
+        "then": {
+          "description": "Picking a row goes to this page.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Heading of the page.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SourceConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "activate": {
+          "description": "Run on Enter; {value} {label} {query} are quoted. Empty prints the value.",
+          "type": "string"
+        },
+        "default": {
+          "description": "The source for everything typed without a prefix.",
+          "type": "boolean"
+        },
+        "delay": {
+          "description": "Milliseconds after the last keystroke. Default 150.",
+          "type": "integer"
+        },
+        "exec": {
+          "description": "The command run for a query ($SPOT_QUERY, {query}).",
+          "type": "string"
+        },
+        "icon": {
+          "description": "Icon theme name shown on every row.",
+          "type": "string"
+        },
+        "max_results": {
+          "description": "Rows kept. Default 50.",
+          "type": "integer"
+        },
+        "min_chars": {
+          "description": "Shortest query that runs. Default 1.",
+          "type": "integer"
+        },
+        "name": {
+          "description": "Name of the source.",
+          "type": "string"
+        },
+        "prefix": {
+          "description": "Typed first to select this source.",
+          "type": "string"
+        },
+        "timeout": {
+          "description": "Milliseconds before the command is stopped. Default 5000.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "Submit": {
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "description": "Arguments of call, each with {id} values.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "call": {
+          "description": "A mod's request made instead of exec, as <mod>.<request>.",
+          "type": "string"
+        },
+        "copy": {
+          "description": "Text put on the clipboard.",
+          "type": "string"
+        },
+        "exec": {
+          "description": "A command run on Enter; {id} is the item's value, quoted.",
+          "type": "string"
+        },
+        "format": {
+          "description": "\"json\": print every value as a JSON object.",
+          "enum": [
+            "json"
+          ],
+          "type": "string"
+        },
+        "on_error": {
+          "description": "What a failing exec does. Default \"show\".",
+          "enum": [
+            "show",
+            "exit"
+          ],
+          "type": "string"
+        },
+        "spawn": {
+          "description": "Start exec and close at once.",
+          "type": "boolean"
+        },
+        "stdout": {
+          "description": "Text printed on Enter, with {id} values.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Tile": {
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "description": "A mod's request a flip makes.",
+          "type": "string"
+        },
+        "class": {
+          "description": "CSS classes of this tile.",
+          "type": "string"
+        },
+        "from": {
+          "description": "A mod's value that says on or off.",
+          "type": "string"
+        },
+        "icon": {
+          "description": "Large text above the label, such as a glyph or emoji.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text of the tile.",
+          "type": "string"
+        },
+        "on_change": {
+          "description": "A command that applies {value} when the tile is flipped.",
+          "type": "string"
+        },
+        "state": {
+          "description": "A command printing on or off.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The item's value when this tile is picked.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "anchor": {
+      "description": "Where on screen: \"center\" (default), \"top\", \"bottom\", \"left\", \"right\", or two such as \"top right\".",
+      "type": "string"
+    },
+    "apps": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/AppsConfig"
+        }
+      ],
+      "description": "The application launcher (items of type \"apps\")."
+    },
+    "back": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Back"
+        }
+      ],
+      "description": "The Back control, shown when the caller asks for one."
+    },
+    "footer": {
+      "description": "A line of text under the items.",
+      "type": "string"
+    },
+    "height": {
+      "description": "Height of the dialog in pixels.",
+      "type": "integer"
+    },
+    "include": {
+      "description": "More files with [page.*] tables, below this file's folder; wildcards allowed.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "items": {
+      "description": "The things in the dialog, top to bottom.",
+      "items": {
+        "$ref": "#/definitions/Item"
+      },
+      "type": "array"
+    },
+    "keyboard": {
+      "description": "How the layer surface takes the keyboard. Default \"exclusive\".",
+      "enum": [
+        "exclusive",
+        "on-demand",
+        "ondemand",
+        "none"
+      ],
+      "type": "string"
+    },
+    "margin_bottom": {
+      "description": "Pixels kept free below the dialog.",
+      "type": "integer"
+    },
+    "margin_left": {
+      "description": "Pixels kept free to the left.",
+      "type": "integer"
+    },
+    "margin_right": {
+      "description": "Pixels kept free to the right.",
+      "type": "integer"
+    },
+    "margin_top": {
+      "description": "Pixels kept free above the dialog.",
+      "type": "integer"
+    },
+    "menu": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/MenuConfig"
+        }
+      ],
+      "description": "Settings of a menu made of [page.*] tables."
+    },
+    "offset_x": {
+      "description": "Pixels to shift the dialog from its anchor; positive is right.",
+      "type": "integer"
+    },
+    "offset_y": {
+      "description": "Pixels to shift it vertically; positive is down.",
+      "type": "integer"
+    },
+    "opacity": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Opacity"
+        }
+      ],
+      "description": "Fading with the pointer inside or outside."
+    },
+    "page": {
+      "additionalProperties": {
+        "$ref": "#/definitions/Page"
+      },
+      "description": "The pages of a menu, by name.",
+      "type": "object"
+    },
+    "sources": {
+      "description": "Prefixes that hand the launcher's search to a command.",
+      "items": {
+        "$ref": "#/definitions/SourceConfig"
+      },
+      "type": "array"
+    },
+    "style": {
+      "description": "A CSS file, relative to this file.",
+      "type": "string"
+    },
+    "submit": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Submit"
+        }
+      ],
+      "description": "What happens on Enter."
+    },
+    "title": {
+      "description": "The dialog's heading.",
+      "type": "string"
+    },
+    "toggle": {
+      "description": "For a dialog on a keybind: asking for it again closes it.",
+      "type": "boolean"
+    },
+    "width": {
+      "description": "Width of the dialog in pixels.",
+      "type": "integer"
+    }
+  },
+  "title": "spot dialog or menu",
+  "type": "object"
+}

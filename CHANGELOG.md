@@ -3,6 +3,11 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.10.5 — unreleased
+
+- **Editor support:** a JSON Schema for dialogs, menus, `daemon.toml`, `mods.toml` and `mod.toml`,
+  installed in `/usr/share/spot/schema/`. See [docs/editors.md](docs/editors.md).
+
 ## 0.10.4 — 2026-11-30
 
 - **Tick several rows:** `check = true` on a list, or on `apps` with sources. Ticks stay while you

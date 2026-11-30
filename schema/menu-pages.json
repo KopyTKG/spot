@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "back": {
+          "description": "exec: the command's dialog gets a Back to this page.",
+          "type": "boolean"
+        },
+        "exec": {
+          "description": "Close the menu and run a command.",
+          "type": "string"
+        },
+        "hold": {
+          "description": "terminal: wait for Enter before it closes.",
+          "type": "boolean"
+        },
+        "label": {
+          "description": "Text of the row; a leading glyph is its icon.",
+          "type": "string"
+        },
+        "open": {
+          "description": "Close the menu and open a file or URL.",
+          "type": "string"
+        },
+        "page": {
+          "description": "Go to this page.",
+          "type": "string"
+        },
+        "terminal": {
+          "description": "Close the menu and run a command in a terminal.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Page": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_leading_dash": {
+          "description": "Let a row's value start with a dash.",
+          "type": "boolean"
+        },
+        "call": {
+          "description": "Picking a row makes this mod request.",
+          "type": "string"
+        },
+        "columns": {
+          "description": "Tiles wide, instead of [menu] columns.",
+          "type": "integer"
+        },
+        "entry": {
+          "description": "The rows written here.",
+          "items": {
+            "$ref": "#/definitions/Entry"
+          },
+          "type": "array"
+        },
+        "exec": {
+          "description": "Picking a row runs this, with SPOT_VALUE and SPOT_LABEL.",
+          "type": "string"
+        },
+        "from": {
+          "description": "A mod's value that gives rows, as <mod>.<value>.",
+          "type": "string"
+        },
+        "group": {
+          "description": "Show only the rows of the group picked on the page before.",
+          "type": "boolean"
+        },
+        "hold": {
+          "description": "terminal: wait for Enter before it closes.",
+          "type": "boolean"
+        },
+        "parse": {
+          "description": "A parser mod for what run prints.",
+          "type": "string"
+        },
+        "run": {
+          "description": "A command whose output gives rows (through parse, when set).",
+          "type": "string"
+        },
+        "terminal": {
+          "description": "The same, in a terminal.",
+          "type": "string"
+        },
+        "then": {
+          "description": "Picking a row goes to this page.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Heading of the page.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "page": {
+      "additionalProperties": {
+        "$ref": "#/definitions/Page"
+      },
+      "description": "The pages of a menu, by name.",
+      "type": "object"
+    }
+  },
+  "title": "spot menu: an included file with more pages",
+  "type": "object"
+}

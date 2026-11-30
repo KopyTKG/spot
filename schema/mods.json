@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "mod": {
+      "additionalProperties": {
+        "additionalProperties": {},
+        "type": "object"
+      },
+      "description": "Settings of a mod: [mod.<name>].",
+      "type": "object"
+    },
+    "mods": {
+      "description": "Providers to run; each also needs approval.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mods_dir": {
+      "description": "Folder of the mods. Default: mods beside this file.",
+      "type": "string"
+    }
+  },
+  "title": "spot mods.toml",
+  "type": "object"
+}

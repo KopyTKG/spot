@@ -1,0 +1,118 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "Permissions": {
+      "additionalProperties": false,
+      "properties": {
+        "env": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Environment variables it reads: what, and why.",
+          "type": "object"
+        },
+        "net": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Network hosts it reaches: what, and why.",
+          "type": "object"
+        },
+        "netlink": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Kernel netlink families it uses: what, and why.",
+          "type": "object"
+        },
+        "read": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Files it reads: what, and why.",
+          "type": "object"
+        },
+        "run": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Programs it runs: what, and why.",
+          "type": "object"
+        },
+        "setenv": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Environment variables it sets for programs: what, and why.",
+          "type": "object"
+        },
+        "socket": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Sockets it connects to: what, and why.",
+          "type": "object"
+        },
+        "write": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Files it writes: what, and why.",
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "properties": {
+    "api": {
+      "description": "Version of the mod interface.",
+      "type": "integer"
+    },
+    "description": {
+      "description": "What it does.",
+      "type": "string"
+    },
+    "input": {
+      "description": "parser: the output it reads.",
+      "type": "string"
+    },
+    "permissions": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Permissions"
+        }
+      ],
+      "description": "What the mod may touch, each with the reason."
+    },
+    "returns": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "parser: the fields of each record and their types.",
+      "type": "object"
+    },
+    "type": {
+      "description": "\"provider\" (default) or \"parser\".",
+      "enum": [
+        "provider",
+        "parser"
+      ],
+      "type": "string"
+    },
+    "uses": {
+      "description": "Parsers the mod uses.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "version": {
+      "description": "The mod's version.",
+      "type": "string"
+    }
+  },
+  "title": "spot mod.toml",
+  "type": "object"
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "chain": {
+      "description": "Milliseconds an answered --chain dialog stays up.",
+      "type": "integer"
+    },
+    "grace": {
+      "description": "Milliseconds the window waits for a follow-up dialog.",
+      "type": "integer"
+    },
+    "log": {
+      "description": "Where a daemon started by a client writes.",
+      "type": "string"
+    },
+    "notify": {
+      "description": "Command reporting a failure nobody would see; \"\" is off.",
+      "type": "string"
+    },
+    "socket": {
+      "description": "Where the daemon listens.",
+      "type": "string"
+    }
+  },
+  "title": "spot daemon.toml",
+  "type": "object"
+}
