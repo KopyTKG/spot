@@ -197,7 +197,7 @@ limit = 10
 ```
 
 ```sh
-spot mods allow sockets       # approve it, at a terminal
+spot mods allow sockets       # approve it, at a terminal, with your password
 spot get sockets.table        # a value; --json for scripts, --fresh to refuse an old one
 spot watch --waybar sockets.count   # now and on every change, for a bar
 spot mods                     # approved, running or failing
@@ -207,8 +207,9 @@ spot mods log sockets         # what it said, and how it failed
 spot mods audit sockets       # what it ran, read, wrote and was refused
 ```
 
-A mod runs only if it is listed **and** approved as it is now. These settings and approvals are read
-from your home folder as the system's user database has it, not from `XDG_CONFIG_HOME`. The daemon
+A mod runs only if it is listed **and** approved as it is now. These settings are read from your home
+folder as the system's user database has it, not from `XDG_CONFIG_HOME`; approvals are in
+`/var/lib/spot/approvals/`, which only root can write ([approving](modding.md#approving)). The daemon
 starts a mod when it is first asked for.
 
 A running or watched mod is checked every two seconds, so that a change or a revocation stops it without

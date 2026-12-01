@@ -2,7 +2,7 @@
 // mod once, refuses code that breaks the strict form, resolves the permissions
 // and pairs the bytes that were checked with the sandbox they will run in.
 //
-// Approval, which will stand between this and starting anything, is not built.
+// Approval stands between this and starting anything: see package approval.
 package modload
 
 import (

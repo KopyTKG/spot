@@ -50,10 +50,13 @@ A **mod** is a small Lua program the daemon runs for you, in a kernel sandbox, o
 what it asks for. It gets and parses data once and hands it to dialogs, bars and scripts:
 
 ```sh
-spot mods allow sockets                  # read it, type what you accept
+spot mods allow sockets                  # read it, type your password and what you accept
 spot watch --waybar sockets.count        # for a bar
 spot sockets.toml                        # a dialog: from = "sockets.table"
 ```
+
+Approvals are written by root, so that nothing running as you can add one. Once, set up the script
+that asks for your password: see [approving](docs/modding.md#approving).
 
 Experimental since 0.9; needs Linux with Landlock ABI 11. Start with [`examples/mods`](examples/mods/).
 

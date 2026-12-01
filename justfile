@@ -26,9 +26,12 @@ release_version := `git describe --tags --abbrev=0 --match 'v*' 2>/dev/null | se
 
 # Build ./spot for this machine (needs gtk4, gtk4-layer-shell, go), and the mod
 # host beside it: a static program, the sandbox grants it nothing but itself.
+# spot-approve, the writer of approvals, is static too: it runs as root. It is
+# used only where a package puts it, /usr/lib/spot.
 build:
     go build -ldflags "{{ldflags}}" -o spot .
     CGO_ENABLED=0 go build -o spot-mod-host ./cmd/spot-mod-host
+    CGO_ENABLED=0 go build -o spot-approve ./cmd/spot-approve
 
 # Run the unit tests (no display needed).
 test:
@@ -61,11 +64,13 @@ package:
     # The mod host must be static, so not pie: its sandbox grants it only itself.
     CGO_ENABLED=0 go build -buildmode=exe -trimpath -ldflags "-s -w" -o {{dist}}/spot-mod-host-linux-x64 ./cmd/spot-mod-host
     @! readelf -l {{dist}}/spot-mod-host-linux-x64 | grep -q INTERP || { echo "spot-mod-host is not static" >&2; exit 1; }
-    @ls -lh {{dist}}/spot-linux-x64 {{dist}}/spot-mod-host-linux-x64
+    CGO_ENABLED=0 go build -buildmode=exe -trimpath -ldflags "-s -w" -o {{dist}}/spot-approve-linux-x64 ./cmd/spot-approve
+    @! readelf -l {{dist}}/spot-approve-linux-x64 | grep -q INTERP || { echo "spot-approve is not static" >&2; exit 1; }
+    @ls -lh {{dist}}/spot-linux-x64 {{dist}}/spot-mod-host-linux-x64 {{dist}}/spot-approve-linux-x64
 
 # Remove build output.
 clean:
-    rm -rf {{dist}} spot spot-mod-host
+    rm -rf {{dist}} spot spot-mod-host spot-approve
 
 # Where the keyboard goes, in real windows on a display without a screen.
 test-keys:
@@ -96,7 +101,7 @@ release version: (tag version)
     git push origin "v{{version}}"
     just package
     gh release create "v{{version}}" --repo {{repo}} --title "v{{version}}" --generate-notes \
-        {{dist}}/spot-linux-x64
+        {{dist}}/spot-linux-x64 {{dist}}/spot-mod-host-linux-x64 {{dist}}/spot-approve-linux-x64
 
 # --------------------------------------------------------------------------
 # AUR (spot-bin from the release binary, spot-git from the repo head).
@@ -114,16 +119,18 @@ aur version=release_version:
 
     curl --fail --silent --show-error --location -o "$work/spot" "$release/spot-linux-x64"
     curl --fail --silent --show-error --location -o "$work/host" "$release/spot-mod-host-linux-x64"
+    curl --fail --silent --show-error --location -o "$work/approve" "$release/spot-approve-linux-x64"
     curl --fail --silent --show-error --location -o "$work/source.tar.gz" \
         "https://github.com/{{repo}}/archive/refs/tags/v{{version}}.tar.gz"
     bin=$(sha256sum "$work/spot" | cut -d' ' -f1)
     host=$(sha256sum "$work/host" | cut -d' ' -f1)
+    approve=$(sha256sum "$work/approve" | cut -d' ' -f1)
     source=$(sha256sum "$work/source.tar.gz" | cut -d' ' -f1)
 
     file="packaging/aur/spot-bin/PKGBUILD"
     sed -i "s|^pkgver=.*|pkgver={{version}}|; s|^pkgrel=.*|pkgrel=1|" "$file"
-    sed -i "0,/^sha256sums=(/{s|^sha256sums=('.*'|sha256sums=('$bin'|}" "$file"
-    sed -i "s|^            '[^']*'$|            '$host'|; s|^            '.*')|            '$source')|" "$file"
+    # The whole list, in the order of source=(): it ends at the first ").
+    sed -i "/^sha256sums=(/,/')\$/c\\sha256sums=('$bin'\\n            '$host'\\n            '$approve'\\n            '$source')" "$file"
     echo "$file -> {{version}}"
 
     # spot-git's pkgver() only runs at build time; the AUR listing reads the

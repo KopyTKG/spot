@@ -3,6 +3,19 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
 AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased (0.11)
+
+**Approve your mods again after upgrading:** earlier approvals count for nothing, and mods do not run
+until then. First install an escalator ([approving](docs/modding.md#approving)).
+
+- Approvals can be written only by root, in `/var/lib/spot/approvals/`: a program running as you can
+  no longer add or change one. `spot mods allow` and `revoke` go through `/etc/spot/escalate`, a
+  script of yours that asks for your password; spot runs no `sudo` itself. An example is in
+  `/usr/share/spot/escalate.example`.
+- The writer, `/usr/lib/spot/spot-approve`, reads the mod itself and shows what it records: the lines
+  that changed, and every file when you type `show`.
+- Each file of a mod is read once, so that what is shown is what is recorded and run.
+
 ## 0.10.13 — 2026-11-30
 
 - Tiles with `current = "default"` badge the tile the dialog starts on, as found by `default_run`.

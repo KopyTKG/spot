@@ -795,9 +795,10 @@ Type ALL 3 of these on one line (socket net hyprctl) to accept them, or press En
   and invisible characters are removed from reasons and descriptions. `show`, `diff`, `log` and
   `audit` print every control, bidirectional and invisible character **visibly** (`\x1b`,
   `\u{202e}`), in code too: removing them would hide what the reader should see.
-- **Only the daemon reads approvals.** It finds them, and spot's configuration, from your home folder
-  in the system's user database, not from environment variables: a daemon started on demand inherits
-  the environment of whoever called, which could otherwise point it at another record.
+- **Approvals are root's.** They are in `/var/lib/spot/approvals/<your user number>/`, readable by
+  your group alone, and count only if root alone could have written them ([approving](#approving)).
+  spot's configuration is found from your home folder in the system's user database, not from
+  environment variables: a daemon started on demand inherits the environment of whoever called.
 - **Revoking or changing a mod stops it**, with everything it started.
 - **Read the code:** `spot mods show` prints a mod, `spot mods diff` what changed since your approval.
 - The approval is **tied to a hash**: SHA-256 over a sorted list of every file (path, length, digest),
@@ -807,6 +808,38 @@ Type ALL 3 of these on one line (socket net hyprctl) to accept them, or press En
   any change the mod does not start, and a notification says what is new: `keybinds changed and now
   asks to run ssh`. spot hashes and loads the same bytes.
 - **No mod skips approval, your own included.** Your files can be changed by someone else.
+
+#### Approving
+
+Once, install an *escalator*: a script of yours, the only way anything of spot's gets root. spot ships
+an example and installs nothing. Read it first:
+
+```sh
+less /usr/share/spot/escalate.example
+sudo install -D -m 755 -o root -g root /usr/share/spot/escalate.example /etc/spot/escalate
+```
+
+spot uses it only if it, and every folder above it, belong to root and nobody else can write them. It
+is called as `escalate <requester> <reason> -- <program> <args…>`, shows that, asks for the password
+**every time** and runs that one command. spot cannot check that your script asks: with `NOPASSWD` in
+sudoers, or a script that does not, only the typed words are left.
+
+Then `spot mods allow <name>`, at a terminal:
+
+1. spot shows the review, read as you. This is help, not proof.
+2. Your escalator asks for the password and starts `/usr/lib/spot/spot-approve` as root.
+3. The writer takes you from the kernel's login number, reads the files with your rights, and prints
+   what it read: for a changed mod first the lines that differ, then permissions, what is flagged and
+   the fingerprint. Type `show` to read every file.
+4. You type what it asks. It records exactly what it read.
+
+`spot mods revoke <name>` goes through the escalator too. The record holds the mod's files, so that
+the next change can be shown against them.
+
+It does **not** stop a program running as you from replacing or imitating the daemon, running a spot
+of its own, drawing something that looks like the writer, or asking for your password itself.
+
+Approvals made before 0.11 count for nothing: approve each mod again.
 
 #### The scanner
 
@@ -933,7 +966,7 @@ instead of `exec`. A password item cannot be used in either.
 | `spot parse <parser>` | Run a parser on standard input, print its records as a JSON array |
 | `spot mods check [name] [-]` | Check a mod's contract, samples and strict form, and scan it; live input with `-` |
 | `spot mods log <name>` | A mod's errors and log lines |
-| `spot mods allow <name>` | Show a mod's permissions and dangers, and approve them |
+| `spot mods allow <name>` | Show a mod's permissions and dangers, and [approve](#approving) them |
 | `spot mods show <name>`, `diff <name>` | Read a mod; what changed since you approved it |
 | `spot mods audit <name>` | What it ran, read, wrote and was refused |
 | `spot mods revoke <name>` | Withdraw the approval |

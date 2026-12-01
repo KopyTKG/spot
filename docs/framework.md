@@ -1,6 +1,7 @@
 # spot as a framework: menus and mod levels
 
-> **Draft.** Menus are released (0.10); **nothing else here is built.** What was decided on 2026-11-28 is
+> **Draft.** Menus are released (0.10); root-owned approvals (0.11) are built, not yet released; **the
+> rest is not.** What was decided on 2026-11-28 is
 > marked **decided**; the rest is open.
 > It builds on [`modding.md`](modding.md) and covers [0.10, menus](https://github.com/KopyTKG/spot/issues/25).
 
@@ -100,8 +101,7 @@ spot. A menu entry could call such a function through `hyprctl eval`; **not trie
 - **It does not stop** that program from replacing or imitating the daemon, running its own `spot`, or
   asking you for your password itself.
 - Existing approvals stop counting once; each mod is approved again.
-- Open detail: the helper should compute the fingerprint from the files itself, so that what is recorded
-  is what is there, and not what an unprivileged program claims.
+- The writer computes the fingerprint from the files itself ([approving](#approving-step-by-step)).
 
 ## The escalator
 
@@ -141,6 +141,10 @@ read. spot's own windows and output are help, never the proof.
      folders root's and writable by nobody else.
 4. spot and the daemon believe a record only if it, and every folder above it, is root's and not
    writable by others.
+
+For a changed mod the writer also prints the lines that differ, and every file when `show` is typed,
+with no pager. A user's records are `0640` in a folder `0750`, root's with the user's group. Revoking
+asks for the password, not for the name.
 
 The writer is a small static program of its own. What it shares with spot is the reading of manifests,
 the scanner and the fingerprint. Revoking goes the same way. `--yes` does not exist.
@@ -341,8 +345,6 @@ To hold before a level ships, each with a test.
 
 ## Still to work out
 
-- **Approvals and the escalator:** the root-owned approval records (above) also need root to write.
-  Should writing them go through the escalator too, so that spot truly runs no `sudo` anywhere?
 - **Unsandboxed mods and the escalator:** a user-provided runner for named commands might do what
   unsandboxed mods (#38) were for, without a mod that can do anything. Decide before building #38.
 

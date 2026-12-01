@@ -1,6 +1,7 @@
 # Go build artifacts
 /spot
 /spot-mod-host
+/spot-approve
 *.exe
 *.test
 *.out
