@@ -1,9 +1,11 @@
 # Changelog
 
-Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64` and `spot-mod-host-linux-x64` binaries, and the
-AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
+Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
+`spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased (0.11)
+## 0.11.0 — 2026-12-01
+
+Approvals only root can write ([#33](https://github.com/KopyTKG/spot/issues/33)).
 
 **Approve your mods again after upgrading:** earlier approvals count for nothing, and mods do not run
 until then. First install an escalator ([approving](docs/modding.md#approving)).
@@ -18,6 +20,7 @@ until then. First install an escalator ([approving](docs/modding.md#approving)).
 - A mod can no longer hide or dress up what is shown: a stray byte no longer replaces a file's text
   with "(not text)", long files get their full diff, and control characters in a permission's name or
   in `mods_dir` are refused.
+- Known limit: a program already running as you can write over the writer's screen while it waits.
 
 ## 0.10.13 — 2026-11-30
 
