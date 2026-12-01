@@ -41,6 +41,7 @@ type Store struct {
 	Config  string // spot's configuration folder
 	Dir     string // spot's state folder
 	Owner   int    // whose mods these are; 0 is whoever is running
+	Group   int    // who may read records written here; 0 leaves it as it is
 }
 
 func (s Store) owner() int {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"sort"
 	"strings"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
@@ -56,7 +55,7 @@ func allowMod(s approval.Store, name string) int {
 	}
 	defer tty.Close()
 	items := approval.Review(tty, m, old)
-	ok, err := approval.Ask(tty, items, approval.Words(m, items), name)
+	ok, err := approval.Ask(tty, items, approval.Words(m, items), name, nil)
 	if err != nil {
 		return modsError("%v", err)
 	}
@@ -94,24 +93,7 @@ func showMod(s approval.Store, name string) int {
 	if err != nil {
 		fmt.Println("  " + err.Error())
 	}
-	texts := m.Texts()
-	files := make([]string, 0, len(texts))
-	for f := range texts {
-		files = append(files, f)
-	}
-	sort.Strings(files)
-	for _, f := range files {
-		fmt.Printf("\n===== %s\n", approval.Visible(f))
-		for i, l := range strings.Split(strings.TrimSuffix(texts[f], "\n"), "\n") {
-			fmt.Printf("%4d  %s\n", i+1, approval.Visible(l))
-		}
-	}
-	if len(m.Programs) > 0 {
-		fmt.Println("\n===== programs of your own")
-		for p, d := range m.Programs {
-			fmt.Printf("  %s  %s\n", d[:16], approval.Visible(p))
-		}
-	}
+	approval.WriteCode(os.Stdout, m)
 	return 0
 }
 
@@ -127,33 +109,7 @@ func diffMod(s approval.Store, name string) int {
 		fmt.Printf("%s has not changed since you approved it\n", name)
 		return 0
 	}
-	now := m.Texts()
-	all := map[string]bool{}
-	for f := range now {
-		all[f] = true
-	}
-	for f := range r.Files {
-		all[f] = true
-	}
-	files := make([]string, 0, len(all))
-	for f := range all {
-		files = append(files, f)
-	}
-	sort.Strings(files)
-	changed := false
-	for _, f := range files {
-		before, had := r.Files[f]
-		after, has := now[f]
-		if had && has && before == after {
-			continue
-		}
-		changed = true
-		fmt.Printf("===== %s%s\n", approval.Visible(f), map[bool]string{!had: " (new)", !has: " (removed)"}[true])
-		for _, l := range approval.Diff(before, after) {
-			fmt.Println(l)
-		}
-	}
-	if !changed {
+	if !approval.WriteDiff(os.Stdout, m, r) {
 		fmt.Println("No file differs: a program of your own that it runs has changed.")
 	}
 	return 0

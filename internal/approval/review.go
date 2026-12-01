@@ -196,7 +196,7 @@ func Review(w io.Writer, m *Mod, old *Record) []Item {
 			fmt.Fprintf(w, "\n    %s: %s\n", scan.Quote(o.File), o.Why)
 			for i, r := range o.Runs {
 				if i == 12 {
-					fmt.Fprintf(w, "        ... and %d more: spot mods show %s\n", len(o.Runs)-i, m.Name)
+					fmt.Fprintf(w, "        ... and %d more, in that file\n", len(o.Runs)-i)
 					break
 				}
 				fmt.Fprintf(w, "        %s\n", r)
@@ -241,12 +241,11 @@ func Review(w io.Writer, m *Mod, old *Record) []Item {
 			}
 		}
 		if len(changed) > 0 {
-			fmt.Fprintf(w, "\nChanged files: %s\n  see them: spot mods diff %s\n", Visible(strings.Join(changed, ", ")), m.Name)
+			fmt.Fprintf(w, "\nChanged files: %s\n", Visible(strings.Join(changed, ", ")))
 		} else {
 			fmt.Fprintln(w, "\nNo file differs: a program of your own that it runs has changed.")
 		}
 	}
-	fmt.Fprintf(w, "\nRead the mod before you approve it:  spot mods show %s\n", m.Name)
 	return items
 }
 

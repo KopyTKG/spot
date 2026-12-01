@@ -1,0 +1,195 @@
+// Command spot-approve is the writer of approval records: the one part of spot
+// that runs as root. It is started by /etc/spot/escalate, and it trusts
+// nothing it is told but the name of a mod: who it acts for comes from the
+// kernel (F16), and what it records is what it read, as that user, and printed
+// itself (F17, F18).
+//
+// It is built without cgo and takes nothing from the environment.
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/user"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/mod"
+)
+
+const usage = `usage: spot-approve mod <name>      approve a mod, as shown here
+       spot-approve revoke <name>   take the approval back
+
+It is started by spot, through /etc/spot/escalate: use spot mods allow <name>.
+`
+
+func main() {
+	os.Clearenv()
+	syscall.Umask(0o022)
+	if len(os.Args) != 3 || os.Args[1] != "mod" && os.Args[1] != "revoke" || !mod.ValidName(os.Args[2]) {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
+	if err := run(os.Args[1], os.Args[2]); err != nil {
+		fmt.Fprintf(os.Stderr, "spot-approve: %s\n", approval.Visible(err.Error()))
+		os.Exit(1)
+	}
+}
+
+// loginUser is who logged in, as the kernel has it: it stays through sudo, and
+// no argument or variable changes it.
+func loginUser(content string) (int, error) {
+	n, err := strconv.ParseUint(strings.TrimSpace(content), 10, 32)
+	switch {
+	case err != nil:
+		return 0, errors.New("cannot tell who logged in: /proc/self/loginuid is not a number")
+	case n == 1<<32-1:
+		return 0, errors.New("no one logged in, as far as the kernel knows, so there is no one to approve for")
+	case n == 0:
+		return 0, errors.New("you are logged in as root: log in as yourself, root's own mods are not run")
+	}
+	return int(n), nil
+}
+
+// person is who the writer acts for.
+type person struct {
+	uid, gid int
+	name     string
+	groups   []int
+}
+
+func lookup(uid int) (person, error) {
+	u, err := user.LookupId(strconv.Itoa(uid))
+	if err != nil {
+		return person{}, fmt.Errorf("user %d is not in /etc/passwd: %w", uid, err)
+	}
+	p := person{uid: uid, name: u.Username}
+	if p.gid, err = strconv.Atoi(u.Gid); err != nil || p.gid == 0 {
+		return p, fmt.Errorf("%s: no usable group", u.Username)
+	}
+	ids, err := u.GroupIds()
+	if err != nil {
+		return p, err
+	}
+	for _, id := range ids {
+		if n, err := strconv.Atoi(id); err == nil {
+			p.groups = append(p.groups, n)
+		}
+	}
+	return p, nil
+}
+
+// as does f with the rights of p and no more, so that no link or path can make
+// the writer read for them what they could not. The real user stays root, so
+// that the user cannot signal or trace the writer meanwhile.
+func as(p person, f func() error) (err error) {
+	had, err := syscall.Getgroups()
+	if err != nil {
+		return err
+	}
+	gid := syscall.Getegid()
+	// Going on with the wrong rights is never right, either way.
+	must := func(what string, err error) {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "spot-approve: %s: %v\n", what, err)
+			os.Exit(1)
+		}
+	}
+	defer func() {
+		must("taking root's rights back", syscall.Setresuid(-1, 0, -1))
+		must("taking root's group back", syscall.Setresgid(-1, gid, -1))
+		must("taking root's groups back", syscall.Setgroups(had))
+	}()
+	must("taking the user's groups", syscall.Setgroups(p.groups))
+	must("taking the user's group", syscall.Setresgid(-1, p.gid, -1))
+	must("taking the user's rights", syscall.Setresuid(-1, p.uid, -1))
+	if syscall.Geteuid() != p.uid {
+		return errors.New("the user's rights did not take")
+	}
+	return f()
+}
+
+func run(verb, name string) error {
+	if syscall.Getuid() != 0 || syscall.Geteuid() != 0 {
+		return fmt.Errorf("it writes what only root may: use spot mods %s %s", map[string]string{"mod": "allow", "revoke": "revoke"}[verb], name)
+	}
+	b, err := os.ReadFile("/proc/self/loginuid")
+	if err != nil {
+		return fmt.Errorf("cannot tell who logged in: %w", err)
+	}
+	uid, err := loginUser(string(b))
+	if err != nil {
+		return err
+	}
+	p, err := lookup(uid)
+	if err != nil {
+		return err
+	}
+	tty, err := approval.Terminal()
+	if err != nil {
+		return err
+	}
+	defer tty.Close()
+
+	var store approval.Store
+	if err := as(p, func() (err error) { store, err = approval.ForUser(p.uid); return }); err != nil {
+		return err
+	}
+	store.Group = p.gid
+
+	if verb == "revoke" {
+		had, err := store.Revoke(name)
+		if err != nil {
+			return err
+		}
+		if !had {
+			return fmt.Errorf("%s was not approved", name)
+		}
+		fmt.Fprintf(tty, "%s is no longer approved\n", name)
+		return nil
+	}
+
+	// The record is root's: read with root's rights, before the user's.
+	old, bad := store.Record(name)
+	var m *approval.Mod
+	if err := as(p, func() (err error) { m, err = store.Read(name); return }); err != nil {
+		return err
+	}
+	if bad == nil && old != nil && old.Hash == m.Hash {
+		fmt.Fprintf(tty, "%s is approved, and has not changed since\n", name)
+		return nil
+	}
+	if why := m.Refused(); len(why) > 0 {
+		return fmt.Errorf("%s cannot be approved, its code would not be run:\n  %s", name, strings.Join(why, "\n  "))
+	}
+
+	fmt.Fprintf(tty, "\n===== spot-approve: read by root's writer, for %s\nFrom: %s\n", approval.Oneline(p.name), approval.Visible(store.Mods+"/"+name))
+	if bad != nil {
+		fmt.Fprintf(tty, "The earlier approval is not used: %s\n", approval.Visible(bad.Error()))
+		old = nil
+	}
+	if old != nil {
+		fmt.Fprintln(tty, "\nWhat differs from what you approved:")
+		if !approval.WriteDiff(tty, m, old) {
+			fmt.Fprintln(tty, "  no file: a program of your own that it runs has changed")
+		}
+	}
+	items := approval.Review(tty, m, old)
+	fmt.Fprintf(tty, "\nFingerprint: %s\n", m.Hash)
+	ok, err := approval.Ask(tty, items, approval.Words(m, items), name, func() { approval.WriteCode(tty, m) })
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("not approved: %s will not run", name)
+	}
+	// What is written is what was read above: nothing is read again.
+	if err := store.Approve(m); err != nil {
+		return err
+	}
+	fmt.Fprintln(tty, "Approved.")
+	return nil
+}
