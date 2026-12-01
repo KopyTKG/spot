@@ -125,7 +125,7 @@ So it is built in 0.11.
 **Decided (2026-12-01): approval is read and confirmed in a terminal**, from what the root writer itself
 read. spot's own windows and output are help, never the proof.
 
-1. `spot mods allow <name>` shows the review as today, as you, and then runs
+1. `spot mods allow <name>` says in a line how much the mod asks for, and then runs
    `/etc/spot/escalate spot "approve the mod <name>" -- /usr/lib/spot/spot-approve mod <name>`.
 2. The escalator warns and asks the password.
 3. The **writer**, `/usr/lib/spot/spot-approve`, as root:
@@ -134,7 +134,7 @@ read. spot's own windows and output are help, never the proof.
    - clears its environment, and finds the user's folders from the password database;
    - reads the files **with that user's rights**, so that a link cannot make it read for them what they
      could not; it runs and evaluates nothing it reads;
-   - prints, itself, the permissions with their reasons, the scanner's flags and the fingerprint, with
+   - shows, itself, the permissions with their reasons, the scanner's flags and the fingerprint, with
      control and direction characters made visible;
    - asks for the name to be typed at `/dev/tty`; without a terminal it refuses;
    - writes the record from what it read, atomically, to `/var/lib/spot/approvals/<uid>/`, files and
@@ -142,8 +142,10 @@ read. spot's own windows and output are help, never the proof.
 4. spot and the daemon believe a record only if it, and every folder above it, is root's and not
    writable by others.
 
-For a changed mod the writer also prints the lines that differ, and every file when `show` is typed,
-with no pager. A user's records are `0640` in a folder `0750`, root's with the user's group. Revoking
+For a changed mod the writer first shows the lines that differ. It draws its own full-screen view,
+a page for the review and one for each file, with the words typed at the bottom; no pager or other
+program is started, and nothing about the terminal is read from the environment or a file. Where the
+terminal is too small for that, it prints, and every file when `show` is typed. A user's records are `0640` in a folder `0750`, root's with the user's group. Revoking
 asks for the password, not for the name.
 
 The writer is a small static program of its own. What it shares with spot is the reading of manifests,

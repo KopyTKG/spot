@@ -826,12 +826,23 @@ sudoers, or a script that does not, only the typed words are left.
 
 Then `spot mods allow <name>`, at a terminal:
 
-1. spot shows the review, read as you. This is help, not proof.
+1. spot says in a line how much the mod asks for.
 2. Your escalator asks for the password and starts `/usr/lib/spot/spot-approve` as root.
-3. The writer takes you from the kernel's login number, reads the files with your rights, and prints
-   what it read: for a changed mod first the lines that differ, then permissions, what is flagged and
-   the fingerprint. Type `show` to read every file.
-4. You type what it asks. It records exactly what it read.
+3. The writer takes you from the kernel's login number, reads the files with your rights, and shows
+   what it read, full screen: for a changed mod first the lines that differ, then the review
+   (permissions, what is flagged, the fingerprint), then each file on a page of its own.
+4. You type what it asks, at the bottom of that view, and press Enter. It records exactly what it
+   read.
+
+| Key | In the writer's view |
+|---|---|
+| `↑` `↓`, `PgUp` `PgDn`, `Home` `End` | Scroll |
+| `←` `→`, `Tab` | Previous or next page |
+| `Ctrl+U` | Clear what is typed |
+| `Esc`, `Ctrl+C` | Refuse |
+
+Long lines wrap, marked `↳`. In a terminal under 40×12 the writer prints everything one after the
+other instead; type `show` there to read every file.
 
 `spot mods revoke <name>` goes through the escalator too. The record holds the mod's files, so that
 the next change can be shown against them.

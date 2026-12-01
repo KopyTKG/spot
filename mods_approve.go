@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -33,7 +34,7 @@ func approvable(s approval.Store, m *approval.Mod) error {
 	return grants.Policy("/nonexistent").Check(modload.Protected(grants.Vars))
 }
 
-// allowMod shows what is asked for, as you, and then starts the writer, which
+// allowMod says in a line what is asked for, and then starts the writer, which
 // shows what it reads itself, as root, and records that once you type the words
 // there. There is no flag that skips any of it.
 func allowMod(s approval.Store, name string) int {
@@ -63,8 +64,19 @@ func allowMod(s approval.Store, name string) int {
 	if err := canEscalate(); err != nil {
 		return modsError("%v", err)
 	}
-	approval.Review(os.Stdout, m, old)
-	fmt.Printf("\nThis was read as you. Next, root's writer reads the files itself: approve what it shows.\n\n")
+	// Only a word beforehand: what there is to read, the writer shows.
+	var dangers int
+	items := approval.Review(io.Discard, m, old)
+	for _, i := range items {
+		if i.Danger != "" {
+			dangers++
+		}
+	}
+	changed := ""
+	if old != nil {
+		changed = ", changed since you approved it"
+	}
+	fmt.Printf("%s: %d permissions, %d of them dangerous%s.\nRoot's writer now reads the files itself and shows them: read and approve there.\n\n", name, len(items), dangers, changed)
 	if err := escalate("approve the mod "+name, "mod", name); err != nil {
 		return modsError("%s was not approved", name)
 	}
