@@ -1,0 +1,36 @@
+#!/bin/bash -p
+# An escalator for spot: the one way anything of spot's gets root. spot does not
+# install it. Read it, change it if you like, and install it yourself:
+#
+#   sudo install -D -m 755 -o root -g root /usr/share/spot/escalate.example /etc/spot/escalate
+#
+# spot refuses it unless it, and every folder above it, belong to root and no
+# one else can write them.
+#
+#   escalate <requester> <reason> -- <program> <arguments...>
+#
+# Its whole job: say who asks, why and for exactly what, ask for the password
+# that time, run that one command, and end with its status.
+#
+# -p above: bash reads no BASH_ENV and takes no functions from the environment.
+set -u
+
+if (($# < 4)) || [[ $3 != -- || $4 != /* ]]; then
+	echo 'usage: escalate <requester> <reason> -- <program> <arguments...>' >&2
+	exit 2
+fi
+requester=$1 reason=$2
+shift 3
+
+# Shown with nothing that could move, hide or reorder text: in the C locale
+# every byte that is not plain printable text is replaced or written out.
+(
+	LC_ALL=C
+	printf '\n%s asks for root, to: %s\n\nIt will run, as root:\n ' \
+		"${requester//[![:print:]]/?}" "${reason//[![:print:]]/?}"
+	printf ' %q' "$@"
+	printf '\n\nRefuse by pressing Ctrl+C if you did not ask for this.\n'
+) >&2
+
+# -k: the password every time, whatever sudo remembers.
+exec /usr/bin/sudo -k -- "$@"
