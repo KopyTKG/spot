@@ -120,6 +120,47 @@ So it is built in 0.11.
   command does it.
 - Without it, approving fails and says how to set it up.
 
+## Approving, step by step
+
+**Decided (2026-12-01): approval is read and confirmed in a terminal**, from what the root writer itself
+read. spot's own windows and output are help, never the proof.
+
+1. `spot mods allow <name>` shows the review as today, as you, and then runs
+   `/etc/spot/escalate spot "approve the mod <name>" -- /usr/lib/spot/spot-approve mod <name>`.
+2. The escalator warns and asks the password.
+3. The **writer**, `/usr/lib/spot/spot-approve`, as root:
+   - takes who it acts for from the kernel's login uid (`/proc/self/loginuid`), not from its arguments,
+     its environment or the escalator; unset means refusal;
+   - clears its environment, and finds the user's folders from the password database;
+   - reads the files **with that user's rights**, so that a link cannot make it read for them what they
+     could not; it runs and evaluates nothing it reads;
+   - prints, itself, the permissions with their reasons, the scanner's flags and the fingerprint, with
+     control and direction characters made visible;
+   - asks for the name to be typed at `/dev/tty`; without a terminal it refuses;
+   - writes the record from what it read, atomically, to `/var/lib/spot/approvals/<uid>/`, files and
+     folders root's and writable by nobody else.
+4. spot and the daemon believe a record only if it, and every folder above it, is root's and not
+   writable by others.
+
+The writer is a small static program of its own. What it shares with spot is the reading of manifests,
+the scanner and the fingerprint. Revoking goes the same way. `--yes` does not exist.
+
+The manager (0.11) shows mods and differences, and **opens a terminal** to approve.
+
+## Editing mode
+
+**Decided (2026-12-01).** Fingerprints cover your own setup too, so editing it needs a way that is
+neither a password after every save nor a hole.
+
+- `spot configs edit <setup> [--for 30m]`: approved like anything else (terminal, escalator, typed
+  name). The writer records the setup and the time it ends; at most 2 hours.
+- Until then changed files of that setup load. Every dialog from it says that editing mode is on, and
+  until when; mods, and other setups, are checked as always.
+- At the end the changed files stop loading until `spot configs allow`, which shows everything that
+  changed since the last approval, not since editing began.
+- Honest limit, said when it is turned on: during that time, anything running as you can change those
+  files unnoticed until the next approval, where it appears in the differences.
+
 ## Fingerprints for configs and scripts
 
 **Decided:** configs get fingerprints too, **CSS included** (new styling should not load unannounced),
@@ -280,6 +321,12 @@ To hold before a level ships, each with a test.
 | F12 | Nothing inside a repository can switch a check off: not for a mod, not for a setup |
 | F13 | A covered file that changed is not run by spot: checked when a config is opened and again before a command |
 | F14 | The manager takes no style, text of its own interface or action from a config or mod |
+| F15 | spot runs no `sudo`, `doas` or `pkexec`; only `/etc/spot/escalate`, and only if it and every folder above it are root's and not writable by others |
+| F16 | The writer takes the user from the login uid, never from arguments or environment |
+| F17 | The writer reads user files with the user's rights, and runs nothing it reads |
+| F18 | What the writer records is what it read and printed itself; confirmation is typed at a terminal |
+| F19 | Editing mode is recorded by root, ends by itself, lasts at most 2 hours and covers one named setup |
+| F20 | There is no flag, variable or file in a home folder or repository that skips approval |
 
 ## Order
 
@@ -301,9 +348,5 @@ To hold before a level ships, each with a test.
 
 None of these blocks menus.
 
-- **Where the authoritative review is read.** The writer must not trust spot: what spot's window shows
-  could be a lie, and the escalator shows only a command line.
-- **Fingerprints against editing.** Every change to a covered folder asks the password again, also in a
-  setup its owner edits all day.
 - How a covered file is checked right before a command without making menus feel slow.
 - Whether `hyprctl eval` can call a function of the Hyprland config from a menu entry.
