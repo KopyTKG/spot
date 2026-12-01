@@ -93,8 +93,8 @@ spot. A menu entry could call such a function through `hyprctl eval`; **not trie
 
 **Decided: yes.** Records move from your home to `/var/lib/spot/approvals/<uid>/`.
 
-- A small root-owned helper writes them, and does nothing else. It is run with `sudo -k`, so **every
-  approval asks the password**.
+- A small root-owned helper, the *writer*, writes them and does nothing else. spot runs no `sudo`: the
+  writer is started through [the escalator](#the-escalator), so **every approval asks the password**.
 - Reading them needs no root.
 - **It stops** a program running as you from quietly adding or changing an approval.
 - **It does not stop** that program from replacing or imitating the daemon, running its own `spot`, or
@@ -102,6 +102,23 @@ spot. A menu entry could call such a function through `hyprctl eval`; **not trie
 - Existing approvals stop counting once; each mod is approved again.
 - Open detail: the helper should compute the fingerprint from the files itself, so that what is recorded
   is what is there, and not what an unprivileged program claims.
+
+## The escalator
+
+**Decided (2026-12-01).** One script, provided by the user, is the only way anything of spot's gets
+root: writing approvals (0.11) and the root commands of mods ([#37](https://github.com/KopyTKG/spot/issues/37), 0.12).
+So it is built in 0.11.
+
+- It is the file `/etc/spot/escalate`, owned by root and writable by nobody else, as is every folder
+  above it. spot refuses it otherwise. There is no setting for another path: nothing running as the
+  user, and nothing in a repository, can point spot elsewhere.
+- Called with separate arguments, never a shell line:
+  `/etc/spot/escalate <requester> <reason> -- <program> <args…>`, the program as an absolute path.
+- It shows who asks, why, and the full command, with a warning; asks the password every time; runs
+  that command and nothing else; ends with its status, or non-zero when refused.
+- spot ships an example. Installing it is the user's own act with `sudo`; no package and no `spot`
+  command does it.
+- Without it, approving fails and says how to set it up.
 
 ## Fingerprints for configs and scripts
 
@@ -284,6 +301,9 @@ To hold before a level ships, each with a test.
 
 None of these blocks menus.
 
-- What the root-owned helper reads and shows by itself, so that it need not trust `spot`.
+- **Where the authoritative review is read.** The writer must not trust spot: what spot's window shows
+  could be a lie, and the escalator shows only a command line.
+- **Fingerprints against editing.** Every change to a covered folder asks the password again, also in a
+  setup its owner edits all day.
 - How a covered file is checked right before a command without making menus feel slow.
 - Whether `hyprctl eval` can call a function of the Hyprland config from a menu entry.
