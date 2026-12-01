@@ -8,6 +8,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -178,20 +179,7 @@ func run(verb, name string) error {
 		return fmt.Errorf("%s cannot be approved: %w", name, err)
 	}
 
-	fmt.Fprintf(tty, "\n===== spot-approve: read by root's writer, for %s\nFrom: %s\n", approval.Oneline(p.name), approval.Line(store.Mods+"/"+name))
-	if bad != nil {
-		fmt.Fprintf(tty, "The earlier approval is not used: %s\n", approval.Visible(bad.Error()))
-		old = nil
-	}
-	if old != nil {
-		fmt.Fprintln(tty, "\nWhat differs from what you approved:")
-		if !approval.WriteDiff(tty, m, old) {
-			fmt.Fprintln(tty, "  no file: a program of your own that it runs has changed")
-		}
-	}
-	items := approval.Review(tty, m, old)
-	fmt.Fprintf(tty, "\nFingerprint: %s\n", m.Hash)
-	ok, err := approval.Ask(tty, items, approval.Words(m, items), name, func() { approval.WriteCode(tty, m) })
+	ok, err := ask(tty, p, store, m, old, bad)
 	if err != nil {
 		return err
 	}
@@ -204,4 +192,43 @@ func run(verb, name string) error {
 	}
 	fmt.Fprintln(tty, "Approved.")
 	return nil
+}
+
+// ask shows what was read and has the words typed: full screen, or printed one
+// after the other where the terminal is too small for that.
+func ask(tty *os.File, p person, store approval.Store, m *approval.Mod, old *approval.Record, bad error) (bool, error) {
+	head := fmt.Sprintf("spot-approve: read by root's writer, for %s", approval.Oneline(p.name))
+	var changes, review bytes.Buffer
+	fmt.Fprintf(&review, "From: %s\n", approval.Line(store.Mods+"/"+m.Name))
+	if bad != nil {
+		fmt.Fprintf(&review, "The earlier approval is not used: %s\n", approval.Visible(bad.Error()))
+		old = nil
+	}
+	if old != nil && !approval.WriteDiff(&changes, m, old) {
+		changes.WriteString("No file differs: a program of your own that it runs has changed.\n")
+	}
+	items := approval.Review(&review, m, old)
+	fmt.Fprintf(&review, "\nFingerprint: %s\n", m.Hash)
+	words := approval.Words(m, items)
+
+	if fits, why := approval.Fits(tty, words, m.Name); !fits {
+		fmt.Fprintf(tty, "\n===== %s\n(%s, so everything is printed instead)\n", head, why)
+		if old != nil {
+			fmt.Fprintf(tty, "\nWhat differs from what you approved:\n%s\n", &changes)
+		}
+		review.WriteTo(tty)
+		return approval.Ask(tty, items, words, m.Name, func() { approval.WriteCode(tty, m) })
+	}
+	pages := []approval.Page{{Title: "the review", Text: review.String()}}
+	if old != nil {
+		// What changed is what there is to read first.
+		pages = append([]approval.Page{{Title: "what differs from what you approved", Text: changes.String()}}, pages...)
+	}
+	ok, err := approval.View(tty, head+": "+m.Name, append(pages, approval.Pages(m)...), items, words, m.Name)
+	if err != nil {
+		return false, fmt.Errorf("the full-screen view failed: %w", err)
+	}
+	// The view is gone from the screen: what it was about stays in a line.
+	fmt.Fprintf(tty, "%s: %s, fingerprint %s\n", head, m.Name, m.Hash)
+	return ok, err
 }
