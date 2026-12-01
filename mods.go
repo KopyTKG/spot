@@ -75,16 +75,7 @@ func modsCommand(args []string) int {
 		case "log":
 			return printRecord(modd.LogPath(s, name), name)
 		}
-		had, err := s.Revoke(name)
-		reloadMods(name) // stops it now
-		if err != nil {
-			return fail("%v", err)
-		}
-		if !had {
-			return fail("%s was not approved", name)
-		}
-		fmt.Printf("%s is no longer approved\n", name)
-		return 0
+		return revokeMod(s, name)
 	case "reload":
 		if len(args) > 1 {
 			return usage()

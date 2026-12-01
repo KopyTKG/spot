@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"gitlab.com/KopyTKG/spot/internal/rootonly"
 )
 
 type home struct {
@@ -19,7 +21,7 @@ type home struct {
 func newHome(t *testing.T) home {
 	d := t.TempDir()
 	os.Chmod(d, 0o700)
-	h := home{t, Store{Mods: d + "/mods", Records: d + "/approvals", Home: d}}
+	h := home{t, Store{Mods: d + "/mods", Records: d + "/approvals", Home: d, Trust: rootonly.Check{Owner: os.Getuid(), Top: d}}}
 	h.write("mods/up/mod.toml", "type='parser'\napi=1\nversion='1'\ndescription='d'\ninput='i'\n[returns]\nx='string?'\n")
 	h.write("mods/up/init.lua", "return function() return {} end\n")
 	h.write("mods/m/init.lua", "local up = spot.use('up')\nspot.run({ 'tool' })\n")
@@ -360,6 +362,45 @@ func TestCodeAndRecordAreTheSameBytes(t *testing.T) {
 		}
 		if len(b) > 0 && &b[len(b)-1] != &m.All["m/"+name][len(m.All["m/"+name])-1] {
 			t.Errorf("%s was read twice", name)
+		}
+	}
+}
+
+// By the rule spot goes by, nothing you could have written yourself counts (F10).
+func TestARecordOfYoursCountsForNothing(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("run as root")
+	}
+	h := newHome(t)
+	h.approve("m")
+	h.Store.Trust = rootonly.Check{} // as released
+	if s, _, _, err := h.State("m"); err == nil || s == Approved {
+		t.Errorf("state %v, %v", s, err)
+	}
+	d, err := Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Trust != (rootonly.Check{}) || !strings.HasPrefix(d.Records, "/var/lib/spot/approvals/") {
+		t.Errorf("the store of a released spot: %+v", d)
+	}
+}
+
+// What was approved the old way is said so, and does not count.
+func TestApprovalsFromBeforeCountForNothing(t *testing.T) {
+	h := newHome(t)
+	h.Store.Old = h.Home + "/old"
+	h.write("old/m.json", `{"name":"m"}`)
+	if !h.ApprovedBefore("m") || h.ApprovedBefore("up") || h.state("m") != NotApproved {
+		t.Error("an old approval is not told apart")
+	}
+	h.approve("m")
+	if h.ApprovedBefore("m") {
+		t.Error("still called old after approving anew")
+	}
+	for path, want := range map[string]os.FileMode{h.Records: 0o750, h.Records + "/m.json": 0o640} {
+		if st, err := os.Stat(path); err != nil || st.Mode().Perm() != want {
+			t.Errorf("%s: %v %v, want %o", path, st.Mode().Perm(), err, want)
 		}
 	}
 }

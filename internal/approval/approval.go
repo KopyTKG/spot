@@ -25,6 +25,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/mod"
 	"gitlab.com/KopyTKG/spot/internal/modperm"
 	"gitlab.com/KopyTKG/spot/internal/modsconf"
+	"gitlab.com/KopyTKG/spot/internal/rootonly"
 	"gitlab.com/KopyTKG/spot/internal/scan"
 )
 
@@ -36,12 +37,17 @@ const (
 // Store is where mods are and where approvals are kept.
 type Store struct {
 	Mods    string // folder of mods
-	Records string // folder of approval records
+	Records string // folder of approval records: root's
+	Old     string // where records were before 0.11; they count for nothing
 	Home    string // for the paths in permissions
 	Config  string // spot's configuration folder
 	Dir     string // spot's state folder
 	Owner   int    // whose mods these are; 0 is whoever is running
 	Group   int    // who may read records written here; 0 leaves it as it is
+
+	// Trust is whose a record must be to count (F10). The zero value, root's
+	// all the way up, is the only one spot uses; the tests have their own.
+	Trust rootonly.Check
 }
 
 func (s Store) owner() int {
@@ -50,6 +56,9 @@ func (s Store) owner() int {
 	}
 	return os.Getuid()
 }
+
+// RecordsRoot holds every user's approvals, in a folder named by their number.
+const RecordsRoot = "/var/lib/spot/approvals"
 
 // Default is the store of this user, found through the system's user database
 // and not through environment variables: a daemon started on demand inherits
@@ -70,7 +79,7 @@ func ForUser(uid int) (Store, error) {
 	if err != nil {
 		return Store{}, err
 	}
-	return Store{Mods: mods, Records: filepath.Join(state, "approvals"), Home: u.HomeDir, Config: conf, Dir: state, Owner: uid}, nil
+	return Store{Mods: mods, Records: filepath.Join(RecordsRoot, strconv.Itoa(uid)), Old: filepath.Join(state, "approvals"), Home: u.HomeDir, Config: conf, Dir: state, Owner: uid}, nil
 }
 
 // Mod is a mod as read from disk, once: what is shown, hashed and later loaded
@@ -322,6 +331,7 @@ func (m *Mod) Refused() []string {
 // Record is one approval.
 type Record struct {
 	Name        string            `json:"name"`
+	Folder      string            `json:"folder,omitempty"` // where it was read
 	Hash        string            `json:"hash"`
 	Approved    time.Time         `json:"approved"`
 	Permissions *mod.Permissions  `json:"permissions,omitempty"`
@@ -336,10 +346,10 @@ func (s Store) Record(name string) (*Record, error) {
 		return nil, fmt.Errorf("%q is not a mod name", name)
 	}
 	path := s.recordPath(name)
-	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
+	switch err := s.Trust.File(path); {
+	case errors.Is(err, fs.ErrNotExist):
 		return nil, nil
-	}
-	if err := trusted(path, s.owner()); err != nil {
+	case err != nil:
 		return nil, fmt.Errorf("the approval of %s is not to be trusted: %w", name, err)
 	}
 	b, err := os.ReadFile(path)
@@ -353,9 +363,10 @@ func (s Store) Record(name string) (*Record, error) {
 	return &r, nil
 }
 
-// Approve records m as approved: exactly these bytes.
+// Approve records m as approved: exactly these bytes. Only the writer can, as
+// only root can write where records are.
 func (s Store) Approve(m *Mod) error {
-	r := Record{Name: m.Name, Hash: m.Hash, Approved: time.Now(), Permissions: m.Provider.Manifest.Permissions, Files: m.Texts()}
+	r := Record{Name: m.Name, Folder: filepath.Join(s.Mods, m.Name), Hash: m.Hash, Approved: time.Now(), Permissions: m.Provider.Manifest.Permissions, Files: m.Texts()}
 	b, err := json.MarshalIndent(r, "", " ")
 	if err != nil {
 		return err
@@ -363,7 +374,14 @@ func (s Store) Approve(m *Mod) error {
 	if len(b) > maxRecord {
 		return errors.New("the mod is too large to keep a record of")
 	}
-	if err := os.MkdirAll(s.Records, 0o700); err != nil {
+	// Everyone may reach their own folder; only its user's group may read it.
+	if err := os.MkdirAll(filepath.Dir(s.Records), 0o755); err != nil {
+		return err
+	}
+	if err := os.Mkdir(s.Records, 0o750); err != nil && !errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	if err := s.own(s.Records, 0o750); err != nil {
 		return err
 	}
 	f, err := os.CreateTemp(s.Records, "."+m.Name+"-*")
@@ -371,6 +389,12 @@ func (s Store) Approve(m *Mod) error {
 		return err
 	}
 	_, err = f.Write(b)
+	if err == nil {
+		err = s.own(f.Name(), 0o640)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -379,8 +403,46 @@ func (s Store) Approve(m *Mod) error {
 	}
 	if err != nil {
 		os.Remove(f.Name())
+		return err
 	}
-	return err
+	// Written, and no use unless it counts: say so now rather than later.
+	if err := s.Trust.File(s.recordPath(m.Name)); err != nil {
+		return fmt.Errorf("the record was written but will not count: %w", err)
+	}
+	return nil
+}
+
+// own gives path, which is no link, its mode and the group that may read it.
+func (s Store) own(path string, mode fs.FileMode) error {
+	st, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if st.Mode()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("%s is a link", path)
+	}
+	if s.Group != 0 {
+		if err := os.Lchown(path, -1, s.Group); err != nil {
+			return err
+		}
+	}
+	return os.Chmod(path, mode)
+}
+
+// Recorded reports whether there is a record of name, whatever it is worth.
+func (s Store) Recorded(name string) bool {
+	_, err := os.Lstat(s.recordPath(name))
+	return mod.ValidName(name) && err == nil
+}
+
+// ApprovedBefore reports whether name was approved the way it was before 0.11,
+// in your home, and not since: that approval counts for nothing now.
+func (s Store) ApprovedBefore(name string) bool {
+	if s.Old == "" || !mod.ValidName(name) || s.Recorded(name) {
+		return false
+	}
+	_, err := os.Lstat(filepath.Join(s.Old, name+".json"))
+	return err == nil
 }
 
 // Revoke removes the approval of name; it reports whether there was one.

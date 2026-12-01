@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/rootonly"
 	"gitlab.com/KopyTKG/spot/internal/sandbox"
 )
 
@@ -56,7 +57,7 @@ func newFixture(t *testing.T) fixture {
 			t.Fatalf("building the host: %v\n%s", err, out)
 		}
 	}
-	store := approval.Store{Mods: d + "/mods", Records: d + "/approvals", Home: d, Config: d, Dir: d + "/state"}
+	store := approval.Store{Mods: d + "/mods", Records: d + "/approvals", Home: d, Config: d, Dir: d + "/state", Trust: rootonly.Check{Owner: os.Getuid(), Top: d}}
 	m, err := New(store, bin, d+"/run")
 	if err != nil {
 		t.Fatal(err)
@@ -243,5 +244,20 @@ func TestWhatOthersCanChangeRunsNothing(t *testing.T) {
 			t.Errorf("%s open to others, and it runs", spoil)
 		}
 		os.Chmod(spoil, st.Mode().Perm())
+	}
+}
+
+// After the upgrade a mod that ran stops, and says why, once.
+func TestAnApprovalFromBeforeIsSaid(t *testing.T) {
+	f := newFixture(t)
+	f.Manager.store.Old = f.home + "/old"
+	f.write("old/m.json", `{"name":"m"}`)
+	f.get("approved the old way", "count", "!before 0.11")
+	f.get("again", "count", "!before 0.11")
+	if said := f.heard.all(); len(said) != 1 || !strings.Contains(said[0], "before 0.11") {
+		t.Errorf("said: %q", said)
+	}
+	if f.running() {
+		t.Error("it runs")
 	}
 }

@@ -347,6 +347,14 @@ func (m *Manager) ready(p *provider) error {
 	}
 	switch state {
 	case approval.NotApproved:
+		if store.ApprovedBefore(name) {
+			// Not your doing but the upgrade's: said once, out loud.
+			p.stop()
+			clear(p.last)
+			err := before011(name)
+			m.health(p, "", err)
+			return err
+		}
 		p.forget() // never approved, or revoked: your doing, nothing to tell
 		return fmt.Errorf("%s is not approved and will not run: spot mods allow %s", name, name)
 	case approval.Changed:
@@ -885,5 +893,12 @@ func approvedParser(store approval.Store, name string) (map[string]mod.Mod, erro
 			return with(p, m.Parsers), nil // the bytes that provider was approved with
 		}
 	}
+	if store.ApprovedBefore(name) {
+		return nil, before011(name)
+	}
 	return nil, fmt.Errorf("parser %s is not approved: spot mods allow %s", name, name)
+}
+
+func before011(name string) error {
+	return fmt.Errorf("%s was approved before 0.11, and approvals only root can write have replaced those: spot mods allow %s", name, name)
 }

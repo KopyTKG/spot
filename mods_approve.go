@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"strings"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
@@ -32,19 +33,24 @@ func approvable(s approval.Store, m *approval.Mod) error {
 	return grants.Policy("/nonexistent").Check(modload.Protected(grants.Vars))
 }
 
-// allowMod is the one way a mod gets approved: by someone at a terminal, typing
-// what they accept. There is no flag that skips any of it.
+// allowMod shows what is asked for, as you, and then starts the writer, which
+// shows what it reads itself, as root, and records that once you type the words
+// there. There is no flag that skips any of it.
 func allowMod(s approval.Store, name string) int {
 	if daemon.IsRoot() {
-		return modsError("mods do not run as root, and are not approved as root")
+		return modsError("mods do not run as root: approve as yourself, spot asks for the password when it needs it")
 	}
 	state, m, old, err := s.State(name)
-	if err != nil {
+	if m == nil {
 		return modsError("%v", err)
 	}
-	if state == approval.Approved {
+	if err == nil && state == approval.Approved {
 		fmt.Printf("%s is approved, and has not changed since\n", name)
 		return 0
+	}
+	if err != nil {
+		fmt.Println(approval.Visible(err.Error()))
+		old = nil
 	}
 	if err := approvable(s, m); err != nil {
 		return modsError("%s cannot be approved: %s", name, approval.Visible(err.Error()))
@@ -53,23 +59,39 @@ func allowMod(s approval.Store, name string) int {
 	if err != nil {
 		return modsError("%v", err)
 	}
-	defer tty.Close()
-	items := approval.Review(tty, m, old)
-	ok, err := approval.Ask(tty, items, approval.Words(m, items), name, nil)
-	if err != nil {
+	tty.Close()
+	if err := canEscalate(); err != nil {
 		return modsError("%v", err)
 	}
-	if !ok {
-		fmt.Fprintf(tty, "Not approved: %s will not run.\n", name)
-		return protocol.ExitError
+	approval.Review(os.Stdout, m, old)
+	fmt.Printf("\nThis was read as you. Next, root's writer reads the files itself: approve what it shows.\n\n")
+	if err := escalate("approve the mod "+name, "mod", name); err != nil {
+		return modsError("%s was not approved", name)
 	}
-	if err := s.Approve(m); err != nil {
-		return modsError("%v", err)
+	// The escalator is yours to write: what it says is checked.
+	if state, _, _, err := s.State(name); err != nil || state != approval.Approved {
+		return modsError("%s is still not approved, or changed meanwhile: spot mods show %s", name, name)
 	}
 	if m.Provider.Manifest.Type == "provider" {
-		fmt.Fprintf(tty, "Approved. It runs once \"%s\" is in mods in mods.toml.\n", name)
-	} else {
-		fmt.Fprintf(tty, "Approved.\n")
+		fmt.Printf("It runs once \"%s\" is in mods in mods.toml.\n", name)
+	}
+	return 0
+}
+
+// revokeMod takes an approval back, through the writer.
+func revokeMod(s approval.Store, name string) int {
+	if !s.Recorded(name) {
+		return modsError("%s was not approved", name)
+	}
+	if err := escalate("revoke the mod "+name, "revoke", name); err != nil {
+		var left *exec.ExitError
+		if !errors.As(err, &left) {
+			return modsError("%v", err)
+		}
+	}
+	reloadMods(name) // stops it now
+	if s.Recorded(name) {
+		return modsError("%s is still approved", name)
 	}
 	return 0
 }
@@ -84,12 +106,20 @@ func describe(state approval.State, r *approval.Record) string {
 	return "not approved: will not run"
 }
 
+// describeNamed is describe, knowing of approvals the old way.
+func describeNamed(s approval.Store, name string, state approval.State, r *approval.Record) string {
+	if state == approval.NotApproved && s.ApprovedBefore(name) {
+		return "approved before 0.11: approve it again, will not run"
+	}
+	return describe(state, r)
+}
+
 func showMod(s approval.Store, name string) int {
 	state, m, r, err := s.State(name)
 	if m == nil {
 		return modsError("%v", err)
 	}
-	fmt.Printf("%s: %s\n", name, describe(state, r))
+	fmt.Printf("%s: %s\n", name, describeNamed(s, name, state, r))
 	if err != nil {
 		fmt.Println("  " + err.Error())
 	}
@@ -166,7 +196,7 @@ func listMods() int {
 			if known && d.Unlimited {
 				now += " (NO memory or task limit: no systemd user session)"
 			}
-			said := describe(state, r)
+			said := describeNamed(s, name, state, r)
 			if users := with[name]; len(users) > 0 && state != approval.Approved {
 				said = "approved as part of " + strings.Join(users, ", ")
 			}
