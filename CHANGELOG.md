@@ -3,6 +3,20 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.11.1 — 2026-12-01
+
+The writer's screen, for [#33](https://github.com/KopyTKG/spot/issues/33). Nothing to approve again.
+
+- `spot mods allow` now shows the approval **full screen**, like a file manager: one page for the
+  review, one for what changed, one for each file, scrolled with the arrow keys and PgUp/PgDn,
+  `←` `→` or Tab between pages. What to type stays at the bottom; Esc refuses. Long lines wrap and
+  are never cut off.
+- In a terminal under 40×12 the writer prints everything one after the other as before, and says why.
+- Before the password prompt, spot says in a line how much the mod asks for instead of printing the
+  whole review: the writer shows it all.
+- Esc refuses only when no more of a key follows, so an arrow key that arrives in pieces over a slow
+  link no longer refuses.
+
 ## 0.11.0 — 2026-12-01
 
 Approvals only root can write ([#33](https://github.com/KopyTKG/spot/issues/33)).
