@@ -59,6 +59,8 @@ func TestOnlyTheWordsApprove(t *testing.T) {
 		{press{"\r", "\r", " ", "\r"}, reading},
 		{press{"y\r"}, refused},
 		{press{"\x1b"}, refused},
+		{press{"m\x1b"}, refused},      // Esc after other keys in one read
+		{press{"\x1b[A\x1b"}, refused}, // and after an arrow
 		{press{"m", "\x03"}, refused},
 		{press{"\x04"}, refused},
 		{press{"\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D", "\x1b[5~", "\x1b[6~", "\x1b[H", "\x1b[F", "\x1b[1;5C", "\x1b[200~"}, reading},
@@ -209,5 +211,67 @@ func TestViewAtATerminal(t *testing.T) {
 			}
 		}
 		tty.Close()
+	}
+}
+
+// An arrow key whose bytes come a moment apart is not Esc.
+func TestASplitArrowKeyIsNotEsc(t *testing.T) {
+	master, tty := pty(t, 80, 24)
+	go func() {
+		time.Sleep(Wait + 300*time.Millisecond)
+		master.WriteString("\x1b")
+		time.Sleep(10 * time.Millisecond)
+		master.WriteString("[B")
+		time.Sleep(300 * time.Millisecond)
+		master.WriteString("m\r")
+	}()
+	go func() { // keep the terminal's output from filling
+		b := make([]byte, 4096)
+		for {
+			if _, err := master.Read(b); err != nil {
+				return
+			}
+		}
+	}()
+	ok, err := View(tty, "T", []Page{{"p", "x\n"}}, nil, []string{"m"}, "m")
+	if err != nil || !ok {
+		t.Errorf("a split arrow key refused: %v %v", ok, err)
+	}
+}
+
+func TestWhereAKeyEnds(t *testing.T) {
+	for in, want := range map[string]bool{"": false, "a": false, "\x1b": true, "\x1b[": true, "\x1b[1": true, "\x1b[1;5": true,
+		"\x1b[A": false, "\x1b[5~": false, "\x1bO": true, "\x1bOA": false, "\x1bm": false, "\x1b[Aa": false, "a\x1b[A\x1b": true, "\x1b[A\x1b[": true} {
+		if got := unfinished([]byte(in)); got != want {
+			t.Errorf("%q: %v", in, got)
+		}
+	}
+}
+
+// Keys that come one byte at a time, as over a slow link, are still keys.
+func TestKeysOneByteAtATime(t *testing.T) {
+	for _, gap := range []time.Duration{5 * time.Millisecond, 20 * time.Millisecond} {
+		master, tty := pty(t, 80, 24)
+		go func() {
+			time.Sleep(Wait + 300*time.Millisecond)
+			for _, s := range []string{"\x1b", "[", "A", "\x1b", "[", "B"} {
+				master.WriteString(s)
+				time.Sleep(gap)
+			}
+			time.Sleep(300 * time.Millisecond)
+			master.WriteString("m\r")
+		}()
+		go func() {
+			b := make([]byte, 4096)
+			for {
+				if _, err := master.Read(b); err != nil {
+					return
+				}
+			}
+		}()
+		ok, err := View(tty, "T", []Page{{"p", "x\n"}}, nil, []string{"m"}, "m")
+		if err != nil || !ok {
+			t.Errorf("gap %v: %v %v", gap, ok, err)
+		}
 	}
 }

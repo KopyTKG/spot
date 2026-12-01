@@ -172,11 +172,11 @@ func (v *view) turn(n int) {
 // key takes what one read of the terminal gave: a key, or several typed or
 // pasted at once.
 func (v *view) key(b []byte) outcome {
-	if string(b) == "\x1b" {
-		return refused
-	}
 	for len(b) > 0 {
 		if b[0] == 0x1b {
+			if len(b) == 1 {
+				return refused // Esc itself: nothing follows it
+			}
 			// An escape sequence: ESC [ or ESC O, parameters, one final byte.
 			n := 1
 			if len(b) > 1 && (b[1] == '[' || b[1] == 'O') {
@@ -234,6 +234,30 @@ func (v *view) key(b []byte) outcome {
 		}
 	}
 	return reading
+}
+
+// unfinished reports whether b ends in the middle of a key's bytes: an Esc, or
+// an Esc [ or Esc O with its last byte still to come.
+func unfinished(b []byte) bool {
+	i := bytes.LastIndexByte(b, 0x1b)
+	if i < 0 {
+		return false
+	}
+	rest := b[i+1:]
+	switch {
+	case len(rest) == 0:
+		return true
+	case rest[0] == 'O':
+		return len(rest) == 1
+	case rest[0] != '[':
+		return false
+	}
+	for _, c := range rest[1:] {
+		if c >= 0x40 && c <= 0x7e {
+			return false
+		}
+	}
+	return true
 }
 
 // frame draws the whole screen in one piece.
@@ -364,6 +388,22 @@ func View(tty *os.File, title string, pages []Page, items []Item, words []string
 					if err != nil || n == 0 {
 						close(typed)
 						return
+					}
+					// An arrow key is Esc and more, and the more may come a
+					// moment later: Esc is Esc only if nothing follows.
+					for range 4 {
+						if !unfinished(buf[:n]) || n == len(buf) {
+							break
+						}
+						p := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
+						if ready, _ := unix.Poll(p, 100); ready <= 0 {
+							break
+						}
+						m, err := tty.Read(buf[n:])
+						if err != nil {
+							break
+						}
+						n += m
 					}
 					select {
 					case typed <- slices.Clone(buf[:n]):
