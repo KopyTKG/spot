@@ -152,6 +152,7 @@ func Accepted(line string, words []string) bool {
 
 // Review writes what there is to know before approving m.
 func Review(w io.Writer, m *Mod, old *Record) []Item {
+	w = safe{w}
 	man := m.Provider.Manifest
 	title := m.Name
 	if man.Version != "" {

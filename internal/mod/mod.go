@@ -131,6 +131,10 @@ func parseManifest(data []byte) (Manifest, error) {
 		if m.Permissions != nil {
 			for kind, entries := range m.Permissions.Kinds() {
 				for what, why := range entries {
+					// It is shown, and typed to approve.
+					if strings.ContainsFunc(what, func(r rune) bool { return !unicode.IsPrint(r) }) {
+						return m, fmt.Errorf("permissions.%s %q: has control or invisible characters", kind, what)
+					}
 					if strings.TrimSpace(why) == "" {
 						return m, fmt.Errorf("permissions.%s %q: needs the reason for it", kind, what)
 					}

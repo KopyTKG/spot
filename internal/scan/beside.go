@@ -37,7 +37,11 @@ func commands(v any, launch bool, out *[]string) {
 		for _, k := range keys {
 			s, isText := v[k].(string)
 			if isText && s != "" && (launch || slices.Contains(commandKeys, k)) {
-				*out = append(*out, k+" = "+Quote(s))
+				name := k
+				if !slices.Contains(commandKeys, k) {
+					name = Quote(k) // under launch, any key the file likes
+				}
+				*out = append(*out, name+" = "+Quote(s))
 				continue
 			}
 			commands(v[k], launch || k == "launch", out)

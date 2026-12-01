@@ -18,6 +18,7 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/mod"
+	"gitlab.com/KopyTKG/spot/internal/modperm"
 )
 
 const usage = `usage: spot-approve mod <name>      approve a mod, as shown here
@@ -152,6 +153,9 @@ func run(verb, name string) error {
 		return nil
 	}
 
+	if err := store.Usable(); err != nil {
+		return err
+	}
 	// The record is root's: read with root's rights, before the user's.
 	old, bad := store.Record(name)
 	var m *approval.Mod
@@ -166,7 +170,15 @@ func run(verb, name string) error {
 		return fmt.Errorf("%s cannot be approved, its code would not be run:\n  %s", name, strings.Join(why, "\n  "))
 	}
 
-	fmt.Fprintf(tty, "\n===== spot-approve: read by root's writer, for %s\nFrom: %s\n", approval.Oneline(p.name), approval.Visible(store.Mods+"/"+name))
+	// What spot itself refuses to approve, the writer does not record either.
+	if err := as(p, func() error {
+		_, err := modperm.Resolve(m.Provider.Manifest.Permissions, store.Getenv)
+		return err
+	}); err != nil {
+		return fmt.Errorf("%s cannot be approved: %w", name, err)
+	}
+
+	fmt.Fprintf(tty, "\n===== spot-approve: read by root's writer, for %s\nFrom: %s\n", approval.Oneline(p.name), approval.Line(store.Mods+"/"+name))
 	if bad != nil {
 		fmt.Fprintf(tty, "The earlier approval is not used: %s\n", approval.Visible(bad.Error()))
 		old = nil

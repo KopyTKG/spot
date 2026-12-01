@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
 )
@@ -89,6 +90,12 @@ func Read(dir string) (Mods, error) {
 		m.Dir = filepath.Clean(f.ModsDir)
 	default:
 		m.Dir = filepath.Join(dir, f.ModsDir)
+	}
+	// It is shown as where a mod was read: a newline in it could write lines
+	// that look like spot's own.
+	if strings.ContainsFunc(f.ModsDir, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		m.Dir = filepath.Join(dir, "mods")
+		return m, fmt.Errorf("%s: mods_dir %q has control or invisible characters", path, f.ModsDir)
 	}
 	return m, nil
 }

@@ -15,6 +15,9 @@ until then. First install an escalator ([approving](docs/modding.md#approving)).
 - The writer, `/usr/lib/spot/spot-approve`, reads the mod itself and shows what it records: the lines
   that changed, and every file when you type `show`.
 - Each file of a mod is read once, so that what is shown is what is recorded and run.
+- A mod can no longer hide or dress up what is shown: a stray byte no longer replaces a file's text
+  with "(not text)", long files get their full diff, and control characters in a permission's name or
+  in `mods_dir` are refused.
 
 ## 0.10.13 — 2026-11-30
 

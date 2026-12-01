@@ -287,16 +287,25 @@ func (m *Mod) hash() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// Texts is every file as approved, for showing and comparing: "name/file". What
-// is not text is named by its size and digest.
+// Texts is every file as approved, for showing and comparing: "name/file". Code,
+// dialogs and scripts are always given in full, whatever bytes they hold: one
+// stray byte must not hide the rest. Other files that are not text are named by
+// their size and digest.
 func (m *Mod) Texts() map[string]string {
 	out := map[string]string{}
 	for name, b := range m.All {
-		if !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		odd := !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0
+		ext := filepath.Ext(name)
+		switch {
+		case !odd:
+			out[name] = string(b)
+		case ext == ".lua" || ext == ".toml" || bytes.HasPrefix(b, []byte("#!")):
+			// A byte that is no text becomes U+FFFD, as it would in the record;
+			// the digest tells apart what then looks the same.
+			out[name] = string([]rune(string(b))) + fmt.Sprintf("\n(has bytes that are not text: sha256 %s)", digest(b))
+		default:
 			out[name] = fmt.Sprintf("(not text: %d bytes, sha256 %s)", len(b), digest(b))
-			continue
 		}
-		out[name] = string(b)
 	}
 	return out
 }
@@ -427,6 +436,35 @@ func (s Store) own(path string, mode fs.FileMode) error {
 		}
 	}
 	return os.Chmod(path, mode)
+}
+
+// Usable reports why a record written now would not count or could not be read:
+// asked before anyone is made to type anything. Folders not there yet are made
+// as they should be.
+func (s Store) Usable() error {
+	all := filepath.Dir(s.Records)
+	for _, dir := range []string{filepath.Dir(all), all, s.Records} {
+		st, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		sys, ok := st.Sys().(*syscall.Stat_t)
+		switch {
+		case !st.IsDir():
+			return fmt.Errorf("%s is not a folder", dir)
+		case !ok || int(sys.Uid) != s.Trust.Owner:
+			return fmt.Errorf("%s is not root's, so no record in it would count: sudo chown root %s", dir, dir)
+		case st.Mode()&0o022 != 0:
+			return fmt.Errorf("%s can be changed by others, so no record in it would count: sudo chmod go-w %s", dir, dir)
+		case dir != s.Records && st.Mode()&0o005 != 0o005:
+			// The user's own folder is given its mode when written to.
+			return fmt.Errorf("%s is closed to you, so spot could not read a record in it: sudo chmod 755 %s", dir, dir)
+		}
+	}
+	return nil
 }
 
 // Recorded reports whether there is a record of name, whatever it is worth.
