@@ -200,10 +200,19 @@ proto   = ["tcp", "udp"]
 reason  = "delete a rule"
 ```
 
+**Decided: spot contains no `sudo`.** Escalating is the work of a separate script, the *escalator*,
+which **the user provides**. Its whole job: warn, ask for the password, run one specific command.
+
 - Only commands listed in this form, with typed holes. No shell, no free text.
-- **Every** run shows the exact command in a dialog spot draws; the mod cannot word it.
-- The password is asked **every time** (`sudo -k`). A cached `sudo` would run the command unseen, which
-  `arch-root` allows today.
+- spot checks the command against the manifest and the approval, then hands it to the escalator as
+  separate arguments, never as a shell line: `escalator <mod> <reason> -- ufw delete allow 22/tcp`
+- The escalator shows which mod asks, why, and the **full command**, asks the password **every time**
+  (`sudo -k`, or what its author uses instead) and runs only that. Its exit status is the result.
+- **Where spot learns which script: a root-owned file in `/etc/spot/`**, naming a script that is
+  root-owned too. spot refuses it otherwise. A config, a mod or a cloned setup cannot point it
+  elsewhere, and nothing running as you can swap it.
+- Without one, a request that needs root fails and says how to set it up. spot ships an example
+  script; it is not installed as the active one.
 - The mod process never has root and never sees the password.
 - A program that already runs as you can imitate any dialog. This does not protect against that.
 
@@ -267,6 +276,11 @@ To hold before a level ships, each with a test.
    check. A month after it is released, keep or delete it.
 
 ## Still to work out
+
+- **Approvals and the escalator:** the root-owned approval records (above) also need root to write.
+  Should writing them go through the escalator too, so that spot truly runs no `sudo` anywhere?
+- **Unsandboxed mods and the escalator:** a user-provided runner for named commands might do what
+  unsandboxed mods (#38) were for, without a mod that can do anything. Decide before building #38.
 
 None of these blocks menus.
 
