@@ -8,6 +8,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 type home struct {
@@ -322,6 +323,43 @@ func TestEveryFileOfTheFolderIsApproved(t *testing.T) {
 		}
 		if _, err := h.Read("m"); err == nil {
 			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+// A pipe where a program of your own should be must not make the reader wait.
+func TestAPipeAsAProgramDoesNotHang(t *testing.T) {
+	h := newHome(t)
+	os.Remove(h.Home + "/bin/tool")
+	if err := syscall.Mkfifo(h.Home+"/bin/tool", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := h.Read("m"); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("a pipe was read as a program")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("reading waits on the pipe")
+	}
+}
+
+// What is run, shown and hashed come from one reading of each file.
+func TestCodeAndRecordAreTheSameBytes(t *testing.T) {
+	h := newHome(t)
+	h.write("mods/m/lib.lua", "\ufeffreturn 1\n")
+	m, err := h.Read("m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, b := range m.Files {
+		if want := strings.TrimPrefix(string(m.All["m/"+name]), "\ufeff"); string(b) != want {
+			t.Errorf("%s: runs %q, shows %q", name, b, want)
+		}
+		if len(b) > 0 && &b[len(b)-1] != &m.All["m/"+name][len(m.All["m/"+name])-1] {
+			t.Errorf("%s was read twice", name)
 		}
 	}
 }

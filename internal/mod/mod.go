@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
@@ -173,7 +174,7 @@ func readExact(path string, limit int64) ([]byte, error) {
 	if !st.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s: not a plain file", path)
 	}
-	f, err := os.Open(path)
+	f, err := openPlain(path, syscall.O_NOFOLLOW)
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +184,83 @@ func readExact(path string, limit int64) ([]byte, error) {
 		err = fmt.Errorf("%s: larger than %d bytes", path, limit)
 	}
 	return b, err
+}
+
+// openPlain opens path and holds it to being a plain file after opening it, so
+// that a pipe put there in between cannot make the reader wait.
+func openPlain(path string, flags int) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|flags, 0)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
+		f.Close()
+		return nil, fmt.Errorf("%s: not a plain file", path)
+	}
+	return f, nil
+}
+
+// ReadProgram reads a program of the user's own, which may be reached through a
+// link, up to limit bytes.
+func ReadProgram(path string, limit int64) ([]byte, error) {
+	f, err := openPlain(path, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err == nil && int64(len(b)) > limit {
+		err = fmt.Errorf("larger than %d bytes", limit)
+	}
+	return b, err
+}
+
+// FromAll is the mod as the files already read by All say it is: nothing is read
+// again, so that what is shown, recorded and run are the same bytes.
+func FromAll(dir string, all map[string][]byte) (Mod, map[string][]byte, error) {
+	m := Mod{Name: filepath.Base(filepath.Clean(dir))}
+	if !ValidName(m.Name) {
+		return m, nil, fmt.Errorf("the folder is the mod's name, and %q will not do: small letters, digits, - and _, starting with a letter", m.Name)
+	}
+	text := func(rel string, limit int) ([]byte, bool, error) {
+		b, ok := all[rel]
+		if len(b) > limit {
+			return nil, ok, fmt.Errorf("mod %s: %s: larger than %d bytes", m.Name, rel, limit)
+		}
+		return bytes.TrimPrefix(b, []byte("\ufeff")), ok, nil
+	}
+	data, there, err := text("mod.toml", maxManifest)
+	if err != nil {
+		return m, nil, err
+	}
+	if there {
+		m.Raw = data
+	}
+	if m.Manifest, err = parseManifest(data); err != nil {
+		return m, nil, fmt.Errorf("mod %s: mod.toml: %w", m.Name, err)
+	}
+	files := map[string][]byte{}
+	for rel := range all {
+		if filepath.Ext(rel) != ".lua" {
+			continue
+		}
+		if len(files) >= maxFiles {
+			return m, nil, fmt.Errorf("mod %s: more than %d Lua files", m.Name, maxFiles)
+		}
+		if files[rel], _, err = text(rel, maxSource); err != nil {
+			return m, nil, err
+		}
+	}
+	var ok bool
+	if m.Source, ok = files["init.lua"]; !ok {
+		return m, nil, NoInit(m.Name, dir)
+	}
+	return m, files, nil
+}
+
+// NoInit says that a mod has no code.
+func NoInit(name, dir string) error {
+	return fmt.Errorf("mod %s: there is no init.lua in %s: that file is the mod's code", name, dir)
 }
 
 // readFile is readExact for text. Some editors begin a file with a byte order
@@ -210,7 +288,7 @@ func Load(dir string) (Mod, error) {
 		return m, fmt.Errorf("mod %s: mod.toml: %w", m.Name, err)
 	}
 	if m.Source, err = readFile(filepath.Join(dir, "init.lua"), maxSource); errors.Is(err, fs.ErrNotExist) {
-		return m, fmt.Errorf("mod %s: there is no init.lua in %s: that file is the mod's code", m.Name, dir)
+		return m, NoInit(m.Name, dir)
 	} else if err != nil {
 		return m, fmt.Errorf("mod %s: %w", m.Name, err)
 	}

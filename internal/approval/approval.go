@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"os/user"
@@ -23,9 +22,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/mod"
 	"gitlab.com/KopyTKG/spot/internal/modperm"
+	"gitlab.com/KopyTKG/spot/internal/modsconf"
 	"gitlab.com/KopyTKG/spot/internal/scan"
 )
 
@@ -41,13 +40,24 @@ type Store struct {
 	Home    string // for the paths in permissions
 	Config  string // spot's configuration folder
 	Dir     string // spot's state folder
+	Owner   int    // whose mods these are; 0 is whoever is running
+}
+
+func (s Store) owner() int {
+	if s.Owner != 0 {
+		return s.Owner
+	}
+	return os.Getuid()
 }
 
 // Default is the store of this user, found through the system's user database
 // and not through environment variables: a daemon started on demand inherits
 // the environment of whoever called, which could point it somewhere else.
-func Default() (Store, error) {
-	u, err := user.LookupId(strconv.Itoa(os.Getuid()))
+func Default() (Store, error) { return ForUser(os.Getuid()) }
+
+// ForUser is the store of the user uid.
+func ForUser(uid int) (Store, error) {
+	u, err := user.LookupId(strconv.Itoa(uid))
 	if err != nil {
 		return Store{}, fmt.Errorf("who is running: %w", err)
 	}
@@ -55,11 +65,11 @@ func Default() (Store, error) {
 		return Store{}, errors.New("this user has no home folder")
 	}
 	conf, state := filepath.Join(u.HomeDir, ".config", "spot"), filepath.Join(u.HomeDir, ".local", "state", "spot")
-	mods, err := config.ModsDir(conf)
+	mods, err := modsconf.Dir(conf)
 	if err != nil {
 		return Store{}, err
 	}
-	return Store{Mods: mods, Records: filepath.Join(state, "approvals"), Home: u.HomeDir, Config: conf, Dir: state}, nil
+	return Store{Mods: mods, Records: filepath.Join(state, "approvals"), Home: u.HomeDir, Config: conf, Dir: state, Owner: uid}, nil
 }
 
 // Mod is a mod as read from disk, once: what is shown, hashed and later loaded
@@ -77,7 +87,7 @@ type Mod struct {
 // trusted refuses a file or folder others than you or root could change,
 // checking every folder above it too (S17). A folder anyone may write is fine
 // when only owners can remove things from it, as in /tmp.
-func trusted(path string) error {
+func trusted(path string, owner int) error {
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return err
@@ -92,7 +102,7 @@ func trusted(path string) error {
 			if !ok {
 				return fmt.Errorf("%s: cannot tell who owns it", p)
 			}
-			if sys.Uid != 0 && int(sys.Uid) != os.Getuid() {
+			if sys.Uid != 0 && int(sys.Uid) != owner {
 				return fmt.Errorf("%s belongs to someone else", p)
 			}
 			if st.Mode()&fs.ModeSymlink == 0 && st.Mode()&0o022 != 0 && st.Mode()&fs.ModeSticky == 0 {
@@ -112,7 +122,7 @@ func Trusted(path string) error {
 	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	return trusted(path)
+	return trusted(path, os.Getuid())
 }
 
 func digest(b []byte) string {
@@ -128,34 +138,26 @@ func (s Store) Read(name string) (*Mod, error) {
 	dir := filepath.Join(s.Mods, name)
 	every := map[string][]byte{}
 	read := func(dir string) (mod.Mod, map[string][]byte, error) {
-		m, err := mod.Load(dir)
+		name := filepath.Base(dir)
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			return mod.Mod{Name: name}, nil, mod.NoInit(name, dir)
+		}
+		// Every file is read once: a dialog or a script shipped beside the
+		// code is approved with it, and the code is these same bytes.
+		all, err := mod.All(dir)
+		if err != nil {
+			return mod.Mod{Name: name}, nil, fmt.Errorf("mod %s: %w", name, err)
+		}
+		for _, rel := range append([]string{"."}, keys(all)...) {
+			if err := trusted(filepath.Join(dir, rel), s.owner()); err != nil {
+				return mod.Mod{Name: name}, nil, fmt.Errorf("mod %s: %w", name, err)
+			}
+		}
+		m, files, err := mod.FromAll(dir, all)
 		if err != nil {
 			return m, nil, err
 		}
-		files, err := mod.Files(dir)
-		if err != nil {
-			return m, nil, fmt.Errorf("mod %s: %w", m.Name, err)
-		}
-		files["init.lua"] = m.Source
-		for _, rel := range append([]string{".", "mod.toml"}, keys(files)...) {
-			p := filepath.Join(dir, rel)
-			if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-				continue
-			}
-			if err := trusted(p); err != nil {
-				return m, nil, fmt.Errorf("mod %s: %w", m.Name, err)
-			}
-		}
-		// Everything else in the folder is approved with it: a dialog or a
-		// script shipped beside the code must not change unnoticed.
-		all, err := mod.All(dir)
-		if err != nil {
-			return m, nil, fmt.Errorf("mod %s: %w", m.Name, err)
-		}
 		for rel, b := range all {
-			if err := trusted(filepath.Join(dir, rel)); err != nil {
-				return m, nil, fmt.Errorf("mod %s: %w", m.Name, err)
-			}
 			every[m.Name+"/"+rel] = b
 		}
 		return m, files, nil
@@ -225,27 +227,12 @@ func (s Store) Getenv(name string) string {
 	case "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME":
 		return "" // the usual places under HOME
 	case "XDG_RUNTIME_DIR":
-		return "/run/user/" + strconv.Itoa(os.Getuid())
+		return "/run/user/" + strconv.Itoa(s.owner())
 	}
 	return os.Getenv(name)
 }
 
-func program(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	st, err := f.Stat()
-	if err != nil || !st.Mode().IsRegular() {
-		return nil, errors.New("not a plain file")
-	}
-	b, err := io.ReadAll(io.LimitReader(f, maxProgram+1))
-	if err == nil && len(b) > maxProgram {
-		err = fmt.Errorf("larger than %d bytes", maxProgram)
-	}
-	return b, err
-}
+func program(path string) ([]byte, error) { return mod.ReadProgram(path, maxProgram) }
 
 func keys[V any](m map[string]V) []string {
 	out := make([]string, 0, len(m))
@@ -351,7 +338,7 @@ func (s Store) Record(name string) (*Record, error) {
 	if _, err := os.Lstat(path); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
-	if err := trusted(path); err != nil {
+	if err := trusted(path, s.owner()); err != nil {
 		return nil, fmt.Errorf("the approval of %s is not to be trusted: %w", name, err)
 	}
 	b, err := os.ReadFile(path)
