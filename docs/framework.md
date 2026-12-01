@@ -149,6 +149,10 @@ asks for the password, not for the name.
 The writer is a small static program of its own. What it shares with spot is the reading of manifests,
 the scanner and the fingerprint. Revoking goes the same way. `--yes` does not exist.
 
+**Limit, found in testing (2026-12-01):** the terminal belongs to the user, so a program already
+running as them can write over the writer's output while it waits. The record is still what the
+writer read, but the screen is not proof against such a program. No fix within one terminal is known.
+
 The manager (0.11) shows mods and differences, and **opens a terminal** to approve.
 
 ## Editing mode

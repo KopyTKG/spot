@@ -839,6 +839,12 @@ the next change can be shown against them.
 It does **not** stop a program running as you from replacing or imitating the daemon, running a spot
 of its own, drawing something that looks like the writer, or asking for your password itself.
 
+**Not even the writer's own screen is proof against a program that already runs as you.** Your
+terminal is yours, so such a program can write onto it, over what the writer printed, while it waits
+for your answer: you could then read one mod and approve another. What the writer records is still
+what it read; it is your eyes that can be misled. A text console does not help: it is yours too. No fix is known;
+if you suspect something already runs as you, do not approve on that account.
+
 Approvals made before 0.11 count for nothing: approve each mod again.
 
 #### The scanner
