@@ -3,8 +3,10 @@ package approval
 import (
 	"bytes"
 	"os"
+	"os/user"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -376,6 +378,10 @@ func TestARecordOfYoursCountsForNothing(t *testing.T) {
 	h.Store.Trust = rootonly.Check{} // as released
 	if s, _, _, err := h.State("m"); err == nil || s == Approved {
 		t.Errorf("state %v, %v", s, err)
+	}
+	// A build machine's user may be in no password database.
+	if _, err := user.LookupId(strconv.Itoa(os.Getuid())); err != nil {
+		return
 	}
 	d, err := Default()
 	if err != nil {
