@@ -33,7 +33,7 @@ From the 66 scripts of `hypr-setup`, by their headers and the commands they call
 | Group | Scripts | Answer here |
 |---|---|---|
 | Interactive terminal tools (installers, pickers) | 18 | stay scripts |
-| Hyprland actions | 17 | about 10: [Lua in the Hyprland config](#not-spots-job); the rest [built-in actions](#built-in-actions) |
+| Hyprland actions | 17 | 15 [built-in actions](#hyprland-actions-decided), from menus and mods; clipboard and emoji stay scripts |
 | Services, devices, indicators | 11 | built-in actions |
 | Data for a dialog or bar | 12 | mods, as today |
 | Menus and glue | 8 | [menus](#menus-010), in part |
@@ -83,12 +83,63 @@ call = "ssh.connect"                 # picked entry's key goes to the mod
 **Released in 0.10.0.** The format is in [`toml.md`](toml.md#menus). One difference from above: the
 search covers a fed page's rows only while you are on it. **Proof:** `arch-menu` replaced, feeling the same.
 
-## Not spot's job
+## Hyprland actions (decided)
 
-Hyprland's own Lua config can bind a function to a key, read windows and monitors, and change settings
-(`hl.bind(keys, function)`, `hl.get_active_window`, `hl.config`, `hl.dispatch`; from the API definitions
-of 0.57.2). Toggles such as gaps, window transparency, window pop and monitor scale need nothing from
-spot. A menu entry could call such a function through `hyprctl eval`; **not tried**.
+**Decided: built-in actions** ([#62](https://github.com/KopyTKG/spot/issues/62)). The Hyprland toggles
+of `hypr-setup` become actions spot does itself, with typed values, called from a menu entry or by a mod
+that is approved for them. spot does **not** call functions of the Hyprland Lua config.
+
+Why not the Lua config, though it works (tried on 0.57.2: `hyprctl eval` calls a global function the
+config defines):
+
+- `eval` runs any Lua as you, with `os`, `io`, `load` and `debug`. Offering it, even only to call a
+  named function, is offering everything (F3).
+- Anything that reaches the Hyprland socket can replace a function of the config. The name a menu calls
+  says nothing about what runs.
+- The config would have to export its functions as globals, and every user would write their own:
+  nothing spot could check or show at approval.
+
+So spot talks to Hyprland only with fixed requests it builds itself from checked values. In 0.57
+`dispatch` and `keyword` take Lua too, so the rule covers them, not only `eval`: no string from a
+config or mod is ever part of a request. Numbers are numbers in their range; a choice is one of a
+fixed list; a monitor, window or device is named only as `hyprland.read` returned it, and must be
+made of plain characters (`[A-Za-z0-9_.-]`, an address `0x` and hex). Dedicated commands
+(`switchxkblayout`, `hyprsunset`) are used where Hyprland has them. Requests go to the socket
+directly; spot runs no `hyprctl`.
+
+| Script of `hypr-setup` | Action |
+|---|---|
+| toggle gaps | `hyprland.look`: `gaps` set, or toggle between two values; in 0–50, out 0–100 |
+| toggle transparency | `hyprland.look`: `opacity` active and inactive, 0.1–1, set or toggle |
+| toggle workspace layout | `hyprland.look`: `layout` of the active workspace, one of the layouts Hyprland has |
+| nightlight | `hyprland.look`: `nightlight` 1000–20000 K or off (through `hyprsunset`); `process` for it |
+| window pop | `hyprland.window`: `float`, `pin`, `size` and `move` in pixels within the monitor |
+| close all windows, killactive | `hyprland.window`: `close`, the active one or by address from read |
+| monitor scale cycle | `hyprland.monitor`: `scale` 0.5–4, or the next of a list in the config |
+| internal monitor dpms | `hyprland.monitor`: `dpms` on, off or toggle |
+| display layout | `hyprland.monitor`: `set` output, mode, position, scale, transform, vrr, mirror, disabled; saving it stays a script |
+| toggle touchpad | `hyprland.input`: `touchpad` on, off or toggle, a device from read |
+| keyboard layout (`keyboard.toml`) | `hyprland.input`: `layout` next, or an index below the number of layouts |
+| reload | `service` restart, and `hyprland.reload` |
+| launch app, webapp, passwords | not Hyprland: a menu entry's command, as today |
+| clipboard, emoji | stay scripts: they paste by sending keys (`keys` is never a built-in) |
+
+`hyprland.read` gives monitors (name, mode, scale, transform, position, enabled, dpms, focused, vrr,
+modes), the active window (address, class, title, floating, pinned; the title is private data, said at
+approval), workspaces (id, layout), devices (keyboards, their layouts, touchpads) and the current gaps
+and opacity, so that a toggle knows where it is.
+
+From a menu entry, an action is written as an action, not as a command line:
+
+```toml
+[[page.look.entry]]
+label  = "Gaps"
+action = { do = "hyprland.look.gaps", toggle = [[5, 10], [0, 0]] }
+```
+
+The daemon checks it as it checks a mod's request, with the same code; a config is yours and approved
+with its setup, so it needs no permission of its own. A mod needs the kind in its permissions, and
+its approval says which actions with which values.
 
 ## Approvals only root can write
 
@@ -285,8 +336,8 @@ window = "focus, close and pop windows"
 
 | Kind | Actions | Trap, and the rule |
 |---|---|---|
-| `hyprland.read` | monitors, windows, workspace, binds | Window titles are private data: said at approval |
-| `hyprland.window`, `.monitor`, `.look`, `.input` | a fixed list each, with typed values | Raw `hyprctl` or `eval` can start any program: **never offered**. spot builds the command; a value is never pasted into Lua |
+| `hyprland.read` | monitors, windows, workspaces, devices, gaps and opacity | Window titles are private data: said at approval |
+| `hyprland.window`, `.monitor`, `.look`, `.input` | the [fixed lists](#hyprland-actions-decided), with typed values | Raw `hyprctl`, `eval`, `dispatch` or `keyword` can start any program: **never offered**. spot builds the request; a value is never pasted into Lua |
 | `service` | start, stop, state of listed user units | A unit runs what its file says: only units a mod cannot write |
 | `process` | is it running, signal it, by listed name | Any process of that name |
 | `notify` | a notification | Always prefixed with the mod's name |
@@ -395,4 +446,3 @@ To hold before a level ships, each with a test.
 None of these blocks menus.
 
 - How a covered file is checked right before a command without making menus feel slow.
-- Whether `hyprctl eval` can call a function of the Hyprland config from a menu entry.
