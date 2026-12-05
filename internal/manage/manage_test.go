@@ -4,7 +4,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/modd"
@@ -208,5 +210,81 @@ func TestASetupThatCannotBeRead(t *testing.T) {
 	}
 	if ps := SetupPages(setups[0]); !strings.Contains(ps[0].Text, "not there") {
 		t.Errorf("%q", ps[0].Text)
+	}
+}
+
+// A parser approved with the mod that uses it is approved, in a word too.
+func TestAParserApprovedAsPartOfAMod(t *testing.T) {
+	h := newHome(t)
+	h.write("mods/up/mod.toml", "type='parser'\napi=1\nversion='1'\ndescription='d'\ninput='i'\n[returns]\nx='string?'\n")
+	h.write("mods/up/init.lua", "return function() return {} end\n")
+	h.write("mods/m/mod.toml", "uses=['up']\n")
+	h.write("mods/m/init.lua", "local up = spot.use('up')\n")
+	h.approve("m")
+	mods, err := Mods(h.Store, nil)
+	if err != nil || len(mods) != 2 {
+		t.Fatal(mods, err)
+	}
+	up := mods[1]
+	if up.Said != "approved as part of m" || strings.Join(up.PartOf, ",") != "m" {
+		t.Errorf("%q %v", up.Said, up.PartOf)
+	}
+	if short, warn := up.Short(); short != "approved as part of m" || warn {
+		t.Errorf("%q %v", short, warn)
+	}
+	if short, warn := mods[0].Short(); short != "approved" || warn {
+		t.Errorf("%q %v", short, warn)
+	}
+}
+
+func TestShortSaysWhatSaidSays(t *testing.T) {
+	for _, c := range []struct {
+		m     Mod
+		short string
+		warn  bool
+	}{
+		{Mod{Invalid: true}, "cannot be a mod", true},
+		{Mod{Err: os.ErrPermission}, "broken", true},
+		{Mod{State: approval.Changed}, "CHANGED", true},
+		{Mod{State: approval.NotApproved, Said: "not approved: will not run"}, "not approved", true},
+		{Mod{State: approval.NotApproved, Said: "approved before 0.11: approve it again, will not run"}, "approved before 0.11", true},
+	} {
+		if short, warn := c.m.Short(); short != c.short || warn != c.warn {
+			t.Errorf("%+v: %q %v", c.m, short, warn)
+		}
+	}
+}
+
+// A log that is a pipe, or a link, is not waited on nor followed.
+func TestALogThatIsNoPlainFileIsNotRead(t *testing.T) {
+	h := newHome(t)
+	h.mod("m", "x")
+	os.MkdirAll(h.Dir+"/logs", 0o700)
+	os.MkdirAll(h.Dir+"/audit", 0o700)
+	if err := syscall.Mkfifo(modd.LogPath(h.Store, "m"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.write("secret", "private\n")
+	os.Symlink(h.Home+"/secret", modd.AuditPath(h.Store, "m"))
+	mods, _ := Mods(h.Store, nil)
+	done := make(chan []Page)
+	go func() { done <- ModPages(h.Store, mods[0]) }()
+	select {
+	case ps := <-done:
+		if l := page(ps, "Log"); l == nil || !strings.Contains(l.Text, "not a plain file") {
+			t.Errorf("log %+v", l)
+		}
+		if a := page(ps, "Audit log"); a == nil || strings.Contains(a.Text, "private") || !strings.HasPrefix(a.Text, "Not read") {
+			t.Errorf("audit %+v", a)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("waited on the pipe")
+	}
+	// Of a long log, the last MB.
+	os.Remove(modd.LogPath(h.Store, "m"))
+	h.write("state/logs/m.log", strings.Repeat("x", 2<<20)+"END\n")
+	l := page(ModPages(h.Store, mods[0]), "Log")
+	if !strings.HasPrefix(l.Text, "(only the last MB is shown)\n") || !strings.HasSuffix(l.Text, "END\n") || len(l.Text) > mostRecorded+100 {
+		t.Errorf("%d bytes", len(l.Text))
 	}
 }

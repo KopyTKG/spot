@@ -232,19 +232,17 @@ func (m *Manager) describe(e managed) (title, sub string, warn bool) {
 		return visible.Line(e.note), "", false
 	case e.mod != nil:
 		x := e.mod
-		switch {
-		case x.Invalid:
-			return visible.Line(x.Name), "cannot be a mod", true
-		case x.Err != nil:
-			return visible.Line(x.Name), "broken", true
+		short, warn := x.Short()
+		if x.Invalid || x.Err != nil {
+			return visible.Line(x.Name), short, true
 		}
-		sub = visible.Line(x.Type) + " · " + map[approval.State]string{approval.Approved: "approved", approval.Changed: "CHANGED", approval.NotApproved: "not approved"}[x.State]
+		sub = visible.Line(x.Type) + " · " + visible.Line(short)
 		if strings.HasPrefix(x.Now, ", FAILING") {
-			sub += " · FAILING"
+			sub, warn = sub+" · FAILING", true
 		} else if strings.HasPrefix(x.Now, ", running") {
 			sub += " · running"
 		}
-		return visible.Line(x.Name), sub, x.State != approval.Approved || strings.Contains(sub, "FAILING")
+		return visible.Line(x.Name), sub, warn
 	}
 	said := manage.SetupSaid(*e.setup)
 	return manage.SetupName(m.seen.Store.Home, *e.setup), said, e.setup.State != approval.Approved

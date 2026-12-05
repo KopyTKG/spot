@@ -22,10 +22,31 @@ type Mod struct {
 	Err     error // it could not be read
 	Type    string
 	State   approval.State
-	Said    string // its approval, as `spot mods` says it
-	Now     string // what the daemon says of it, as `spot mods` adds it; "" for nothing
+	Said    string   // its approval, as `spot mods` says it
+	PartOf  []string // the approved mods it is approved as part of, a parser not approved on its own
+	Now     string   // what the daemon says of it, as `spot mods` adds it; "" for nothing
 	Mod     *approval.Mod
 	Record  *approval.Record
+}
+
+// Short is the mod's state in a word or two, for a list, and whether it is
+// one to look at. It agrees with Said.
+func (m Mod) Short() (string, bool) {
+	switch {
+	case m.Invalid:
+		return "cannot be a mod", true
+	case m.Err != nil:
+		return "broken", true
+	case len(m.PartOf) > 0:
+		return "approved as part of " + strings.Join(m.PartOf, ", "), false
+	case m.State == approval.Approved:
+		return "approved", false
+	case m.State == approval.Changed:
+		return "CHANGED", true
+	case strings.HasPrefix(m.Said, "approved before 0.11"):
+		return "approved before 0.11", true
+	}
+	return "not approved", true
 }
 
 // Describe says how a mod stands against its approval r.
@@ -103,10 +124,12 @@ func Mods(s approval.Store, doing map[string]modd.Status) ([]Mod, error) {
 		}
 		d, known := doing[name]
 		said := DescribeNamed(s, name, state, r)
+		var partOf []string
 		if users := with[name]; len(users) > 0 && state != approval.Approved {
 			said = "approved as part of " + strings.Join(users, ", ")
+			partOf = users
 		}
-		out = append(out, Mod{Name: name, Type: m.Provider.Manifest.Type, State: state, Said: said, Now: Doing(d, known), Mod: m, Record: r})
+		out = append(out, Mod{Name: name, Type: m.Provider.Manifest.Type, State: state, Said: said, PartOf: partOf, Now: Doing(d, known), Mod: m, Record: r})
 	}
 	return out, nil
 }

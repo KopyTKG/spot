@@ -126,6 +126,26 @@ func TestManagerListsModsAndSetups(t *testing.T) {
 	}
 }
 
+// A row says what the header and spot mods say: a parser approved as part
+// of a mod is approved, and not a warning.
+func TestManagerRowAgreesWithTheHeader(t *testing.T) {
+	m := openManager(t)
+	for _, c := range []struct {
+		mod  manage.Mod
+		sub  string
+		warn bool
+	}{
+		{manage.Mod{Name: "up", Type: "parser", State: approval.NotApproved, Said: "approved as part of m", PartOf: []string{"m"}}, "parser · approved as part of m", false},
+		{manage.Mod{Name: "x", Type: "provider", State: approval.NotApproved, Said: "not approved: will not run"}, "provider · not approved", true},
+		{manage.Mod{Name: "y", Type: "provider", State: approval.Approved, Said: "approved", Now: ", FAILING since 1, 2 times, fault of a: b"}, "provider · approved · FAILING", true},
+	} {
+		_, sub, warn := m.describe(managed{mod: &c.mod})
+		if sub != c.sub || warn != c.warn {
+			t.Errorf("%s: %q %v, want %q %v", c.mod.Name, sub, warn, c.sub, c.warn)
+		}
+	}
+}
+
 func TestManagerKeys(t *testing.T) {
 	m := openManager(t)
 	m.focusItems()

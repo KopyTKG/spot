@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/sys/unix"
+
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/modd"
 	"gitlab.com/KopyTKG/spot/internal/visible"
@@ -94,18 +96,28 @@ func changed(now, then map[string]string) []Page {
 	return out
 }
 
-// recorded is a log of the mod's, its last MB.
+// recorded is a log of the mod's, its last MB. Only a plain file is read,
+// opened so that nothing put in its place can make the window wait: a pipe
+// would block an open without O_NONBLOCK, and a link could lead anywhere.
 func recorded(title, path, name string) Page {
-	f, err := os.Open(path)
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_NONBLOCK|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Page{Title: title, Text: "Nothing recorded for " + name + "\n"}
 	}
 	if err != nil {
+		return Page{Title: title, Text: "Not read: " + path + ": " + err.Error() + "\n"}
+	}
+	f := os.NewFile(uintptr(fd), path)
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
 		return Page{Title: title, Text: err.Error() + "\n"}
 	}
-	defer f.Close()
+	if !st.Mode().IsRegular() {
+		return Page{Title: title, Text: "Not read: " + path + " is not a plain file\n"}
+	}
 	cut := ""
-	if st, err := f.Stat(); err == nil && st.Size() > mostRecorded {
+	if st.Size() > mostRecorded {
 		f.Seek(st.Size()-mostRecorded, io.SeekStart)
 		cut = "(only the last MB is shown)\n"
 	}
