@@ -16,3 +16,16 @@ func placeRoot(root *gtk.Box, cfg *config.Config) {
 	root.SetMarginStart(l)
 	root.SetMarginEnd(r)
 }
+
+// editingLine puts first in root that the config's setup is in editing mode,
+// and until when (#58): every dialog and menu of it says so.
+func editingLine(root *gtk.Box, cfg *config.Config) {
+	if cfg.Editing == "" {
+		return
+	}
+	l := gtk.NewLabel(cfg.Editing)
+	l.AddCSSClass("spot-editing")
+	l.SetXAlign(0)
+	l.SetWrap(true)
+	root.Append(l)
+}

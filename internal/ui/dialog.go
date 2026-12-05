@@ -102,6 +102,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 		root.SetSizeRequest(w, h)
 	}
 	placeRoot(root, cfg)
+	editingLine(root, cfg)
 
 	if back != nil {
 		// Header row: the Back button on the left, the title truly centred (a

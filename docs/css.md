@@ -61,6 +61,7 @@ stylesheet.
 ```
 .spot-window
 └── .spot-root
+    ├── .spot-editing                    while its setup is in editing mode
     ├── .spot-title                      (or, when Back is offered:)
     ├── .spot-header                     .spot-back button + .spot-title
     ├── .spot-item                       one per [[items]]
@@ -147,6 +148,7 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-item-error` | An item's `error` message |
 | `.spot-error` | Failed `exec` message (`on_error = "show"`) |
 | `.spot-footer` | Footer text |
+| `.spot-editing` | That the config's setup is in editing mode, and until when ([editing mode](toml.md#editing-mode)) |
 
 ## States and inner nodes
 

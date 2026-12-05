@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/shell"
@@ -36,6 +37,13 @@ import (
 // above it that was approved as a setup and has lost its setup.toml. A setup
 // with no approval, or one that does not count (F10), opens and runs nothing.
 // Nothing switches any of it off (F12, F20).
+//
+// While editing mode of an approved setup is on (#58, F19), a file of it that
+// differs from the record, or a covered file the record does not hold, is let
+// through: only a record root wrote turns it on, and it is read again each
+// time a file differs, so that it ends when it ends, for a dialog already
+// open too. Links, files outside the covered folders and a lost setup.toml
+// are refused as always, and other setups are not touched.
 
 // Store is where the approvals of setups are: root's, for whoever runs spot,
 // found from no environment variable or file of theirs (F12, F20). A variable
@@ -46,6 +54,10 @@ var Store = func() approval.Store {
 
 // maxFile is the largest file of a setup read, as for approving one.
 const maxFile = 4 << 20
+
+// Now is the time editing mode is held to. A variable so that a test can move
+// it.
+var Now = time.Now
 
 // Refused is a config or command of a setup that its approval does not cover.
 type Refused struct {
@@ -75,6 +87,18 @@ type setup struct {
 	folder string
 	rec    *approval.SetupRecord
 	err    error
+	toml   string // the digest of its setup.toml when it was found
+	store  approval.Store
+}
+
+// editing reports whether editing mode of the setup is on now: asked of the
+// record each time, never kept.
+func (x *setup) editing() bool {
+	if x.rec == nil {
+		return false
+	}
+	_, on := x.store.Editing(x.folder, Now())
+	return on
 }
 
 func (x *setup) refuse(format string, args ...any) error {
@@ -157,7 +181,7 @@ func (c *Check) found(dir string) *setup {
 	}
 	conf := filepath.Join(dir, approval.SetupFile)
 	st, err := os.Lstat(conf)
-	x := &setup{folder: dir}
+	x := &setup{folder: dir, store: c.store}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		// Taking setup.toml away does not take the check away (F12).
@@ -194,9 +218,9 @@ func (c *Check) found(dir string) *setup {
 	b, err := readNoLink(conf)
 	if err != nil {
 		x.err = x.refuse("%s: %v", approval.SetupFile, err)
-	} else if err := x.compare(approval.SetupFile, Sum(b)); err != nil {
-		x.err = err
 	}
+	// Compared each time the setup is used: editing mode may end meanwhile.
+	x.toml = Sum(b)
 	return x
 }
 
@@ -242,6 +266,8 @@ func (x *setup) compare(rel, sum string) error {
 	switch {
 	case ok && want == sum:
 		return nil
+	case (ok || x.covered(rel) || rel == approval.SetupFile) && x.editing():
+		return nil
 	case ok:
 		return x.refuse("%s has changed since it was approved", approval.Line(rel))
 	case x.covered(rel) || rel == approval.SetupFile:
@@ -260,7 +286,29 @@ func (c *Check) usable(p string) (*setup, error) {
 	case x.err != nil:
 		return x, x.err
 	}
+	if err := x.compare(approval.SetupFile, x.toml); err != nil {
+		return x, err
+	}
 	return x, x.folders()
+}
+
+// Editing is when editing mode ends of the setup the config at path lies in,
+// and whether it is on now: a dialog of that setup says so (#58).
+func (c *Check) Editing(path string) (time.Time, bool) {
+	real, err := c.locate(path)
+	if err != nil || real == "" {
+		return time.Time{}, false
+	}
+	x := c.setupOf(real)
+	if x == nil || x.rec == nil {
+		return time.Time{}, false
+	}
+	return c.store.Editing(x.folder, Now())
+}
+
+// EditingLine is what every dialog and menu of a setup in editing mode says.
+func EditingLine(until time.Time) string {
+	return "Editing mode is on until " + until.Format("15:04") + ": files of this setup that changed load without approval"
 }
 
 // locate is the file path leads to, its folders and links followed. Every

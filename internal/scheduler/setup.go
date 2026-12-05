@@ -37,6 +37,10 @@ func checkSetup(path string, data []byte, cfg *config.Config, css, style string)
 			return nil, err
 		}
 	}
+	// A dialog of a setup in editing mode says so, and until when (#58).
+	if until, on := c.Editing(path); on {
+		cfg.Editing = setupcheck.EditingLine(until)
+	}
 	return &setupCheck{c: c, told: map[string]bool{}}, nil
 }
 

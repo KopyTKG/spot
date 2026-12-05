@@ -47,6 +47,9 @@ type Config struct {
 	Check interface {
 		Command(line string, env []string, dir string) error
 	} `toml:"-"`
+	// Set when its setup is in editing mode (#58): the line every dialog and
+	// menu of it shows. Never read from the file.
+	Editing string         `toml:"-"`
 	Apps    *AppsConfig    // [apps]: the application index and how apps are launched (type = "apps")
 	Sources []SourceConfig // [[sources]]: prefixes that hand the launcher's search to a command (see package launcher)
 

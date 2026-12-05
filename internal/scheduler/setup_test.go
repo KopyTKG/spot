@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/notify"
@@ -159,5 +160,37 @@ func TestAConfigInNoSetupRunsNoChangedScript(t *testing.T) {
 	os.WriteFile(dir+"/bin/rows", []byte("#!/bin/sh\necho two\n"), 0o700)
 	if it := open().Cfg.Items[0]; len(it.Options) != 0 || !strings.Contains(it.Note, "bin/rows has changed") {
 		t.Errorf("changed: %q %q", it.Options, it.Note)
+	}
+}
+
+// While its setup is in editing mode, a changed config opens and its changed
+// script runs, and the dialog says so; when it ends, they do not (#58).
+func TestADialogOfASetupInEditingModeSaysSo(t *testing.T) {
+	dir, store := approvedSetup(t)
+	if j, err := openMenu(dir); err != nil || j.Cfg.Editing != "" {
+		t.Fatalf("%v, editing %q", err, j.Cfg.Editing)
+	}
+	os.WriteFile(dir+"/spot-config/look.css", []byte("window { color: blue; }\n"), 0o600)
+	os.WriteFile(dir+"/bin/rows", []byte("#!/bin/sh\necho two\n"), 0o700)
+	now := time.Now()
+	if _, err := store.StartEditing(dir, now, 45*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	j, err := openMenu(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := j.Cfg.Items[0].Options; !slices.Equal(got, []string{"two"}) {
+		t.Errorf("rows %q, note %q", got, j.Cfg.Items[0].Note)
+	}
+	if want := now.Add(45 * time.Minute).Format("15:04"); !strings.Contains(j.Cfg.Editing, "Editing mode is on until "+want) {
+		t.Errorf("says %q", j.Cfg.Editing)
+	}
+	store.StopEditing(dir)
+	if err := j.Cfg.Check.Command(`"$SPOT_CONFIG_DIR/../bin/rows"`, j.Env, j.Dir); err == nil {
+		t.Error("the open dialog runs a changed script after editing mode")
+	}
+	if _, err := openMenu(dir); err == nil {
+		t.Error("a changed setup opens after editing mode")
 	}
 }

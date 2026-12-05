@@ -95,6 +95,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		root.SetSizeRequest(w, h)
 	}
 	placeRoot(root, cfg)
+	editingLine(root, cfg)
 
 	// The first page has its title alone; further down a header with Back.
 	plain := gtk.NewLabel("")
