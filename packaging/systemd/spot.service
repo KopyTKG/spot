@@ -14,6 +14,10 @@ ExecStart=/usr/bin/spot daemon
 Restart=on-failure
 RestartSec=1
 Slice=app-graphical.slice
+# Stopping or restarting the daemon must not take with it the apps and
+# terminals started from spot, which stay in this unit's cgroup (#54). Mod
+# hosts run in scopes of their own and end when the daemon's socket closes.
+KillMode=process
 
 [Install]
 WantedBy=graphical-session.target

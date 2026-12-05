@@ -79,6 +79,12 @@ Notes:
   from the old build, stops it and starts the new one. That one runs outside
   the unit, logging to the [log file](#daemontoml). `systemctl --user restart
   spot` after upgrading keeps it under systemd.
+- **What spot starts outlives it.** The unit has `KillMode=process`: stopping
+  or restarting it ends only the daemon, not the apps and terminals started
+  from it. Those still count towards the unit's memory and tasks, and
+  `systemctl --user status spot` lists them. To give each its own scope, start
+  them through `uwsm-app --` or `systemd-run --user --scope` in `[menu]
+  terminal` and `[apps.launch] command`.
 
 ### Compositor autostart
 
