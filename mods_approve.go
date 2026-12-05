@@ -77,7 +77,7 @@ func allowMod(s approval.Store, name string) int {
 		changed = ", changed since you approved it"
 	}
 	fmt.Printf("%s: %d permissions, %d of them dangerous%s.\nRoot's writer now reads the files itself and shows them: read and approve there.\n\n", name, len(items), dangers, changed)
-	if err := escalate("approve the mod "+name, "mod", name); err != nil {
+	if err := escalateWriter("approve the mod "+name, "mod", name); err != nil {
 		return modsError("%s was not approved", name)
 	}
 	// The escalator is yours to write: what it says is checked.
@@ -95,7 +95,7 @@ func revokeMod(s approval.Store, name string) int {
 	if !s.Recorded(name) {
 		return modsError("%s was not approved", name)
 	}
-	if err := escalate("revoke the mod "+name, "revoke", name); err != nil {
+	if err := escalateWriter("revoke the mod "+name, "revoke", name); err != nil {
 		var left *exec.ExitError
 		if !errors.As(err, &left) {
 			return modsError("%v", err)

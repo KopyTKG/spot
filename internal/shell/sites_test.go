@@ -16,7 +16,9 @@ import (
 // or fixed ones that no config names. Each by file, as many as there are. A new
 // one is to be looked at before it is added here (#56).
 var started = map[string]int{
-	"escalate.go":                    1, // /etc/spot/escalate, root's (F15)
+	// /etc/spot/escalate, root's (F15): for the writer of approvals, and for
+	// a mod's root command as its approval lists it, with typed holes (#37).
+	"internal/escalate/escalate.go":  1,
 	"cmd/spot-mod-host/supervise.go": 1, // itself
 	"cmd/spot-mod-host/main.go":      1, // itself, once more
 	"internal/client/client.go":      1, // spot daemon
