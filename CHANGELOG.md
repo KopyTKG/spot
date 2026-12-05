@@ -3,6 +3,25 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+More built-in actions ([#67](https://github.com/KopyTKG/spot/issues/67)), so that the last of
+hypr-setup's scripts can be mods ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-audio-brightness),
+[hyprland-actions.md](docs/hyprland-actions.md)):
+
+- `audio.read.outputs` and `audio.output.default`: PipeWire's outputs, and the default one, set by
+  id, name, or the next or previous. `[permissions.audio]` `read`, `output`.
+- `brightness.read` and `brightness.set`: backlights and LEDs, set through logind without root, to a
+  value, a percentage, or a step up, down or around. `[permissions.brightness]` `read`, and each
+  device by its name or the function at the end of an LED's name (`kbd_backlight`).
+- `notify.mode`: mako's modes, read or turned on, off or the other way (do-not-disturb).
+  `[permissions.notify]` `mode`; the review says a mode can hide spot's own notifications too.
+- `hyprland.window.opaque`: a window opaque or not, whatever the opacity of windows. `window`.
+- `hyprland.read.clients`: every window, its title private as `read.window`'s is. `read`.
+- A root command whose entry says `output = true` hands what it prints to the mod, which reads it
+  with `root.output` once it has ended: text, at most 1 MiB, read once. The review says so;
+  turning it on or off is approved again.
+
 ## 0.12.1 — 2026-12-05
 
 - `hyprland.look.nightlight` works: hyprsunset answers and keeps its connection open, and every night light
