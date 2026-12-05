@@ -185,7 +185,9 @@ func fakeCopy(t *testing.T) (copied string) {
 	dir := t.TempDir()
 	copied = filepath.Join(dir, "copied")
 	os.WriteFile(filepath.Join(dir, "wl-copy"), []byte("#!/bin/sh\nprintf '%s|%d' \"$(cat)\" $# > "+copied+"\n"), 0o755)
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	was := wlCopy
+	wlCopy = filepath.Join(dir, "wl-copy")
+	t.Cleanup(func() { wlCopy = was })
 	return copied
 }
 

@@ -12,11 +12,14 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
+// wlCopy is the program that copies: the system's, never one found on PATH.
+var wlCopy = filepath.Join(sandbox.SystemPath, "wl-copy")
+
 // copyText puts text on the clipboard. wl-copy gets it as it is, on its input,
 // with no shell between; it stays to serve it after we are gone, which a dialog
 // shown by its own process could not do itself.
 func copyText(text string, env []string, dir string) error {
-	c := exec.Command(filepath.Join(sandbox.SystemPath, "wl-copy"))
+	c := exec.Command(wlCopy)
 	c.Env, c.Dir = env, dir
 	c.Stdin = strings.NewReader(text)
 	err := c.Run()
