@@ -86,3 +86,29 @@ func TestNoActionPassesUnchecked(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// What Check knows of the values alone keeps a config from opening: neither
+// set nor toggle, a mod's action, each named the way a mod is told (#36).
+func TestAConfigWithAnActionThatCanNeverWorkDoesNotOpen(t *testing.T) {
+	checkWith(t)
+	for entry, want := range map[string]string{
+		`action = { do = "fakeconf.one.gaps" }`:                           `entry 1 ("Gaps"): action: fakeconf.one.gaps: give set or toggle, one of them`,
+		`action = { do = "fakeconf.one.gaps", set = 1, toggle = [1, 2] }`: "give set or toggle, one of them",
+		`action = { do = "fakeconf.one.gaps", set = 1 }`:                  "",
+		`action = { do = "fakeconf.term.open" }`:                          "fakeconf.term.open: it is for mods",
+	} {
+		_, err := ParseConfig([]byte(menuWith(entry)), noEnv)
+		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
+			t.Errorf("%s:\n  %v\n  want %q", entry, err, want)
+		}
+	}
+}
+
+func init() {
+	action.Register(action.Spec{Do: "fakeconf.one.gaps", Kind: "fakeconf", Grant: "one", OneOf: [][]string{{"set", "toggle"}}, Params: []action.Param{
+		{Name: "set", Type: action.Int, Min: 0, Max: 50, Optional: true},
+		{Name: "toggle", Type: action.Int, Min: 0, Max: 50, Toggle: true, Optional: true},
+	}}, func(context.Context, action.Checked) (any, error) { return nil, nil })
+	action.Register(action.Spec{Do: "fakeconf.term.open", Kind: "fakeconf", Grant: "term", ModsOnly: "it is for mods"},
+		func(context.Context, action.Checked) (any, error) { return nil, nil })
+}
