@@ -93,6 +93,10 @@ func HoleType(h mod.Hole) string {
 		return fmt.Sprintf("a whole number, 0 to %d", mod.MaxHoleInt)
 	case h.Type == mod.HoleName:
 		return "a name: letters, digits and _ . - @ :, not starting with - and not only dots"
+	case h.Type == mod.HoleIP:
+		return "an IP address or network, IPv4 or IPv6 (192.168.1.5, 2001:db8::1, 10.0.0.0/8)"
+	case h.Type == mod.HolePorts:
+		return fmt.Sprintf("ports: a port, a range first:last or a list split by commas (22, 8000:8100, 80,443), at most %d ports", mod.MaxPorts)
 	}
 	return "?"
 }

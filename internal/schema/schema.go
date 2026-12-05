@@ -66,8 +66,8 @@ func (g *generator) value(t reflect.Type) object {
 	if t == rootEntry {
 		// name, command and reason; every other key is a hole of the
 		// command, its type or the values allowed (docs/modding.md).
-		hole := object{"description": "A hole of the command, {name} in a word: \"port\" (1 to 65535), \"int\" (0 and up), \"name\" (a plain name), or a list of the values allowed.",
-			"oneOf": []any{object{"type": "string", "enum": []any{mod.HolePort, mod.HoleInt, mod.HoleName}}, object{"type": "array", "items": object{"type": "string"}, "minItems": 1}}}
+		hole := object{"description": "A hole of the command, {name} in a word: \"port\" (1 to 65535), \"int\" (0 and up), \"name\" (a plain name), \"ip\" (an IPv4 or IPv6 address or network: 192.168.1.5, 2001:db8::1, 10.0.0.0/8), \"ports\" (a port, a range first:last, or a list split by commas: 22, 8000:8100, 80,443), or a list of the values allowed.",
+			"oneOf": []any{object{"type": "string", "enum": []any{mod.HolePort, mod.HoleInt, mod.HoleName, mod.HoleIP, mod.HolePorts}}, object{"type": "array", "items": object{"type": "string"}, "minItems": 1}}}
 		return object{"type": "object", "required": []any{"name", "command", "reason"}, "additionalProperties": hole,
 			"properties": object{
 				"name":    object{"type": "string", "description": "What the mod asks for it by: spot.act(\"root.run\", { name = ... }). Small letters, digits, - and _."},

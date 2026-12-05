@@ -84,6 +84,44 @@ func TestARootCommandIsReviewedInFull(t *testing.T) {
 	}
 }
 
+// An address and ports hole say what they take; the record keeps them.
+func TestAddressAndPortsHolesAreReviewed(t *testing.T) {
+	h := newHome(t)
+	h.write("mods/firewall/init.lua", "return 1\n")
+	h.write("mods/firewall/mod.toml", `
+[[permissions.root]]
+name    = "add"
+command = ["/usr/bin/ufw", "allow", "from", "{from}", "to", "any", "port", "{port}"]
+from    = "ip"
+port    = "ports"
+reason  = "add a rule"
+`)
+	m, err := h.Read("firewall")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	Review(&out, m, nil)
+	for _, want := range []string{
+		"/usr/bin/ufw allow from {from} to any port {port}\n",
+		"{from}: an IP address or network, IPv4 or IPv6 (192.168.1.5, 2001:db8::1, 10.0.0.0/8)\n",
+		"{port}: ports: a port, a range first:last or a list split by commas (22, 8000:8100, 80,443), at most 15 ports\n",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q:\n%s", want, &out)
+		}
+	}
+	h.approve("firewall")
+	_, m2, old, err := h.State("firewall")
+	if err != nil || len(old.Permissions.Roots()) != 1 || old.Permissions.Roots()[0].Holes[0].Type != mod.HoleIP {
+		t.Fatalf("the record: %v %+v", err, old)
+	}
+	out.Reset()
+	if it := Review(&out, m2, old); len(it) != 1 || it[0].New {
+		t.Errorf("approved, still new: %+v\n%s", it, &out)
+	}
+}
+
 // What makes a root command run more than it shows is said too.
 func TestARootCommandThatRunsMoreSaysSo(t *testing.T) {
 	key := func(words ...string) string {

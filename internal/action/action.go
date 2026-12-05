@@ -67,7 +67,9 @@ type Param struct {
 	// Toggle: the value is a list of 2 to MaxToggle alternatives, each one
 	// value as above; the action moves to the one after the one in effect.
 	Toggle bool
-	About  string // a few words for the docs and the review
+	// Check, for a Text, says what else its value must be: nil when it is.
+	Check func(string) error
+	About string // a few words for the docs and the review
 }
 
 // Elem is one value of a list: its name, and its range.
@@ -214,6 +216,9 @@ func (s Spec) valid() error {
 			if p.Type != Name || p.Len != 0 || p.Toggle || p.Optional {
 				return fmt.Errorf("target %s must be one plain name", p.Name)
 			}
+		}
+		if p.Check != nil && p.Type != Text {
+			return fmt.Errorf("parameter %s: Check is for a Text", p.Name)
 		}
 		if p.Elems != nil {
 			if len(p.Elems) != p.Len || p.Type != Int && p.Type != Number {
@@ -523,6 +528,11 @@ func (p Param) scalar(raw any) (any, error) {
 		s, ok := raw.(string)
 		if !ok || !utf8.ValidString(s) || utf8.RuneCountInString(s) > TextMax || strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) && r != ' ' }) {
 			return nil, fmt.Errorf("must be one line of printable text, at most %d long", TextMax)
+		}
+		if p.Check != nil {
+			if err := p.Check(s); err != nil {
+				return nil, err
+			}
 		}
 		return s, nil
 	}

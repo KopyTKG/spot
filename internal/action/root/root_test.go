@@ -119,6 +119,69 @@ func TestTheWordsAreBuiltFromTheValues(t *testing.T) {
 	}
 }
 
+// An address and ports are checked when asked for, and again as the words
+// are built: what passes is their canonical text, never an option or a
+// second word.
+func TestAddressesAndPortsAreCheckedTwice(t *testing.T) {
+	r, err := mod.RootEntry{"name": "add", "reason": "add a rule",
+		"command": []any{"/usr/bin/ufw", "allow", "from", "{from}", "to", "{to}", "port", "{port}", "--net={to}/{port}"},
+		"from":    "ip", "to": "ip", "port": "ports"}.Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := action.Asker{Mod: "firewall", Grants: map[string]map[string]string{"root": {r.Key(): "add a rule"}}}
+	check := func(from, to, port any) (map[string]any, error) {
+		c, err := action.Check(action.Request{Do: "root.run", Args: map[string]any{"name": "add", "from": from, "to": to, "port": port}}, a)
+		return c.Values, err
+	}
+	for _, c := range []struct{ from, to, port, want string }{
+		{"192.168.1.5/24", "10.0.0.1", "22", "192.168.1.5/24 to 10.0.0.1 port 22 --net=10.0.0.1/22"},
+		{"0.0.0.0/0", "::", "80,443", "0.0.0.0/0 to :: port 80,443 --net=::/80,443"},
+		{"2001:DB8:0::1", "::/0", "8000:8100,22", "2001:db8::1 to ::/0 port 8000:8100,22 --net=::/0/8000:8100,22"},
+	} {
+		v, err := check(c.from, c.to, c.port)
+		if err != nil {
+			t.Errorf("%v: %v", c, err)
+			continue
+		}
+		got, err := Argv(r, v)
+		if want := "/usr/bin/ufw allow from " + c.want; err != nil || strings.Join(got, " ") != want || len(got) != 9 {
+			t.Errorf("%q %v, want %q", got, err, want)
+		}
+	}
+	for _, bad := range []struct{ from, to, port any }{
+		{"any", "1.2.3.4", "22"},
+		{"-1.2.3.4", "1.2.3.4", "22"},
+		{"--help", "1.2.3.4", "22"},
+		{"fe80::1%eth0", "1.2.3.4", "22"},
+		{"1.2.3.4/33", "1.2.3.4", "22"},
+		{"01.2.3.4", "1.2.3.4", "22"},
+		{"::ffff:1.2.3.4", "1.2.3.4", "22"},
+		{"1.2.3.4 5.6.7.8", "1.2.3.4", "22"},
+		{"1.2.3.4;reboot", "1.2.3.4", "22"},
+		{"$(reboot)", "1.2.3.4", "22"},
+		{1234, "1.2.3.4", "22"},
+		{"1.2.3.4", "1.2.3.4", 22},
+		{"1.2.3.4", "1.2.3.4", "0"},
+		{"1.2.3.4", "1.2.3.4", "-22"},
+		{"1.2.3.4", "1.2.3.4", "+22"},
+		{"1.2.3.4", "1.2.3.4", "022"},
+		{"1.2.3.4", "1.2.3.4", " 22"},
+		{"1.2.3.4", "1.2.3.4", "80,,443"},
+		{"1.2.3.4", "1.2.3.4", "100:50"},
+		{"1.2.3.4", "1.2.3.4", "22 --force"},
+		{"1.2.3.4", "1.2.3.4", "22\n"},
+	} {
+		if v, err := check(bad.from, bad.to, bad.port); err == nil {
+			t.Errorf("%v: passed as %v", bad, v)
+		}
+		// Argv refuses it too, given as if it had passed.
+		if got, err := Argv(r, map[string]any{"from": bad.from, "to": bad.to, "port": bad.port}); err == nil {
+			t.Errorf("%v: built %q", bad, got)
+		}
+	}
+}
+
 // fakeRoot is a folder where the escalator and the root program are, owned
 // as root's would be: by whoever runs the test. Mods may write mine.
 func fakeRoot(t *testing.T, escalator string) (d string, lines chan string) {

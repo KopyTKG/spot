@@ -20,16 +20,24 @@ import (
 //	reason  = "delete a rule"
 //
 // Its keys are name, command and reason, and one per hole: a type ("port",
-// "int", "name") or a list of the values allowed. It is kept as read, so that
+// "int", "name", "ip", "ports") or a list of the values allowed. It is kept as read, so that
 // what the approval record holds is what mod.toml said; Root reads it.
 type RootEntry map[string]any
 
 // Hole types, as mod.toml names them.
 const (
-	HolePort = "port" // a whole number from 1 to 65535
-	HoleInt  = "int"  // a whole number from 0 to MaxHoleInt: never one that starts with -
-	HoleName = "name" // a plain name (letters, digits, _ . - @ :), not starting with - or @, not only dots
+	HolePort  = "port"  // a whole number from 1 to 65535
+	HoleInt   = "int"   // a whole number from 0 to MaxHoleInt: never one that starts with -
+	HoleName  = "name"  // a plain name (letters, digits, _ . - @ :), not starting with - or @, not only dots
+	HoleIP    = "ip"    // an IPv4 or IPv6 address, or a network (address/prefix length): IPValue
+	HolePorts = "ports" // a port, a range a:b, or a list of them split by commas: PortsValue
 )
+
+// holeTypes are the types a hole may be given, as mod.toml names them.
+var holeTypes = []string{HolePort, HoleInt, HoleName, HoleIP, HolePorts}
+
+// typeList is holeTypes as the errors say them.
+const typeList = `"port", "int", "name", "ip" or "ports"`
 
 // MaxHoleInt is the largest "int".
 const MaxHoleInt = 1<<31 - 1
@@ -56,7 +64,7 @@ type Root struct {
 // Hole is a typed value of a command.
 type Hole struct {
 	Name    string
-	Type    string   // HolePort, HoleInt, HoleName; "" with Choices
+	Type    string   // HolePort, HoleInt, HoleName, HoleIP, HolePorts; "" with Choices
 	Choices []string // the values allowed, when it is one of a list
 }
 
@@ -144,14 +152,14 @@ func (e RootEntry) Root() (Root, error) {
 		h := Hole{Name: k}
 		switch t := v.(type) {
 		case string:
-			if t != HolePort && t != HoleInt && t != HoleName {
-				return fail(`%s: the type is "port", "int" or "name", or a list of the values allowed`, k)
+			if !slices.Contains(holeTypes, t) {
+				return fail(`%s: the type is `+typeList+`, or a list of the values allowed`, k)
 			}
 			h.Type = t
 		default:
 			list, ok := strings_(v)
 			if !ok || len(list) == 0 || len(list) > maxRootChoices {
-				return fail(`%s: the type is "port", "int" or "name", or a list of 1 to %d values allowed`, k, maxRootChoices)
+				return fail(`%s: the type is `+typeList+`, or a list of 1 to %d values allowed`, k, maxRootChoices)
 			}
 			for _, c := range list {
 				if len(c) > maxRootChoice || !plainWord(c) || strings.ContainsAny(c, "{}[]|;()") {
@@ -167,7 +175,7 @@ func (e RootEntry) Root() (Root, error) {
 	}
 	for k := range used {
 		if slices.Contains(rootKeys, k) || !slices.ContainsFunc(r.Holes, func(h Hole) bool { return h.Name == k }) {
-			return fail("command: {%s} is used, and not given a type: %s = \"port\", \"int\", \"name\" or a list", k, k)
+			return fail("command: {%s} is used, and not given a type: %s = "+typeList+" or a list", k, k)
 		}
 	}
 	if len(r.Holes) > maxRootHoles {

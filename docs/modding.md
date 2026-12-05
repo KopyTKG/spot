@@ -556,7 +556,64 @@ end)
 | `name` | What `root.run` names it by: small letters, digits, `-` and `_`, starting with a letter, at most 32 long. One entry per name |
 | `command` | A list of words, **the program first, by its full path** (`/usr/bin/ufw`, never a name looked for on `PATH`). Each word is one argument: printable ASCII, no space, at most 128 long, at most 24 words. **No shell reads it**: `;`, `$(…)`, quotes and `*` are plain characters of a word. A hole is `{name}`, a word of its own or inside one (`{port}/{proto}`, `--port={port}`); never in the program |
 | `reason` | Required: shown at approval and in the password popup. One line of printable ASCII, words split by single spaces, at most 200 long: it may not push the command out of sight |
-| one key per hole | Its type: `"port"` (a whole number from 1 to 65535), `"int"` (a whole number from 0 to 2147483647, never negative), `"name"` (letters, digits and `_ . - @ :`, not starting with `-` or `@`, at most 128 long, not `.` or `..`), or a list of the values allowed (each printable ASCII without spaces or `{ } [ ] \| ; ( )`, at most 16). Every hole used must be typed, and every typed hole used. At most 8 |
+| one key per hole | Its type: `"port"` (a whole number from 1 to 65535), `"int"` (a whole number from 0 to 2147483647, never negative), `"name"` (letters, digits and `_ . - @ :`, not starting with `-` or `@`, at most 128 long, not `.` or `..`), `"ip"` (an address or a network, below), `"ports"` (ports, below), or a list of the values allowed (each printable ASCII without spaces or `{ } [ ] \| ; ( )`, at most 16). Every hole used must be typed, and every typed hole used. At most 8 |
+
+**`"ip"`** is an IPv4 or IPv6 address (`192.168.1.5`, `2001:db8::1`, `::`) or a network, an address,
+`/` and its prefix length (`10.0.0.0/8`, `0.0.0.0/0`, `::/0`), as Go's `net/netip` reads them. It is
+passed in its canonical text: IPv6 in small letters with its zeros cut (`2001:0DB8::1` runs as
+`2001:db8::1`). A network's address is passed as given, host bits too (`192.168.1.5/24`, which ufw
+masks itself): it is not rewritten. Refused: a zone (`fe80::1%eth0`), an IPv4 address written as IPv6
+(`::ffff:1.2.3.4`: programs differ on which it is), leading zeros (`01.2.3.4`, octal to some), a prefix
+length out of range (`1.2.3.4/33`) or with a sign or leading zero, and any name: `any`, `localhost`, a
+host name. At most 64 long.
+
+**`"ports"`** is a port (`22`), a range `first:last` with the first below the last (`8000:8100`), or a
+list of those split by commas (`80,443,8000:8100`): at most 15 ports, a range counting as two, as ufw
+takes them; the same item not twice. Each port is 1 to 65535 in digits alone. It is passed **as given**,
+or refused, never rewritten: `0`, `65536`, `100:50`, `1:1`, `022`, `+22`, ` 22`, `80,,443`, `80, 443` and
+a trailing comma are refused. Either type may be a word of its own or inside one (`--to={to}`). Both
+are text in `root.run`'s arguments: `port = "80,443"`, a string, not a number.
+
+Example: adding a ufw rule.
+
+```toml
+[[permissions.root]]
+name    = "add"
+command = ["/usr/bin/ufw", "{action}", "{dir}", "proto", "{proto}", "from", "{from}", "to", "{to}", "port", "{port}"]
+action  = ["allow", "deny", "limit", "reject"]
+dir     = ["in", "out"]
+proto   = ["tcp", "udp", "any"]
+from    = "ip"
+to      = "ip"
+port    = "ports"
+reason  = "add a rule"
+```
+
+```lua
+spot.act("root.run", { name = "add", action = "allow", dir = "in", proto = "tcp",
+                       from = "192.168.1.0/24", to = "0.0.0.0/0", port = "22,80:90" })
+-- /usr/bin/ufw allow in proto tcp from 192.168.1.0/24 to 0.0.0.0/0 port 22,80:90
+```
+
+An `"ip"` hole never takes ufw's own word `any`, and a hole is a type **or** a list, never both. For
+`from any`, give an entry of its own with the word written out, and name it apart:
+
+```toml
+[[permissions.root]]
+name    = "add-from-any"
+command = ["/usr/bin/ufw", "{action}", "{dir}", "proto", "{proto}", "from", "any", "to", "{to}", "port", "{port}"]
+action  = ["allow", "deny", "limit", "reject"]
+dir     = ["in", "out"]
+proto   = ["tcp", "udp"]
+to      = "ip"
+port    = "ports"
+reason  = "add a rule for any source"
+```
+
+`to any` is another such entry, or `to = "ip"` given `0.0.0.0/0` or `::/0` (one address family each,
+where ufw's `any` is both). ufw itself refuses a range or list of ports with `proto any` (it needs
+`tcp` or `udp` for them): with `any` in `proto`, as in the first entry, such a rule can be asked for and
+ufw says no, nothing else.
 
 There is **no free text**: no hole takes a sentence, a path or anything that starts with `-` (an option)
 or `@` (a file of arguments, to some programs), so no value can become an option of the program or a
@@ -564,7 +621,7 @@ second command. A value of a list is passed as the approval showed it, `-` first
 entries.
 
 **`root.run`** (**dangerous**): `name` the entry, and one argument per hole, each checked against its
-type by the daemon (a port as a number, not `"22"`). An argument the entry does not name is refused.
+type by the daemon (a `"port"` as a number, not `"22"`; an `"ip"` or `"ports"` as text, `"22"`). An argument the entry does not name is refused.
 It returns **an id**, a number, once the command has started.
 
 - spot builds the words itself, from the approved entry and the checked values, and calls the escalator

@@ -4,12 +4,14 @@
 //
 // The mod gives no command text. It names the entry, and a value for each of
 // its holes; each value is checked against the hole's type (a port, a whole
-// number, a plain name, one of a list) by internal/action before anything is
-// done. spot builds the command's words itself, from the approved entry and
-// those values, and hands them to the escalator as separate arguments, never as
-// a shell line: `escalate <mod> <reason> -- <program> <words...>`. No value can
+// number, a plain name, an IP address or network, ports, one of a list) by
+// internal/action before anything is done, and again as the words are built.
+// spot builds the command's words itself, from the approved entry and those
+// values, and hands them to the escalator as separate arguments, never as a
+// shell line: `escalate <mod> <reason> -- <program> <words...>`. No value can
 // become an option of the program: a name never starts with -, a number is
-// never negative, and a value of a list is one the approval showed.
+// never negative, an address or ports are digits, letters a to f, . : / and ,
+// alone, and a value of a list is one the approval showed.
 //
 // The mod never has root and never sees the password: the escalator asks for
 // it, at a terminal or, without one, in spot's password popup (spot-askpass),
@@ -91,6 +93,12 @@ func holes(key string) ([]action.Param, error) {
 			p.Type, p.Min, p.Max = action.Int, 0, mod.MaxHoleInt
 		case h.Type == mod.HoleName:
 			p.Type = action.Name
+		case h.Type == mod.HoleIP || h.Type == mod.HolePorts:
+			t := h.Type
+			p.Type, p.Check = action.Text, func(s string) error {
+				_, err := mod.HoleValue(t, s)
+				return err
+			}
 		default:
 			return nil, fmt.Errorf("%s: of no type", h.Name)
 		}
@@ -170,6 +178,14 @@ func value(r mod.Root, name string, raw any) (string, error) {
 			return "", fmt.Errorf("%q would name a folder, not a thing", v)
 		}
 		return v, nil
+	case h.Type == mod.HoleIP || h.Type == mod.HolePorts:
+		// Its canonical text: an address or network as netip writes it,
+		// ports as given, or refused.
+		v, ok := raw.(string)
+		if !ok {
+			return "", errors.New("must be text")
+		}
+		return mod.HoleValue(h.Type, v)
 	}
 	return "", errors.New("of no type")
 }
