@@ -381,6 +381,12 @@ which **the user provides**. Its whole job: warn, ask for the password, run one 
   separate arguments, never as a shell line: `escalator <mod> <reason> -- ufw delete allow 22/tcp`
 - The escalator shows which mod asks, why, and the **full command**, asks the password **every time**
   (`sudo -k`, or what its author uses instead) and runs only that. Its exit status is the result.
+- **Decided: without a terminal, the password is asked in a popup** in the middle of the screen, not
+  in a terminal opened for it (one that is easily lost behind other windows). The shipped example
+  uses `sudo -k -A`: the popup shows the mod, the reason and the full command, with the password
+  field, and its program is fixed in the script, never taken from `SUDO_ASKPASS` as the caller set
+  it. Run from a terminal (approving a mod), it asks there as now. Any program running as you can
+  imitate a popup; the line below already accepts that.
 - **Where spot learns which script: a root-owned file in `/etc/spot/`**, naming a script that is
   root-owned too. spot refuses it otherwise. A config, a mod or a cloned setup cannot point it
   elsewhere, and nothing running as you can swap it.
