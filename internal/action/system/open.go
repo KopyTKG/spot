@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"syscall"
@@ -32,6 +33,13 @@ func init() {
 		u, err := pageURL(scheme, c.Values["host"].(string), path)
 		if err != nil {
 			return nil, err
+		}
+		folders, err := writable(c.Asker)
+		if err != nil {
+			return nil, fmt.Errorf("open: %w", err)
+		}
+		if err := desktopNotReached(folders); err != nil {
+			return nil, fmt.Errorf("open: %w", err)
 		}
 		return nil, start(xdgOpen, "xdg-utils", u)
 	})
@@ -80,9 +88,13 @@ func pageURL(scheme, host, path string) (string, error) {
 }
 
 // start starts a program that stays as long as it likes, out of spot's
-// session, and does not wait for it.
+// session, and does not wait for it. It runs in /, where no word of a command
+// names a file a mod may have put there; and xdg-terminal-exec without its
+// cache, a file in ~/.cache that holds a whole command line.
 func start(name, pkg string, args ...string) error {
 	c := command(context.Background(), name, args...)
+	c.Dir = "/"
+	c.Env = append(os.Environ(), "XTE_CACHE_ENABLED=false")
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := c.Start(); err != nil {
 		return fmt.Errorf("%s: %w", name, notInstalled(err, name, pkg))

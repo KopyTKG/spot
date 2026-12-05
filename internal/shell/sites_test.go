@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -30,6 +31,15 @@ var started = map[string]int{
 	"internal/action/system/system.go": 1,
 	"internal/ui/command.go":           1, // wl-copy
 	"internal/ui/manager_terminal.go":  1, // xdg-terminal-exec with spot itself, to approve (#61)
+}
+
+// onPath are the programs of the list above still found on PATH, by a bare
+// name: whatever is first there runs. A program is named by its full path
+// (notify-send and the built-in actions are, in /usr/bin); these are to
+// follow, and no other may be added.
+var onPath = map[string][]string{
+	"internal/ui/command.go":          {"wl-copy"},
+	"internal/ui/manager_terminal.go": {"xdg-terminal-exec"},
 }
 
 // starts are what starts a program, by import path and name: used in any way,
@@ -74,6 +84,9 @@ func TestEveryCommandGoesThroughTheCheck(t *testing.T) {
 			found[rel] = n
 		}
 		for _, p := range problems {
+			if name, ok := strings.CutPrefix(p, "finds "); ok && slices.Contains(onPath[rel], strings.TrimSuffix(name, " on PATH")) {
+				continue
+			}
 			t.Errorf("%s %s", rel, p)
 		}
 		return nil
@@ -143,6 +156,15 @@ func startsIn(path string, src any) (n int, problems []string, err error) {
 					problems = append(problems, "starts a shell itself: it goes through shell.Command")
 				}
 			}
+			// The program, by a bare name: found on PATH.
+			i := map[string]int{"os/exec.Command": 0, "os/exec.CommandContext": 1}
+			if at, ok := i[what(node.Fun)]; ok && at < len(node.Args) {
+				if lit, ok := node.Args[at].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+					if s, _ := strconv.Unquote(lit.Value); !shells[s] && !strings.ContainsRune(s, '/') {
+						problems = append(problems, "finds "+s+" on PATH")
+					}
+				}
+			}
 		}
 		return true
 	})
@@ -159,6 +181,8 @@ func TestStartsAreFoundHoweverWritten(t *testing.T) {
 		`package p; import "os"; func f() { os.StartProcess("dash", nil, nil) }`:          {1, 1},
 		`package p; import u "golang.org/x/sys/unix"; func f() { u.Exec("x", nil, nil) }`: {1, 0},
 		`package p; import "strings"; func f() { strings.Count("sh", "-c") }`:             {0, 0},
+		`package p; import "os/exec"; func f() { exec.CommandContext(c, "notify-send") }`: {1, 1},
+		`package p; import "os/exec"; func f() { exec.Command("/usr/bin/notify-send") }`:  {1, 0},
 	} {
 		n, problems, err := startsIn("x.go", src)
 		if err != nil || n != want.n || len(problems) != want.problems {

@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -17,6 +18,7 @@ import (
 	"unsafe"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/sandbox"
 	"gitlab.com/KopyTKG/spot/internal/setupcheck"
 	"gitlab.com/KopyTKG/spot/internal/shell"
 )
@@ -65,6 +67,10 @@ func Send(command Command, title, body string) {
 	send(command, title, body)
 }
 
+// notifySend is the program, in /usr/bin: never one found on PATH, where the
+// text of a mod or an error would go to whatever is first there.
+var notifySend = filepath.Join(sandbox.SystemPath, "notify-send")
+
 // A notification daemon that does not answer must not keep spot from exiting.
 const limit = 3 * time.Second
 
@@ -110,7 +116,7 @@ const offered = time.Hour
 var offer = func(title, body string) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), offered)
 	defer cancel()
-	c := exec.CommandContext(ctx, "notify-send", "--app-name=spot", "--urgency=critical",
+	c := exec.CommandContext(ctx, notifySend, "--app-name=spot", "--urgency=critical",
 		"--action=manage=Open spot manage", "--", title, escape(body))
 	c.WaitDelay = time.Second
 	out, err := c.Output()
@@ -154,7 +160,7 @@ func send(command Command, title, body string) {
 	}
 	if c == nil {
 		// "--": a title or message may start with a dash.
-		c = exec.CommandContext(ctx, "notify-send", "--app-name=spot", "--urgency=critical", "--",
+		c = exec.CommandContext(ctx, notifySend, "--app-name=spot", "--urgency=critical", "--",
 			title, escape(body))
 	}
 	c.WaitDelay = time.Second
@@ -171,7 +177,7 @@ func Action(ctx context.Context, title, body string) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	c := exec.CommandContext(ctx, "notify-send", "--app-name=spot", "--", title, escape(body))
+	c := exec.CommandContext(ctx, notifySend, "--app-name=spot", "--", title, escape(body))
 	c.WaitDelay = time.Second
 	if err := c.Run(); err != nil {
 		return fmt.Errorf("notify-send: %w", err)

@@ -7,7 +7,7 @@
 // constant, found in /usr/bin and nowhere else, and given its arguments as
 // separate words, never through a shell. The one place a program starts is
 // command below. terminal runs the command the mod's approval lists in full,
-// and only once the files it names are ones the mod cannot write.
+// and only once the files it names are ones no approved mod can write.
 package system
 
 import (
@@ -30,11 +30,12 @@ var binDir = sandbox.SystemPath
 
 // The programs these actions start, and no others.
 const (
-	systemctl     = "systemctl"
-	wlCopy        = "wl-copy"
-	wlPaste       = "wl-paste"
-	xdgOpen       = "xdg-open"
-	terminalStart = "xdg-terminal-exec"
+	systemctl      = "systemctl"
+	systemdAnalyze = "systemd-analyze"
+	wlCopy         = "wl-copy"
+	wlPaste        = "wl-paste"
+	xdgOpen        = "xdg-open"
+	terminalStart  = "xdg-terminal-exec"
 )
 
 // command is the one program an action starts: name is one of the constants
@@ -64,26 +65,64 @@ func who(a action.Asker) string {
 	return a.Mod
 }
 
-// writable are the folders the asker may write, as its approval names them,
-// resolved as the sandbox resolves them: a config, none. A grant that cannot
+// Writable is set by the daemon: every folder that any approved mod may
+// write, its [permissions.write] expanded as modperm.Expand does (full,
+// clean paths). Not the asking mod's alone: mod B could plant what mod A's
+// action runs, or what a menu entry's does. Unset, a mod's action that runs
+// something is refused; a config's is checked against its asker's grants
+// only, which are none.
+var Writable func() ([]string, error)
+
+// writable are the folders mods may write: all that Writable says, and the
+// asker's own, each as named and with its links followed. A grant that cannot
 // be resolved is an error: what it covers cannot be told.
 func writable(a action.Asker) ([]string, error) {
-	if a.Config {
-		return nil, nil
+	var all []string
+	switch {
+	case Writable != nil:
+		w, err := Writable()
+		if err != nil {
+			return nil, fmt.Errorf("what mods may write cannot be told: %w", err)
+		}
+		all = append(all, w...)
+	case !a.Config:
+		return nil, errors.New("what mods may write cannot be told, so what this would run cannot be checked: refused")
 	}
 	vars := modperm.Vars(os.Getenv)
-	var out []string
 	for asked := range a.Grants["write"] {
 		p, err := modperm.Expand(asked, vars)
 		if err != nil {
 			return nil, fmt.Errorf("mod %s: write %w", a.Mod, err)
 		}
-		out = append(out, p)
-		if r, err := filepath.EvalSymlinks(p); err == nil && r != p {
+		all = append(all, p)
+	}
+	var out []string
+	for _, p := range all {
+		if !filepath.IsAbs(p) {
+			return nil, fmt.Errorf("a mod may write %q, which is not a full path", p)
+		}
+		out = append(out, filepath.Clean(p))
+		if r := resolved(p); r != filepath.Clean(p) {
 			out = append(out, r)
 		}
 	}
 	return out, nil
+}
+
+// resolved is path with the links of the longest part of it that is there
+// followed: a file not made yet lies where its folder's links lead.
+func resolved(path string) string {
+	path = filepath.Clean(path)
+	rest := ""
+	for p := path; ; p = filepath.Dir(p) {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(r, rest)
+		}
+		if p == filepath.Dir(p) {
+			return path
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+	}
 }
 
 // within is whether path is dir or below it.
@@ -92,22 +131,61 @@ func within(path, dir string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
-// notWritable refuses a file the asker could change: in or below a folder it
+// notWritable refuses a file a mod could change: in or below a folder one
 // may write, as named or once its links are followed. what says what the
 // file is, for the error.
-func notWritable(a action.Asker, folders []string, what, path string) error {
-	paths := []string{filepath.Clean(path)}
-	if r, err := filepath.EvalSymlinks(path); err == nil {
-		paths = append(paths, r)
-	}
-	for _, p := range paths {
+func notWritable(folders []string, what, path string) error {
+	for _, p := range []string{filepath.Clean(path), resolved(path)} {
 		for _, dir := range folders {
 			if within(p, dir) {
-				return fmt.Errorf("%s %s is in %s, which mod %s may write: it could change what runs", what, path, dir, a.Mod)
+				return fmt.Errorf("%s %s is in %s, which a mod may write: it could change what runs", what, path, dir)
 			}
 		}
 	}
 	return nil
+}
+
+// notReached refuses a folder a mod could write in, or above which it may
+// write: what lies in it decides what runs.
+func notReached(folders []string, what, dir string) error {
+	if err := notWritable(folders, what, dir); err != nil {
+		return err
+	}
+	for _, d := range []string{filepath.Clean(dir), resolved(dir)} {
+		for _, w := range folders {
+			if within(w, d) {
+				return fmt.Errorf("%s %s holds %s, which a mod may write: it could change what runs", what, dir, w)
+			}
+		}
+	}
+	return nil
+}
+
+// pathsIn are the files a word of a command line may name: itself, what
+// follows an = (a list split at : and ,), and what follows an option's
+// letters (-I/x). abs are full paths; rel are paths relative to where the
+// command runs. A URL is neither.
+func pathsIn(word string) (abs, rel []string) {
+	parts := []string{word}
+	if _, v, ok := strings.Cut(word, "="); ok && strings.Contains(v, "://") {
+		parts = append(parts, v)
+	} else if ok {
+		parts = append(parts, strings.FieldsFunc(v, func(r rune) bool { return r == ':' || r == ',' })...)
+	}
+	for n, p := range parts {
+		switch i := strings.IndexByte(p, '/'); {
+		case i < 0 || strings.Contains(p, "://"):
+		case i == 0:
+			abs = append(abs, p)
+		case p[0] == '-' && strings.Trim(p[:i], "-ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") == "":
+			abs = append(abs, p[i:]) // -I/x
+		case n == 0 && len(parts) > 1:
+			// key=value: the value is one of the parts
+		default:
+			rel = append(rel, p)
+		}
+	}
+	return abs, rel
 }
 
 // bounded keeps the first max bytes written to it and notes that there were

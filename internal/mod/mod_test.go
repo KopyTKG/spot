@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+// spot's own names are no mod's: its notifications are begun with its name.
+func TestSpotsNamesAreReserved(t *testing.T) {
+	for s, ok := range map[string]bool{"spot": false, "spot-mod-host": false, "spot_x": false, "spotify": true, "my-spot": true, "battery": true} {
+		if ValidName(s) != ok {
+			t.Errorf("%s: want %v", s, ok)
+		}
+	}
+}
+
 // What someone gets wrong must be named in their words, not in Go's.
 func TestManifestMistakes(t *testing.T) {
 	ok := "type='parser'\napi=1\nversion='1'\ndescription='d'\ninput='i'\n[returns]\na='string'\n"

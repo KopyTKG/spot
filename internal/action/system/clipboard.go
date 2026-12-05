@@ -39,6 +39,9 @@ func init() {
 // clipboardMax is the most text read from the clipboard.
 const clipboardMax = 64 << 10
 
+// passwordHint is the type a password manager offers beside what it copies.
+const passwordHint = "x-kde-passwordManagerHint"
+
 const clipboardTimeout = 5 * time.Second
 
 func clipboardWrite(ctx context.Context, text string) error {
@@ -57,8 +60,24 @@ func clipboardWrite(ctx context.Context, text string) error {
 func clipboardRead(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, clipboardTimeout)
 	defer cancel()
+	// A password manager marks what it copies (KeePassXC, KDE's): that is
+	// never given.
+	types := bounded{max: 16 << 10}
+	c := command(ctx, wlPaste, "--list-types")
+	c.Stdout = &types
+	if err := c.Run(); err != nil {
+		if missing(err) {
+			return "", notInstalled(err, wlPaste, "wl-clipboard")
+		}
+		return "", errors.New("wl-paste: there is no text on the clipboard")
+	}
+	for _, t := range strings.Split(string(types.b), "\n") {
+		if strings.TrimSpace(t) == passwordHint {
+			return "", errors.New("the clipboard holds what a password manager copied: it is not given")
+		}
+	}
 	out := bounded{max: clipboardMax}
-	c := command(ctx, wlPaste, "--no-newline", "--type", "text")
+	c = command(ctx, wlPaste, "--no-newline", "--type", "text")
 	c.Stdout = &out // its stderr is dropped: it may quote what is copied
 	if err := c.Run(); err != nil {
 		// Its status says nothing is copied, or no text is: both are no

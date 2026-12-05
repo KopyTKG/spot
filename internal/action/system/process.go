@@ -64,15 +64,23 @@ func processes(name string) ([]int, error) {
 	return out, nil
 }
 
-// isIt is whether pid is a process of the user's, of that name, and not spot.
+// spots is whether name is spot's, or a program of spot's: spot, spot-mod-host,
+// spot-approve. Never matched: a mod must not stop spot, nor another mod.
+func spots(name string) bool {
+	return name == "spot" || strings.HasPrefix(name, "spot-") || strings.HasPrefix(name, "spot_")
+}
+
+// isIt is whether pid is a process of the user's, of that name, and not
+// spot's: not spot itself (whatever its file is called), nor a program of
+// spot's name.
 func isIt(pid int, name string) bool {
-	if pid == os.Getpid() || !ours(pid) {
+	if pid == os.Getpid() || spots(name) || !ours(pid) {
 		return false
 	}
 	dir := filepath.Join(proc, strconv.Itoa(pid))
 	exe, _ := os.Readlink(filepath.Join(dir, "exe"))
 	exe = strings.TrimSuffix(exe, " (deleted)")
-	if self, err := os.Executable(); err == nil && exe == self {
+	if self, err := os.Executable(); err == nil && exe == self || spots(filepath.Base(exe)) {
 		return false
 	}
 	comm, _ := os.ReadFile(filepath.Join(dir, "comm"))

@@ -19,8 +19,12 @@ func init() {
 		About: "show a notification, its title begun with the mod's name",
 	}, func(ctx context.Context, c action.Checked) (any, error) {
 		body, _ := c.Values["body"].(string)
-		return nil, notify.Action(ctx, title(c.Asker, c.Values["title"].(string)), body)
+		return nil, notifyAction(ctx, title(c.Asker, c.Values["title"].(string)), body)
 	})
 }
+
+// notifyAction is /usr/bin/notify-send's, through internal/notify; tests see
+// what it is given.
+var notifyAction = notify.Action
 
 func title(a action.Asker, t string) string { return who(a) + ": " + t }

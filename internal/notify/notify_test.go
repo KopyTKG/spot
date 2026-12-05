@@ -8,7 +8,22 @@ import (
 	"time"
 )
 
-// fake puts a notify-send that records its arguments first in PATH.
+// useFake makes the notify-send in dir the one run, for the test.
+func useFake(t *testing.T, dir string) {
+	t.Helper()
+	was := notifySend
+	notifySend = filepath.Join(dir, "notify-send")
+	t.Cleanup(func() { notifySend = was })
+}
+
+// Not one found on PATH: what is first there is not what runs.
+func TestNotifySendIsNotFoundOnPath(t *testing.T) {
+	if notifySend != "/usr/bin/notify-send" {
+		t.Errorf("runs %s", notifySend)
+	}
+}
+
+// fake puts a notify-send that records its arguments where it is run from.
 func fake(t *testing.T) (log string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -17,7 +32,7 @@ func fake(t *testing.T) (log string) {
 	if err := os.WriteFile(filepath.Join(dir, "notify-send"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	useFake(t, dir)
 	return log
 }
 

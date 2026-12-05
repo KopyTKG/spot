@@ -24,9 +24,11 @@ import (
 // some other way than it looks. Its program is a full path, "~/" first, or a
 // name in /usr/bin, never one found on PATH; xdg-terminal-exec is given that
 // path. The trap is that the program runs outside the sandbox: dangerous,
-// typed in full at approval; and it is refused when the program, or any word
-// that names a file, is in a folder the mod may write: else the mod could
-// change what runs.
+// typed in full at approval; and it is refused when the program, or any file
+// a word names (pathsIn; a bare word as a file in /, where it runs), is in a
+// folder any approved mod may write, or while one may write what chooses the
+// terminal (desktopDirs): else a mod could change what runs. A file named
+// relative to where it runs is refused.
 //
 // A config has no such table: a menu entry runs a command itself.
 func init() {
@@ -113,14 +115,18 @@ func terminalArgv(a action.Asker, entry string) ([]string, error) {
 	}
 	folders, err := writable(a)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("terminal %q: %w", entry, err)
 	}
-	if err := notWritable(a, folders, "the program", prog); err != nil {
+	if err := notWritable(folders, "the program", prog); err != nil {
+		return nil, fmt.Errorf("terminal %q: %w", entry, err)
+	}
+	if err := desktopNotReached(folders); err != nil {
 		return nil, fmt.Errorf("terminal %q: %w", entry, err)
 	}
 	args := words[1:]
 	for i, w := range args {
-		// A word that names a file may be a script the program runs.
+		// A word that names a file may be a script the program runs, or a
+		// list of folders it loads from.
 		if strings.HasPrefix(w, "~/") {
 			p, err := modperm.Expand(w, vars)
 			if err != nil {
@@ -128,17 +134,17 @@ func terminalArgv(a action.Asker, entry string) ([]string, error) {
 			}
 			args[i] = p
 		}
-		if p := args[i]; strings.ContainsRune(p, '/') {
-			if _, f, ok := strings.Cut(p, "="); ok && strings.HasPrefix(f, "/") {
-				p = f // --config=/x
-			}
-			switch {
-			case filepath.IsAbs(p):
-				if err := notWritable(a, folders, "the file", p); err != nil {
-					return nil, fmt.Errorf("terminal %q: %w", entry, err)
-				}
-			case !strings.Contains(p, "://"):
-				return nil, fmt.Errorf("terminal %q: %q: a file is named by its full path, or ~/ first", entry, p)
+		abs, rel := pathsIn(args[i])
+		if len(rel) > 0 {
+			return nil, fmt.Errorf("terminal %q: %q: a file is named by its full path, or ~/ first", entry, rel[0])
+		}
+		if !strings.ContainsRune(args[i], '/') {
+			// Run in /: a bare word is a file there, if one.
+			abs = append(abs, filepath.Join("/", args[i]))
+		}
+		for _, p := range abs {
+			if err := notWritable(folders, "the file", p); err != nil {
+				return nil, fmt.Errorf("terminal %q: %w", entry, err)
 			}
 		}
 	}

@@ -17,23 +17,30 @@ import (
 
 // fakes puts programs that record how they were run in a folder of their own
 // and makes it binDir. Each line of the log is the program's path and its
-// arguments, split by tabs. systemctl show prints the file "show"; wl-copy
-// keeps its input in "copied"; wl-paste prints "clipboard", or fails
-// without one.
+// arguments, split by tabs. systemctl show prints the file "show-<unit>" of
+// each unit, or that it is not found; systemd-analyze prints "unit-paths";
+// wl-copy keeps its input in "copied"; wl-paste prints "clipboard", or fails
+// without one, and its types are "types", or text/plain; xdg-terminal-exec
+// writes its XTE_CACHE_ENABLED and folder to "xte". What any mod may write is
+// nothing, until a test says.
 func fakes(t *testing.T) (dir string, log func() []string) {
 	t.Helper()
 	dir = t.TempDir()
 	logFile := filepath.Join(dir, "log")
 	script := `#!/bin/sh
 { printf '%s' "$0"; for a in "$@"; do printf '\t%s' "$a"; done; echo; } >> ` + logFile + `
+D=` + dir + `
 case "${0##*/}" in
-systemctl) [ "$2" = show ] && cat ` + dir + `/show ;;
-wl-copy) cat > ` + dir + `/copied ;;
-wl-paste) [ -f ` + dir + `/clipboard ] || { echo "nothing copied: secret" >&2; exit 1; }; cat ` + dir + `/clipboard ;;
+systemctl) if [ "$2" = show ]; then shift 4; for u; do if [ -f "$D/show-$u" ]; then cat "$D/show-$u"; else echo LoadState=not-found; fi; echo; done; fi ;;
+systemd-analyze) cat "$D/unit-paths" 2>/dev/null ;;
+wl-copy) cat > "$D/copied" ;;
+wl-paste) [ -f "$D/clipboard" ] || { echo "nothing copied: secret" >&2; exit 1; }
+	if [ "$1" = --list-types ]; then cat "$D/types" 2>/dev/null || echo text/plain; else cat "$D/clipboard"; fi ;;
+xdg-terminal-exec) echo "$XTE_CACHE_ENABLED $(pwd)" > "$D/xte" ;;
 esac
 exit 0
 `
-	for _, name := range []string{systemctl, wlCopy, wlPaste, xdgOpen, terminalStart, "htop", "python3", "notify-send"} {
+	for _, name := range []string{systemctl, systemdAnalyze, wlCopy, wlPaste, xdgOpen, terminalStart, "htop", "python3", "bash", "env"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -41,12 +48,33 @@ exit 0
 	old := binDir
 	binDir = dir
 	t.Cleanup(func() { binDir = old })
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH")) // notify-send, found as internal/notify finds it
-	t.Setenv("SPOT_NO_NOTIFY", "")
+	mayWrite(t)
 	return dir, func() []string {
 		b, _ := os.ReadFile(logFile)
+		if len(b) == 0 {
+			return nil
+		}
 		return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
 	}
+}
+
+// mayWrite is what the daemon says approved mods may write.
+func mayWrite(t *testing.T, folders ...string) {
+	t.Helper()
+	was := Writable
+	Writable = func() ([]string, error) { return folders, nil }
+	t.Cleanup(func() { Writable = was })
+}
+
+// ran are the lines of the log of one program.
+func ran(dir string, log []string, name string) []string {
+	var out []string
+	for _, l := range log {
+		if strings.HasPrefix(l, filepath.Join(dir, name)+"\t") || l == filepath.Join(dir, name) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // home makes a home folder of its own, with the variables paths may name.
@@ -54,7 +82,7 @@ func home(t *testing.T) string {
 	t.Helper()
 	h := t.TempDir()
 	t.Setenv("HOME", h)
-	for _, v := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME"} {
+	for _, v := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS"} {
 		t.Setenv(v, "")
 	}
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(h, "run"))
@@ -74,7 +102,7 @@ func do(from action.Asker, what string, args map[string]any) (any, error) {
 func waitFor(t *testing.T, log func() []string, n int) []string {
 	t.Helper()
 	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		if l := log(); len(l) >= n && l[0] != "" {
+		if l := log(); len(l) >= n {
 			return l
 		}
 	}
@@ -87,123 +115,70 @@ func line(dir string, words ...string) string {
 	return strings.Join(words, "\t")
 }
 
-const unitFile = "/usr/lib/systemd/user/hypridle.service"
-
-func showing(t *testing.T, dir, fragment, dropIns, execStart string) {
-	t.Helper()
-	show := "LoadState=loaded\nActiveState=active\nFragmentPath=" + fragment + "\nDropInPaths=" + dropIns +
-		"\nExecStart={ path=" + execStart + " ; argv[]=" + execStart + " ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n"
-	if err := os.WriteFile(filepath.Join(dir, "show"), []byte(show), 0o644); err != nil {
-		t.Fatal(err)
-	}
-}
-
-const shown = "--property=LoadState,ActiveState,FragmentPath,DropInPaths,ExecCondition,ExecStartPre,ExecStart,ExecStartPost,ExecReload,ExecStop,ExecStopPost"
-
-func TestServiceStartsOnlyAListedUnitWithItsNameOneWord(t *testing.T) {
-	home(t)
-	dir, log := fakes(t)
-	showing(t, dir, unitFile, "", "/usr/bin/hypridle")
-	m := mod(map[string]map[string]string{"service": {"hypridle.service": "idle"}})
-	if _, err := do(m, "service.restart", map[string]any{"unit": "hypridle.service"}); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
-		line(dir, systemctl, "--user", "show", shown, "--", "hypridle.service"),
-		line(dir, systemctl, "--user", "--no-ask-password", "restart", "--", "hypridle.service"),
-	}
-	if got := log(); !slices.Equal(got, want) {
-		t.Errorf("ran %q, want %q", got, want)
-	}
-	if v, err := do(m, "service.state", map[string]any{"unit": "hypridle.service"}); err != nil || v != "active" {
-		t.Errorf("state %v %v", v, err)
-	}
-}
-
-func TestHostileServiceRequestsRunNothing(t *testing.T) {
-	home(t)
-	dir, log := fakes(t)
-	showing(t, dir, unitFile, "", "/usr/bin/hypridle")
-	m := mod(map[string]map[string]string{"service": {"hypridle.service": "idle", "--user": "x", "a b": "x"}})
-	for _, args := range []map[string]any{
-		{"unit": "sshd.service"}, {"unit": "--user"}, {"unit": "a b"}, {"unit": "hypridle.service;reboot"},
-		{"unit": "hypridle.service\n"}, {"unit": []any{"hypridle.service"}}, {"unit": "hypridle.service", "mode": "x"}, {},
+func TestPathsInAWord(t *testing.T) {
+	for word, want := range map[string][2][]string{
+		"/a/b":                      {{"/a/b"}, nil},
+		"a/b":                       {nil, {"a/b"}},
+		"-d":                        {nil, nil},
+		"--config=/x/y":             {{"/x/y"}, nil},
+		"--config=x/y":              {nil, {"x/y"}},
+		"LD_PRELOAD=/a.so:/h/b.so":  {{"/a.so", "/h/b.so"}, nil},
+		"PYTHONPATH=/a,rel/b":       {{"/a"}, {"rel/b"}},
+		"-I/usr/include":            {{"/usr/include"}, nil},
+		"https://github.com/a":      {nil, nil},
+		"--url=https://github.com/": {nil, nil},
 	} {
-		if _, err := do(m, "service.start", args); err == nil {
-			t.Errorf("%q: started", args)
+		abs, rel := pathsIn(word)
+		if !slices.Equal(abs, want[0]) || !slices.Equal(rel, want[1]) {
+			t.Errorf("%s: %q %q, want %q", word, abs, rel, want)
 		}
 	}
-	if _, err := do(m, "service.kill", map[string]any{"unit": "hypridle.service"}); err == nil {
-		t.Error("service.kill")
-	}
-	if l := log(); l[0] != "" {
-		t.Errorf("ran %q", l)
-	}
 }
 
-// A unit runs what its file says: one the mod could change is not started
-// or stopped. Its state may still be read.
-func TestAUnitTheModCouldWriteIsRefused(t *testing.T) {
+// What mods may write is what the daemon says of all of them, and the
+// asker's own: unknown, a mod's action that runs something is refused.
+func TestWhatModsMayWrite(t *testing.T) {
 	h := home(t)
-	dir, log := fakes(t)
-	mine := filepath.Join(h, "mine")
-	if err := os.MkdirAll(mine, 0o755); err != nil {
-		t.Fatal(err)
+	fakes(t)
+	mayWrite(t, "/srv/other")
+	got, err := writable(mod(map[string]map[string]string{"write": {"~/mine": "x"}}))
+	if err != nil || !slices.Contains(got, "/srv/other") || !slices.Contains(got, filepath.Join(h, "mine")) {
+		t.Errorf("%q %v", got, err)
 	}
-	grants := func(write string) action.Asker {
-		return mod(map[string]map[string]string{"service": {"x.service": "x"}, "write": {write: "data"}})
+	mayWrite(t, "relative")
+	if _, err := writable(mod(nil)); err == nil {
+		t.Error("a relative folder taken")
 	}
-	for name, c := range map[string]struct {
-		fragment, dropIns, exec, write string
-	}{
-		"its file":           {mine + "/x.service", "", "/usr/bin/x", "~/mine"},
-		"its drop-in":        {unitFile, "/etc/x.conf " + mine + "/x.service.d/a.conf", "/usr/bin/x", "~/mine"},
-		"its program":        {unitFile, "", mine + "/x.sh", "$HOME/mine"},
-		"the unit folder":    {unitFile, "", "/usr/bin/x", "~/.config/systemd/user"},
-		"above unit folders": {unitFile, "", "/usr/bin/x", "~/.config"},
-		"its environment":    {unitFile, "", "/usr/bin/x", "~/.config/environment.d"},
-	} {
-		os.MkdirAll(filepath.Join(h, strings.TrimPrefix(c.write, "~/")), 0o755)
-		showing(t, dir, c.fragment, c.dropIns, c.exec)
-		_, err := do(grants(c.write), "service.start", map[string]any{"unit": "x.service"})
-		if err == nil || !strings.Contains(err.Error(), "may write") {
-			t.Errorf("%s: %v", name, err)
-		}
-		if _, err := do(grants(c.write), "service.state", map[string]any{"unit": "x.service"}); err != nil {
-			t.Errorf("%s: state: %v", name, err)
-		}
+	Writable = nil
+	if _, err := writable(mod(nil)); err == nil {
+		t.Error("a mod's action with Writable unset")
 	}
-	for _, l := range log() {
-		if !strings.Contains(l, "\tshow\t") {
-			t.Errorf("ran %q", l)
-		}
+	if w, err := writable(action.Asker{Config: true}); err != nil || len(w) != 0 {
+		t.Errorf("a config's: %q %v", w, err)
 	}
-	// Writing elsewhere is no matter; nor is a unit that is not there.
-	showing(t, dir, unitFile, "", "/usr/bin/x")
-	if _, err := do(grants("~/mine"), "service.stop", map[string]any{"unit": "x.service"}); err != nil {
-		t.Error(err)
+	// A file not there yet lies where its folder's links lead.
+	os.MkdirAll(filepath.Join(h, "real"), 0o755)
+	os.Symlink(filepath.Join(h, "real"), filepath.Join(h, "link"))
+	if r := resolved(filepath.Join(h, "link", "new", "file")); r != filepath.Join(h, "real", "new", "file") {
+		t.Errorf("resolved %s", r)
 	}
-	os.WriteFile(filepath.Join(dir, "show"), []byte("LoadState=not-found\n"), 0o644)
-	if _, err := do(grants("~/mine"), "service.stop", map[string]any{"unit": "x.service"}); err == nil {
-		t.Error("a unit not found was stopped")
+	if err := notWritable([]string{filepath.Join(h, "real")}, "x", filepath.Join(h, "link", "new")); err == nil {
+		t.Error("through a link")
 	}
 }
 
 func TestNotifyIsPrefixedWithWhoAsks(t *testing.T) {
-	dir, log := fakes(t)
+	_, log := fakes(t)
+	var sent []string
+	was := notifyAction
+	notifyAction = func(_ context.Context, title, body string) error { sent = append(sent, title+"|"+body); return nil }
+	t.Cleanup(func() { notifyAction = was })
 	m := mod(map[string]map[string]string{"notify": {"send": "battery"}})
 	if _, err := do(m, "notify.send", map[string]any{"title": "spot: Battery", "body": "<b>5%</b>"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := do(action.Asker{Config: true}, "notify.send", map[string]any{"title": "Hi"}); err != nil {
 		t.Fatal(err)
-	}
-	want := []string{
-		line(dir, "notify-send", "--app-name=spot", "--", "m: spot: Battery", "&lt;b&gt;5%&lt;/b&gt;"),
-		line(dir, "notify-send", "--app-name=spot", "--", "spot: Hi", ""),
-	}
-	if got := log(); !slices.Equal(got, want) {
-		t.Errorf("ran %q, want %q", got, want)
 	}
 	for _, c := range []struct {
 		from action.Asker
@@ -218,8 +193,11 @@ func TestNotifyIsPrefixedWithWhoAsks(t *testing.T) {
 			t.Errorf("%q: sent", c.args)
 		}
 	}
-	if len(log()) != 2 {
-		t.Errorf("ran %q", log())
+	if want := []string{"m: spot: Battery|<b>5%</b>", "spot: Hi|"}; !slices.Equal(sent, want) {
+		t.Errorf("sent %q, want %q", sent, want)
+	}
+	if l := log(); l != nil {
+		t.Errorf("ran %q", l)
 	}
 }
 
@@ -266,7 +244,18 @@ func TestClipboard(t *testing.T) {
 			t.Errorf("read %.20q: %.20q %v", content, v, err)
 		}
 	}
-	if got := log()[1]; got != line(dir, wlPaste, "--no-newline", "--type", "text") {
+	if got := ran(dir, log(), wlPaste); !slices.Contains(got, line(dir, wlPaste, "--no-newline", "--type", "text")) ||
+		!slices.Contains(got, line(dir, wlPaste, "--list-types")) {
+		t.Errorf("ran %q", got)
+	}
+	// What a password manager copied is not given.
+	os.WriteFile(filepath.Join(dir, "clipboard"), []byte("secret"), 0o600)
+	os.WriteFile(filepath.Join(dir, "types"), []byte("text/plain\nx-kde-passwordManagerHint\nUTF8_STRING\n"), 0o600)
+	before := len(log())
+	if v, err := do(r, "clipboard.read", nil); err == nil || v != "" || strings.Contains(err.Error(), "secret") {
+		t.Errorf("a password: %v %v", v, err)
+	}
+	if got := log()[before:]; !slices.Equal(got, []string{line(dir, wlPaste, "--list-types")}) {
 		t.Errorf("ran %q", got)
 	}
 }
@@ -293,6 +282,7 @@ func TestOpenBuildsTheURLOfAListedHost(t *testing.T) {
 		}
 	}
 
+	h := home(t)
 	dir, log := fakes(t)
 	m := mod(map[string]map[string]string{"open": {"github.com": "issues"}})
 	for _, args := range []map[string]any{
@@ -304,6 +294,22 @@ func TestOpenBuildsTheURLOfAListedHost(t *testing.T) {
 			t.Errorf("%q opened", args)
 		}
 	}
+	// Not while a mod may write what chooses the browser, or the browser's
+	// own configuration.
+	for _, w := range []string{"~/.config", "~", "~/.local/share/applications", "~/.local/share", "~/.mozilla/firefox", "~/.config/chromium"} {
+		mayWrite(t, filepath.Join(h, strings.TrimPrefix(strings.TrimPrefix(w, "~"), "/")))
+		if _, err := do(m, "open.url", map[string]any{"host": "github.com"}); err == nil || !strings.Contains(err.Error(), "may write") {
+			t.Errorf("a mod may write %s: %v", w, err)
+		}
+	}
+	Writable = nil
+	if _, err := do(m, "open.url", map[string]any{"host": "github.com"}); err == nil {
+		t.Error("opened, what mods may write unknown")
+	}
+	if l := log(); l != nil {
+		t.Errorf("ran %q", l)
+	}
+	mayWrite(t, filepath.Join(h, ".config/myapp"), filepath.Join(h, ".cache/x"))
 	if _, err := do(m, "open.url", map[string]any{"host": "github.com", "path": "/KopyTKG/spot/issues/36"}); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +330,12 @@ func TestTerminalRunsTheListedCommandOnly(t *testing.T) {
 			t.Errorf("%q is named %q, want %q", entry, got, name)
 		}
 	}
-	m := mod(map[string]map[string]string{"terminal": {"htop -d 10": "watch", "python3 ~/mine/run.py": "run", "htop; rm -rf ~": "x"}})
+	mine := filepath.Join(h, "mine")
+	os.MkdirAll(mine, 0o755)
+	m := mod(map[string]map[string]string{"terminal": {
+		"htop -d 10": "watch", "python3 ~/mine/run.py": "run", "htop; rm -rf ~": "x",
+		"env LD_PRELOAD=/usr/lib/a.so:" + mine + "/x.so htop": "env", "bash rel/run.sh": "bash",
+	}})
 	for _, args := range []map[string]any{
 		{"program": "htop -d 10"}, {"program": "htop; rm -rf ~"}, {"program": "top"}, {"program": "/usr/bin/htop"},
 		{"program": "htop", "args": "-d 1"},
@@ -336,26 +347,43 @@ func TestTerminalRunsTheListedCommandOnly(t *testing.T) {
 	if _, err := do(action.Asker{Config: true}, "terminal.open", map[string]any{"program": "htop"}); err == nil {
 		t.Error("a config ran a terminal command")
 	}
-	// A script in a folder the mod may write is not run.
-	os.MkdirAll(filepath.Join(h, "mine"), 0o755)
-	m.Grants["write"] = map[string]string{"~/mine": "its data"}
-	if _, err := do(m, "terminal.open", map[string]any{"program": "python3"}); err == nil || !strings.Contains(err.Error(), "may write") {
-		t.Errorf("the mod's own script: %v", err)
+	// A file named relative to a folder of no one's choosing is not run.
+	if _, err := do(m, "terminal.open", map[string]any{"program": "bash"}); err == nil || !strings.Contains(err.Error(), "full path") {
+		t.Errorf("a relative script: %v", err)
 	}
-	// Nor a program.
-	m.Grants["write"] = map[string]string{dir: "oops"}
-	if _, err := do(m, "terminal.open", map[string]any{"program": "htop"}); err == nil || !strings.Contains(err.Error(), "may write") {
-		t.Errorf("a program the mod may write: %v", err)
+	// A script, a library or a program in a folder a mod may write is not
+	// run: this mod's grant, or another's.
+	for program, folders := range map[string][]string{"python3": {mine}, "env": {mine}, "htop": {dir}} {
+		mayWrite(t, folders...)
+		if _, err := do(m, "terminal.open", map[string]any{"program": program}); err == nil || !strings.Contains(err.Error(), "may write") {
+			t.Errorf("%s, a mod may write %q: %v", program, folders, err)
+		}
 	}
-	if l := log(); l[0] != "" {
+	// Nor while a mod may write what chooses the terminal, or its cache.
+	for _, w := range []string{".config", ".config/kitty", ".config/xdg-terminal-exec", ".local/share/applications", ".cache", ""} {
+		mayWrite(t, filepath.Join(h, w))
+		if _, err := do(m, "terminal.open", map[string]any{"program": "htop"}); err == nil || !strings.Contains(err.Error(), "may write") {
+			t.Errorf("a mod may write ~/%s: %v", w, err)
+		}
+	}
+	Writable = nil
+	if _, err := do(m, "terminal.open", map[string]any{"program": "htop"}); err == nil {
+		t.Error("ran, what mods may write unknown")
+	}
+	if l := log(); l != nil {
 		t.Errorf("ran %q", l)
 	}
-	delete(m.Grants, "write")
+	mayWrite(t, filepath.Join(h, ".cache/other"), filepath.Join(h, ".config/myapp"))
 	if _, err := do(m, "terminal.open", map[string]any{"program": "htop"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := waitFor(t, log, 1), []string{line(dir, terminalStart, "--", filepath.Join(dir, "htop"), "-d", "10")}; !slices.Equal(got, want) {
 		t.Errorf("ran %q, want %q", got, want)
+	}
+	// Without its cache, in /.
+	time.Sleep(100 * time.Millisecond)
+	if b, _ := os.ReadFile(filepath.Join(dir, "xte")); string(b) != "false /\n" {
+		t.Errorf("xdg-terminal-exec ran with %q", b)
 	}
 }
 
@@ -363,11 +391,11 @@ func TestTerminalRunsTheListedCommandOnly(t *testing.T) {
 // a request gives their arguments only. Every call of command names one of
 // the constants, and nothing else here starts a program.
 func TestNoActionHereRunsAProgramItIsGiven(t *testing.T) {
-	fixed := []string{"systemctl", "wlCopy", "wlPaste", "xdgOpen", "terminalStart", "name"}
+	fixed := []string{"systemctl", "systemdAnalyze", "wlCopy", "wlPaste", "xdgOpen", "terminalStart"}
 	files, _ := filepath.Glob("*.go")
 	calls := 0
 	defer func() {
-		if calls < 5 {
+		if calls < 6 {
 			t.Errorf("%d calls of command found: the test looks for the wrong thing", calls)
 		}
 	}()
@@ -388,18 +416,18 @@ func TestNoActionHereRunsAProgramItIsGiven(t *testing.T) {
 			switch {
 			case fn != nil && fn.Name == "command":
 				calls++
-				if id, ok := call.Args[1].(*ast.Ident); !ok || !slices.Contains(fixed, id.Name) {
+				// "name" is start's own parameter, passed on to command.
+				if id, ok := call.Args[1].(*ast.Ident); !ok || !slices.Contains(append(fixed, "name"), id.Name) {
 					t.Errorf("%s: command runs %v", f, call.Args[1])
 				}
 			case fn != nil && fn.Name == "start":
-				if id, ok := call.Args[0].(*ast.Ident); !ok || !slices.Contains(fixed[:5], id.Name) {
+				if id, ok := call.Args[0].(*ast.Ident); !ok || !slices.Contains(fixed, id.Name) {
 					t.Errorf("%s: start runs %v", f, call.Args[0])
 				}
 			}
 			return true
 		})
 	}
-	// "name" above is start's own parameter, passed on to command.
 	for _, s := range action.All() {
 		if strings.HasPrefix(s.Do, "terminal.") || strings.HasPrefix(s.Do, "open.") || s.Do == "clipboard.read" {
 			if s.Dangerous == "" {
@@ -409,12 +437,14 @@ func TestNoActionHereRunsAProgramItIsGiven(t *testing.T) {
 	}
 }
 
-func TestProcessSignalsOnlyListedOnesOfTheUser(t *testing.T) {
+// sleeper runs a copy of sleep under name.
+func sleeper(t *testing.T, name string) *os.Process {
+	t.Helper()
 	sleep, err := os.ReadFile("/usr/bin/sleep")
 	if err != nil {
 		t.Skip("no /usr/bin/sleep")
 	}
-	exe := filepath.Join(t.TempDir(), "spotfakesleep")
+	exe := filepath.Join(t.TempDir(), name)
 	if err := os.WriteFile(exe, sleep, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -422,8 +452,14 @@ func TestProcessSignalsOnlyListedOnesOfTheUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer p.Kill()
-	m := mod(map[string]map[string]string{"process": {"spotfakesleep": "x", "system.test": "x"}})
+	t.Cleanup(func() { p.Kill(); p.Wait() })
+	return p
+}
+
+func TestProcessSignalsOnlyListedOnesOfTheUser(t *testing.T) {
+	p := sleeper(t, "spotfakesleep")
+	sleeper(t, "spot-mod-host")
+	m := mod(map[string]map[string]string{"process": {"spotfakesleep": "x", "system.test": "x", "spot-mod-host": "x"}})
 	running := func(name string) any {
 		v, err := do(m, "process.running", map[string]any{"name": name})
 		if err != nil {
@@ -434,9 +470,12 @@ func TestProcessSignalsOnlyListedOnesOfTheUser(t *testing.T) {
 	if running("spotfakesleep") != true {
 		t.Error("not seen running")
 	}
-	// spot itself is never one.
-	if running("system.test") != false {
+	// spot itself is never one, nor a program of spot's.
+	if running("system.test") != false || running("spot-mod-host") != false {
 		t.Error("spot is one")
+	}
+	if n, err := do(m, "process.signal", map[string]any{"name": "spot-mod-host", "signal": "TERM"}); n != int64(0) {
+		t.Errorf("a mod host signalled: %v %v", n, err)
 	}
 	for _, args := range []map[string]any{
 		{"name": "spotfakesleep", "signal": "KILL"}, {"name": "spotfakesleep", "signal": "STOP"},
