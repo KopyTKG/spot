@@ -149,6 +149,13 @@ func New(store approval.Store, host, runtime string) (*Manager, error) {
 }
 
 // Close stops every host and ends every watch.
+// protected are spot's own places, as the approvals place them and as this
+// daemon's environment does: it reads its configuration from
+// $XDG_CONFIG_HOME/spot, which approvals take to be ~/.config/spot.
+func (m *Manager) protected() sandbox.Protected {
+	return modload.Protected(modperm.Vars(m.store.Getenv), modperm.Vars(os.Getenv))
+}
+
 func (m *Manager) Close() {
 	m.mu.Lock()
 	if m.closed {
@@ -400,7 +407,7 @@ func (m *Manager) ready(p *provider) error {
 	}
 	c, load, err := modload.Approved(approved, modload.Options{
 		Host: m.host, Env: m.store.Getenv, Config: settings, EmptyDir: m.empty,
-		Protected: modload.Protected(modperm.Vars(m.store.Getenv)),
+		Protected: m.protected(),
 	})
 	if err != nil {
 		return m.failed(p, err)

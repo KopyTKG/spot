@@ -32,9 +32,9 @@ type Options struct {
 	EmptyDir  string          // where programs start
 }
 
-// Protected are spot's own places for a daemon with this environment.
-func Protected(vars map[string]string) sandbox.Protected {
-	return modperm.Protected(config.SocketPaths(), vars)
+// Protected are spot's own places for a daemon with these environments.
+func Protected(vars ...map[string]string) sandbox.Protected {
+	return modperm.Protected(config.SocketPaths(), vars...)
 }
 
 func strict(name string, files map[string][]byte, m mod.Mod) error {
