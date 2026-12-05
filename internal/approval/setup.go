@@ -515,9 +515,12 @@ func writeCommands(w io.Writer, x *Setup) {
 	}
 }
 
-// RevokeSetup removes the approval of the setup in folder; it reports whether
-// there was one.
+// RevokeSetup removes the approval of the setup in folder, and its editing
+// mode with it; it reports whether there was an approval.
 func (s Store) RevokeSetup(folder string) (bool, error) {
+	if _, err := s.StopEditing(folder); err != nil {
+		return false, err
+	}
 	err := os.Remove(s.setupRecordPath(folder))
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil

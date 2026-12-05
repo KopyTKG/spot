@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/mod"
@@ -28,6 +29,11 @@ const usage = `usage: spot-approve mod <name>       approve a mod, as shown here
        spot-approve setup <folder>   approve a setup, as shown here: its full path
        spot-approve revoke-setup <folder>
                                      take a setup's approval back
+       spot-approve edit-setup <folder> <minutes>
+                                     turn on editing mode of an approved
+                                     setup, for 1 to 120 minutes
+       spot-approve stop-editing <folder>
+                                     end editing mode of a setup
 
 It is started by spot, through /etc/spot/escalate: use spot mods allow <name>.
 `
@@ -35,26 +41,51 @@ It is started by spot, through /etc/spot/escalate: use spot mods allow <name>.
 func main() {
 	os.Clearenv()
 	syscall.Umask(0o022)
-	if len(os.Args) != 3 || !validArgs(os.Args[1], os.Args[2]) {
+	if !validArgs(os.Args[1:]) {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
-	if err := run(os.Args[1], os.Args[2]); err != nil {
+	if err := run(os.Args[1], os.Args[2], os.Args[3:]); err != nil {
 		fmt.Fprintf(os.Stderr, "spot-approve: %s\n", approval.Visible(err.Error()))
 		os.Exit(1)
 	}
 }
 
-// validArgs accepts a mod's name, or for a setup a full, plain path with
-// nothing in it that the screen would obey or hide.
-func validArgs(verb, arg string) bool {
+// validArgs accepts a verb and a mod's name, or for a setup a full, plain path
+// with nothing in it that the screen would obey or hide; for editing mode, and
+// then how many minutes it lasts.
+func validArgs(args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	verb, arg := args[0], args[1]
 	switch verb {
 	case "mod", "revoke":
-		return mod.ValidName(arg)
-	case "setup", "revoke-setup":
-		return len(arg) <= 4096 && filepath.IsAbs(arg) && filepath.Clean(arg) == arg && approval.Line(arg) == arg
+		return len(args) == 2 && mod.ValidName(arg)
+	case "setup", "revoke-setup", "stop-editing":
+		return len(args) == 2 && setupPath(arg)
+	case "edit-setup":
+		_, ok := editMinutes(args[2:])
+		return len(args) == 3 && setupPath(arg) && ok
 	}
 	return false
+}
+
+func setupPath(arg string) bool {
+	return len(arg) <= 4096 && filepath.IsAbs(arg) && filepath.Clean(arg) == arg && approval.Line(arg) == arg
+}
+
+// editMinutes is how long editing mode is asked for: a whole number of minutes
+// written plainly, at most two hours (F19).
+func editMinutes(rest []string) (time.Duration, bool) {
+	if len(rest) != 1 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(rest[0])
+	if err != nil || strconv.Itoa(n) != rest[0] || n < 1 || time.Duration(n)*time.Minute > approval.MaxEditing {
+		return 0, false
+	}
+	return time.Duration(n) * time.Minute, true
 }
 
 // loginUser is who logged in, as the kernel has it: it stays through sudo, and
@@ -130,9 +161,13 @@ func as(p person, f func() error) (err error) {
 	return f()
 }
 
-func run(verb, name string) error {
+func run(verb, name string, rest []string) error {
 	if syscall.Getuid() != 0 || syscall.Geteuid() != 0 {
 		switch verb {
+		case "edit-setup":
+			return fmt.Errorf("it writes what only root may: use spot configs edit %s", approval.Line(name))
+		case "stop-editing":
+			return fmt.Errorf("it writes what only root may: use spot configs edit --stop %s", approval.Line(name))
 		case "setup":
 			return fmt.Errorf("it writes what only root may: use spot configs allow %s", approval.Line(name))
 		case "revoke-setup":
@@ -167,6 +202,19 @@ func run(verb, name string) error {
 	switch verb {
 	case "setup":
 		return approveSetup(tty, p, store, name)
+	case "edit-setup":
+		long, _ := editMinutes(rest)
+		return editSetup(tty, p, store, name, long)
+	case "stop-editing":
+		had, err := store.StopEditing(name)
+		if err != nil {
+			return err
+		}
+		if !had {
+			return fmt.Errorf("editing mode of the setup %s was not on", approval.Line(name))
+		}
+		fmt.Fprintf(tty, "editing mode of the setup %s is off: files that changed no longer load until approved\n", approval.Line(name))
+		return nil
 	case "revoke-setup":
 		had, err := store.RevokeSetup(name)
 		if err != nil {
@@ -337,5 +385,50 @@ func approveSetup(tty *os.File, p person, store approval.Store, folder string) e
 		return err
 	}
 	fmt.Fprintln(tty, "Approved.")
+	return nil
+}
+
+// editSetup turns on editing mode of the approved setup in folder for long,
+// once the setup's word is typed (#58, F19). It reads none of the setup's
+// files: what loads meanwhile is shown at the next approval.
+func editSetup(tty *os.File, p person, store approval.Store, folder string, long time.Duration) error {
+	if err := store.Usable(); err != nil {
+		return err
+	}
+	// The record is root's: read with root's rights. Without one there is
+	// nothing to edit against: the folder must be the very one approved.
+	r, err := store.SetupRecord(folder)
+	switch {
+	case err != nil:
+		return err
+	case r == nil:
+		return fmt.Errorf("the setup %s is not approved: approve it first with spot configs allow", approval.Line(folder))
+	}
+	words := []string{(&approval.Setup{Folder: r.Folder, Hash: r.Hash}).Word()}
+	text := approval.EditingText(r.Folder, long, time.Now())
+	head := fmt.Sprintf("spot-approve: editing mode, for %s", approval.Oneline(p.name))
+
+	var ok bool
+	if fits, why := approval.Fits(tty, words, ""); !fits {
+		fmt.Fprintf(tty, "\n===== %s\n(%s, so it is printed instead)\n\n%s", head, why, text)
+		ok, err = approval.Ask(tty, nil, words, "", nil)
+	} else {
+		ok, err = approval.View(tty, head+": setup "+approval.Oneline(r.Folder), []approval.Page{{Title: "editing mode", Text: text}}, nil, words, "")
+		if err != nil {
+			return fmt.Errorf("the full-screen view failed: %w", err)
+		}
+		fmt.Fprintf(tty, "%s: setup %s, for %d minutes\n", head, approval.Line(r.Folder), int(long.Minutes()))
+	}
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("editing mode was not turned on: files of %s that changed do not load", approval.Line(r.Folder))
+	}
+	e, err := store.StartEditing(r.Folder, time.Now(), long)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(tty, "Editing mode is on until %s.\n", e.Until.Format("15:04"))
 	return nil
 }

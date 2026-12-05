@@ -54,9 +54,45 @@ func TestWhatTheWriterIsGiven(t *testing.T) {
 		{"revoke-setup", "/home/u/x", true},
 		{"revoke-setup", "x", false},
 		{"approve", "/home/u/x", false},
+		{"stop-editing", "/home/u/x", true},
+		{"stop-editing", "x", false},
 	} {
-		if validArgs(c.verb, c.arg) != c.ok {
+		if validArgs([]string{c.verb, c.arg}) != c.ok {
 			t.Errorf("%s %q: want %v", c.verb, c.arg, c.ok)
+		}
+	}
+	for _, extra := range [][]string{{"mod", "m", "x"}, {"setup", "/home/u/x", "30"}, {"stop-editing", "/home/u/x", "30"}, {"mod"}, nil} {
+		if validArgs(extra) {
+			t.Errorf("%q was taken", extra)
+		}
+	}
+}
+
+// Editing mode is asked for in whole minutes, at most two hours (F19).
+func TestHowLongEditingModeIsAskedFor(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		ok   bool
+	}{
+		{[]string{"edit-setup", "/home/u/x", "30"}, true},
+		{[]string{"edit-setup", "/home/u/x", "1"}, true},
+		{[]string{"edit-setup", "/home/u/x", "120"}, true},
+		{[]string{"edit-setup", "/home/u/x", "121"}, false},
+		{[]string{"edit-setup", "/home/u/x", "0"}, false},
+		{[]string{"edit-setup", "/home/u/x", "-5"}, false},
+		{[]string{"edit-setup", "/home/u/x", "+30"}, false},
+		{[]string{"edit-setup", "/home/u/x", "030"}, false},
+		{[]string{"edit-setup", "/home/u/x", "30m"}, false},
+		{[]string{"edit-setup", "/home/u/x", " 30"}, false},
+		{[]string{"edit-setup", "/home/u/x", "99999999999999999999"}, false},
+		{[]string{"edit-setup", "/home/u/x"}, false},
+		{[]string{"edit-setup", "/home/u/x", "30", "30"}, false},
+		{[]string{"edit-setup", "x", "30"}, false},
+		{[]string{"edit-setup", "/home/u/../x", "30"}, false},
+		{[]string{"edit-setup", "/home/u/a\nEditing mode is on", "30"}, false},
+	} {
+		if validArgs(c.args) != c.ok {
+			t.Errorf("%q: want %v", c.args, c.ok)
 		}
 	}
 }
