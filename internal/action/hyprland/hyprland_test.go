@@ -616,3 +616,28 @@ func TestLookNightlight(t *testing.T) {
 		t.Errorf("not running: %v", v)
 	}
 }
+
+// A socket a killed hyprsunset left behind is a hyprsunset that is not running.
+func TestHyprsunsetLeftItsSocket(t *testing.T) {
+	newFake(t)
+	dir, _ := socketDir()
+	path := filepath.Join(dir, sunsetSocket)
+	os.Remove(path)
+	l, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.(*net.UnixListener).SetUnlinkOnClose(false)
+	l.Close()
+	v, err := action.Do(context.Background(), action.Request{Do: "hyprland.read.look"}, action.Asker{Config: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := v.(map[string]any)["nightlight"]; ok {
+		t.Errorf("%v", v)
+	}
+	_, err = action.Do(context.Background(), action.Request{Do: "hyprland.look.nightlight", Args: map[string]any{"set": 4000.0}}, action.Asker{Config: true})
+	if err == nil || !strings.Contains(err.Error(), "not running") {
+		t.Errorf("%v", err)
+	}
+}

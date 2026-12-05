@@ -110,7 +110,8 @@ func sunset(ctx context.Context, msg string) (string, error) {
 	// hyprsunset answers and keeps the connection open: its reply is what
 	// comes, not what comes until it closes.
 	reply, err := roundTrip(ctx, sunsetSocket, msg, true)
-	if errors.Is(err, errNoSocket) {
+	// A hyprsunset that was killed leaves its socket behind: no one listens.
+	if errors.Is(err, errNoSocket) || errors.Is(err, syscall.ECONNREFUSED) {
 		return "", errNoSunset
 	}
 	return reply, err
