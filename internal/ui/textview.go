@@ -6,21 +6,11 @@ package ui
 // and what a terminal would obey or hide is written out, as the root writer
 // writes it (internal/visible).
 //
-// It takes no style from a config's or the user's CSS (F14). GTK applies every
-// stylesheet on the display to every widget, whatever its class; so the view
-// has a stylesheet of its own, above all of those (textViewPriority), that
-// first sets every property of the view and of everything inside it back to
-// GTK's initial value (all: initial / all: unset) and then sets what the view
-// needs. A rule of lower priority can then decide nothing here, however it is
-// written. The colours of lines are tags of the text buffer, which no CSS
-// reaches. What it cannot keep out: the window around it (a config's CSS could
-// make that transparent, which hides the view with it), the font a fontconfig
-// file of the user maps "monospace" to, and a program running as the user,
-// which can draw a window of its own that looks like this one.
+// It takes no style from a config's or the user's CSS (F14): see builtin.go.
+// The colours of lines are tags of the text buffer, which no CSS reaches.
 
 import (
 	"strconv"
-	"sync"
 
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -28,10 +18,6 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/visible"
 )
-
-// textViewPriority is above every stylesheet GTK or spot loads: the theme's,
-// a config's (APPLICATION) and the user's gtk.css (USER).
-const textViewPriority = gtk.STYLE_PROVIDER_PRIORITY_USER + 100
 
 // textViewCSS is the whole look of the view. Its own class names are only
 // where a stylesheet is chosen; the reset holds whatever another stylesheet
@@ -49,6 +35,7 @@ const textViewCSS = `
 .spot-textview .spot-textview-bar { padding: 4px 6px; background-color: #262626; border-top: 1px solid #555555; }
 .spot-textview entry { color: #e8e8e8; background-color: #111111; border: 1px solid #808080; padding: 2px 6px; min-width: 240px; caret-color: #e8e8e8; }
 .spot-textview entry:focus-within { border-color: #8fb4ff; }
+.spot-textview:focus-within { outline: 1px solid #8fb4ff; outline-offset: -1px; }
 .spot-textview .spot-textview-status { padding: 0 8px; }
 .spot-textview popover > contents { color: #e8e8e8; background-color: #262626; border: 1px solid #808080; border-radius: 6px; padding: 4px; }
 .spot-textview popover > arrow { background-color: #262626; border: 1px solid #808080; }
@@ -57,17 +44,6 @@ const textViewCSS = `
 .spot-textview popover modelbutton:disabled { color: #808080; }
 .spot-textview popover separator { min-height: 1px; margin: 4px 0; background-color: #555555; }
 `
-
-var textViewStyle sync.Once
-
-// guardTextViews puts the view's stylesheet on the display, once.
-func guardTextViews() {
-	textViewStyle.Do(func() {
-		p := gtk.NewCSSProvider()
-		p.LoadFromString(textViewCSS)
-		gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), p, uint(textViewPriority))
-	})
-}
 
 // The tags lines are drawn with, in order: a later one is drawn over an
 // earlier.
@@ -108,7 +84,7 @@ type TextView struct {
 // NewTextView makes an empty view. Call on the GTK main thread, as every
 // method.
 func NewTextView() *TextView {
-	guardTextViews()
+	guardBuiltIn()
 	t := &TextView{at: -1}
 	t.root = gtk.NewBox(gtk.OrientationVertical, 0)
 	t.root.AddCSSClass("spot-textview")

@@ -1,0 +1,199 @@
+//go:build gui
+
+package ui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
+
+	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/manage"
+	"gitlab.com/KopyTKG/spot/internal/rootonly"
+)
+
+// managedHome is a home with an approved mod, a changed one, one never
+// approved and a setup.
+func managedHome(t *testing.T) approval.Store {
+	d := t.TempDir()
+	os.Chmod(d, 0o700)
+	s := approval.Store{Mods: d + "/mods", Records: d + "/approvals", Home: d, Config: d + "/config", Dir: d + "/state",
+		Trust: rootonly.Check{Owner: os.Getuid(), Top: d}}
+	write := func(rel, text string) {
+		path := filepath.Join(d, rel)
+		os.MkdirAll(filepath.Dir(path), 0o700)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"ok", "ch", "fresh"} {
+		write("mods/"+name+"/mod.toml", "description = 'the "+name+" mod \u202Eevil'\n")
+		write("mods/"+name+"/init.lua", "local x = 1\n")
+	}
+	for _, name := range []string{"ok", "ch"} {
+		m, err := s.Read(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Approve(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("mods/ch/init.lua", "local x = 2 -- \u202Ehidden\n")
+	write("dots/setup.toml", "covers = ['spot']\n")
+	write("dots/spot/menu.toml", "title = 'Menu'\n")
+	os.MkdirAll(d+"/config", 0o700)
+	os.Symlink(d+"/dots/spot/menu.toml", d+"/config/menu.toml")
+	return s
+}
+
+func openManager(t *testing.T) *Manager {
+	t.Helper()
+	gtk.Init()
+	if gdk.DisplayGetDefault() == nil {
+		t.Skip("no display")
+	}
+	s := managedHome(t)
+	m := newManager(func() Overview {
+		mods, err := manage.Mods(s, nil)
+		return Overview{Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s)}
+	})
+	m.win.Present()
+	t.Cleanup(m.win.Destroy)
+	if !pump(func() bool { return m.text.scroll.VAdjustment().PageSize() > 0 }) {
+		t.Fatal("not laid out")
+	}
+	return m
+}
+
+func labels(w gtk.Widgetter) []string {
+	var ls []*gtk.Label
+	find[*gtk.Label](w, &ls)
+	var out []string
+	for _, l := range ls {
+		out = append(out, l.Text())
+	}
+	return out
+}
+
+func bufferText(tv *TextView) string {
+	start, end := tv.buf.Bounds()
+	return tv.buf.Text(start, end, true)
+}
+
+func TestManagerListsModsAndSetups(t *testing.T) {
+	m := openManager(t)
+	got := strings.Join(labels(m.items), " | ")
+	for _, want := range []string{"Mods", "ch | provider · CHANGED", "fresh | provider · not approved", "ok | provider · approved", "Setups", "~/dots | not approved"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	// The first is open, its review first.
+	if m.name.Text() != "ch" || !strings.Contains(m.state.Text(), "CHANGED") {
+		t.Errorf("%q %q", m.name.Text(), m.state.Text())
+	}
+	if a := m.about.Text(); strings.Contains(a, "\u202E") || !strings.Contains(a, `\u{202e}`) {
+		t.Errorf("about %q", a)
+	}
+	if !strings.Contains(bufferText(m.text), "CHANGED since you approved it") {
+		t.Errorf("review %q", bufferText(m.text))
+	}
+	pages := strings.Join(labels(m.pages), " | ")
+	if want := "Review | changed ch/init.lua | ch/init.lua | ch/mod.toml | Log | Audit log"; pages != want {
+		t.Errorf("pages %q, want %q", pages, want)
+	}
+
+	// The diff, in the text view, the override written out.
+	m.pages.SelectRow(m.pages.RowAtIndex(1))
+	if got := bufferText(m.text); got != "- 1    local x = 1\n+   1  local x = 2 -- \\u{202e}hidden" {
+		t.Errorf("diff %q", got)
+	}
+	// The setup, with the place for its commands.
+	m.items.SelectRow(m.items.RowAtIndex(3))
+	if !strings.HasPrefix(m.name.Text(), "Setup ~/dots") || !strings.Contains(strings.Join(labels(m.pages), " | "), "Commands, and what is not covered") {
+		t.Errorf("%q %q", m.name.Text(), labels(m.pages))
+	}
+	// Read anew, the same row stays chosen.
+	m.key(gdk.KEY_F5, 0)
+	if row := m.items.SelectedRow(); row == nil || row.Index() != 3 {
+		t.Error("F5 lost the row")
+	}
+}
+
+func TestManagerKeys(t *testing.T) {
+	m := openManager(t)
+	m.focusItems()
+	if !pump(func() bool { return m.in(m.items) }) {
+		t.Fatal("the list did not get the keyboard")
+	}
+	steps := []struct {
+		key  uint
+		into gtk.Widgetter
+	}{
+		{gdk.KEY_Right, m.pages}, {gdk.KEY_Right, m.text.Widget()},
+		{gdk.KEY_Escape, m.pages}, {gdk.KEY_Left, m.items},
+	}
+	for i, s := range steps {
+		if !m.key(s.key, 0) {
+			t.Fatalf("step %d: key not used", i)
+		}
+		if !pump(func() bool { return m.in(s.into) }) {
+			t.Fatalf("step %d: the keyboard is elsewhere", i)
+		}
+	}
+	if m.key(gdk.KEY_Down, gdk.AltMask) {
+		t.Error("used Alt+Down")
+	}
+}
+
+// TestManagerTakesNoStyleFromCSS: no stylesheet of a config or of the user's
+// changes the window, the view in it or its frame (F14).
+func TestManagerTakesNoStyleFromCSS(t *testing.T) {
+	gtk.Init()
+	if gdk.DisplayGetDefault() == nil {
+		t.Skip("no display")
+	}
+	hostile := `* { color: rgba(255,0,0,0); font-size: 1px; opacity: 0; background-color: red; }
+window, window.spot-manager, .spot-manager, .spot-manager *, headerbar, list, row, row:selected, label, scrolledwindow, box,
+.spot-manager-name, .spot-manager-sub, .spot-manager-heading, .spot-manager-title, .spot-textview, textview text {
+  color: rgba(255,0,0,0); background-color: red; font-size: 2px; font-family: serif; min-height: 900px; padding: 300px; }`
+	for _, prio := range []int{gtk.STYLE_PROVIDER_PRIORITY_APPLICATION, gtk.STYLE_PROVIDER_PRIORITY_USER} {
+		p := gtk.NewCSSProvider()
+		p.LoadFromString(hostile)
+		gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), p, uint(prio))
+		t.Cleanup(func() { gtk.StyleContextRemoveProviderForDisplay(gdk.DisplayGetDefault(), p) })
+	}
+	outside := gtk.NewLabel("outside")
+	other := gtk.NewWindow()
+	other.SetChild(outside)
+	other.Present()
+	t.Cleanup(other.Destroy)
+	m := openManager(t)
+	if !pump(func() bool { return outside.Color().Alpha() == 0 }) {
+		t.Fatalf("the hostile CSS did not apply at all: %s", outside.Color())
+	}
+	var ls []*gtk.Label
+	find[*gtk.Label](m.win, &ls)
+	if len(ls) < 10 {
+		t.Fatalf("%d labels", len(ls))
+	}
+	for _, l := range append(ls, &gtk.Label{Widget: m.win.Widget}) {
+		c := l.Color()
+		font := l.PangoContext().FontDescription()
+		if c.Alpha() < 0.99 || c.Red() > 0.99 && c.Green() < 0.1 || font.Size() < 8*pango.SCALE || font.Family() == "serif" {
+			t.Errorf("%q: colour %s, font %s %d", l.Text(), c, font.Family(), font.Size())
+		}
+	}
+	if h := m.name.Height(); h >= 300 {
+		t.Errorf("the name is %d high", h)
+	}
+	if h := m.win.Height(); h > 1000 {
+		t.Errorf("the window is %d high", h)
+	}
+}

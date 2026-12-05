@@ -19,6 +19,7 @@ var version = "dev"
 
 const usage = `usage: spot [flags] <config>
        spot daemon
+       spot manage
        spot --dismiss | --quit | --status
 
 spot renders a TOML-described dialog as a Wayland layer-shell overlay.
@@ -28,6 +29,9 @@ $XDG_CONFIG_HOME/spot/<name>.toml (default ~/.config/spot).
 Dialogs are shown by a background daemon (started on first use, or with
 "spot daemon"), so consecutive dialogs reuse one window instead of opening a
 new one each time. Without a usable daemon spot shows the dialog itself.
+
+spot manage opens a window of every mod and setup, to read them, their files
+and what changed since you approved them. Approving is at a terminal.
 
 The daemon reads $XDG_CONFIG_HOME/spot/daemon.toml (socket, log, timing)
 when it starts; run it from a systemd user service to have it up at login.
@@ -94,6 +98,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "mods" {
 		os.Exit(modsCommand(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "manage" {
+		os.Exit(manageCommand(os.Args[2:]))
 	}
 
 	var (
