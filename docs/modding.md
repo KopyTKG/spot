@@ -325,6 +325,9 @@ end)
 Arguments arrive as a list of strings. A Lua error becomes a failed call: non-zero exit status, the
 message on stderr, and in a dialog the control goes back to what it showed.
 
+The Hyprland actions a mod can ask the daemon for, and their parameters, are in
+[hyprland-actions.md](hyprland-actions.md).
+
 ### Helpers
 
 | Call | Returns / does |

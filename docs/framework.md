@@ -141,6 +141,22 @@ The daemon checks it as it checks a mod's request, with the same code; a config 
 with its setup, so it needs no permission of its own. A mod needs the kind in its permissions, and
 its approval says which actions with which values.
 
+**As built** (the actions, their parameters and the exact requests: [hyprland-actions.md](hyprland-actions.md)).
+Where it differs from the above:
+
+- **`eval` and `dispatch` are sent, from spot's own templates.** With a Lua config, 0.57 has no other
+  request for gaps, opacity, a workspace's layout, a monitor or a device (`keyword` does not work),
+  and `dispatch` is a Lua expression. Each hole of a template is a number spot wrote, a word of a fixed
+  list, or a name Hyprland just said with no character that could end a Lua string; a last check
+  refuses any other request before the socket. So "a value is never pasted into Lua" holds for
+  strings a mod or config gives, not for numbers spot writes.
+- `hyprland.read` is five actions (`.monitors`, `.window`, `.workspaces`, `.devices`, `.look`), all
+  granted by `read`. `hyprland.reload` is granted by `look`.
+- `nightlight` `0` is off. Names may also hold `@` and `:` (a mode `2560x1600@60.00`, a device
+  `06cb0001:00-06cb:ce78-touchpad`), as `action.PlainName` allows.
+- A touchpad toggle moves from what spot last did: Hyprland has no getter for a device's `enabled`.
+- `monitor.set` keeps what is not given as read, except `vrr`, which Hyprland does not report.
+
 ## Approvals only root can write
 
 **Decided: yes.** Records move from your home to `/var/lib/spot/approvals/<uid>/`.
