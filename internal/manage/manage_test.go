@@ -190,7 +190,7 @@ func TestSetupsAreFoundFromTheConfigFolder(t *testing.T) {
 	if d := page(ps, "changed bin/hello"); d == nil || !d.Diff || !strings.Contains(d.Old, "hi") || !strings.Contains(d.Text, "bye") {
 		t.Errorf("diff %+v", d)
 	}
-	if c := page(ps, "Commands, and what is not covered"); c == nil || !strings.Contains(c.Text, "#57") {
+	if c := page(ps, "Commands, and what is not covered"); c == nil || !strings.Contains(c.Text, "Commands its configs run") {
 		t.Errorf("%+v", c)
 	}
 	if r := page(ps, "Review"); r == nil || !strings.Contains(r.Text, "Covered folders") || !strings.Contains(r.Text, h.Home+"/config/menu.toml") {

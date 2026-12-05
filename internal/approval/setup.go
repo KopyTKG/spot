@@ -473,6 +473,9 @@ func WriteSetupFiles(w io.Writer, x *Setup) { writeTexts(w, x.Texts()) }
 // SetupPages are the files of x, one page each.
 func SetupPages(x *Setup) []Page { return textPages(x.Texts()) }
 
+// WriteSetupCommands lists what the configs of x run, as the review does.
+func WriteSetupCommands(w io.Writer, x *Setup) { writeCommands(safe{w}, x) }
+
 // writeCommands lists what the configs run, grouped by how far the approval
 // reaches into it: what it does not cover first.
 func writeCommands(w io.Writer, x *Setup) {

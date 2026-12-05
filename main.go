@@ -20,6 +20,7 @@ var version = "dev"
 const usage = `usage: spot [flags] <config>
        spot daemon
        spot manage
+       spot configs [allow|diff|revoke] [setup]
        spot --dismiss | --quit | --status
 
 spot renders a TOML-described dialog as a Wayland layer-shell overlay.
@@ -32,6 +33,8 @@ new one each time. Without a usable daemon spot shows the dialog itself.
 
 spot manage opens a window of every mod and setup, to read them, their files
 and what changed since you approved them. Approving is at a terminal.
+spot configs approves a setup: the folders of configs and scripts its
+setup.toml names, checked before spot runs them.
 
 The daemon reads $XDG_CONFIG_HOME/spot/daemon.toml (socket, log, timing)
 when it starts; run it from a systemd user service to have it up at login.

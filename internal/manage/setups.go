@@ -133,16 +133,15 @@ func SetupPages(x Setup) []Page {
 	return append(out, files(now)...)
 }
 
-// commandsPage is where every command the setup's configs run, and what of
-// them is not covered, is to be listed.
-//
-// TODO(#57): list them here; until then the page says that they are not.
-func commandsPage(Setup) Page {
-	return Page{Title: "Commands, and what is not covered", Text: "" +
-		"Not listed yet.\n\n" +
-		"Every command the configs of this setup run, and what they run that the\n" +
-		"setup does not cover, is to be shown here (#57). Until then read the\n" +
-		"configs themselves: each is a page of its own.\n"}
+// commandsPage is every command the setup's configs run, grouped by how far
+// the approval reaches into what each starts (#57).
+func commandsPage(x Setup) Page {
+	if x.Setup == nil {
+		return Page{Title: "Commands, and what is not covered", Text: "The setup could not be read, so neither could its configs.\n"}
+	}
+	var b strings.Builder
+	approval.WriteSetupCommands(&b, x.Setup)
+	return Page{Title: "Commands, and what is not covered", Text: b.String()}
 }
 
 // SetupName is how a setup is named in a list: its folder, home as ~.
