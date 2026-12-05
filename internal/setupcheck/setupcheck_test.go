@@ -224,7 +224,7 @@ func TestTheProgramBehindAWrapperIsChecked(t *testing.T) {
 	c := h.check(dir + "/spot-config/menu.toml")
 	env := []string{"PATH=/usr/bin:" + dir + "/bin", "HOME=" + h.Home, "SPOT_CONFIG_DIR=" + dir + "/spot-config"}
 	wrapped := []string{"uwsm-app -- hello yazi", "uwsm-app -s b -- $SPOT_CONFIG_DIR/../bin/hello", "systemd-run --user --scope -q -- hello",
-		"env A=1 hello", "xdg-terminal-exec hello", "uwsm-app -- xdg-terminal-exec ~/setup/bin/hello"}
+		"env A=1 hello", "xdg-terminal-exec ~/setup/bin/hello", "uwsm-app -- xdg-terminal-exec ~/setup/bin/hello"}
 	for _, line := range wrapped {
 		if err := c.Command(line, env, dir); err != nil {
 			t.Errorf("%q: %v", line, err)
@@ -236,7 +236,7 @@ func TestTheProgramBehindAWrapperIsChecked(t *testing.T) {
 		refusedFor(t, c.Command(line, env, dir), "bin/hello has changed")
 	}
 	// What spot does not follow runs, as any line it cannot tell.
-	for _, line := range []string{"uwsm-app -T -- hello", "nohup hello", "env PATH=/x hello", "uwsm-app -- hello.desktop"} {
+	for _, line := range []string{"uwsm-app -T -- hello", "nohup hello", "env PATH=/x hello", "uwsm-app -- hello.desktop", "xdg-terminal-exec hello"} {
 		if err := c.Command(line, env, dir); err != nil {
 			t.Errorf("%q: %v", line, err)
 		}

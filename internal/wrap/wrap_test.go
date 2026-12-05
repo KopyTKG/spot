@@ -71,14 +71,18 @@ func TestTheProgramBehindAWrapper(t *testing.T) {
 		"env --ignore-environment $HOME/x": "$HOME/x",
 
 		// xdg-terminal-exec
-		"xdg-terminal-exec yazi": "yazi",
-		"xdg-terminal-exec -- x": "x",
+		"xdg-terminal-exec /usr/bin/yazi":           "/usr/bin/yazi",
+		"xdg-terminal-exec -- ~/bin/x":              "~/bin/x",
+		"xdg-terminal-exec $SPOT_CONFIG_DIR/x.sh a": "$SPOT_CONFIG_DIR/x.sh a",
 
 		// Nested, up to three.
-		"uwsm-app -- setsid -f x":                   "x",
-		"setsid -f uwsm-app -- env A=1 x":           "x",
-		"uwsm-app -- xdg-terminal-exec arch-x":      "arch-x",
-		"env A=1 systemd-run --user --scope -- x a": "x a",
+		"uwsm-app -t scope -- setsid -f x":           "x",
+		"uwsm-app -- setsid -f /usr/bin/x":           "/usr/bin/x",
+		"setsid -f uwsm-app -- env A=1 ~/bin/x":      "~/bin/x",
+		"uwsm-app -- xdg-terminal-exec ~/bin/arch-x": "~/bin/arch-x",
+		"systemd-run --user -- setsid -f /bin/x":     "/bin/x",
+		"systemd-run --user --scope -- setsid -f x":  "x",
+		"env A=1 systemd-run --user --scope -- x a":  "x a",
 	} {
 		if got, ok := program(line); !ok || got != want {
 			t.Errorf("%q: %q %v, want %q", line, got, ok, want)
@@ -118,6 +122,13 @@ func TestWhatAWrapperIsNotFollowedThrough(t *testing.T) {
 		"setsid setsid setsid setsid x", "env setsid env setsid x",
 		// An inner wrapper whose words are not followed.
 		"uwsm-app -- setsid -x y", "setsid env PATH=/x y",
+		// Looked for on another PATH than the caller's (#65 review): in a
+		// terminal, or by a wrapper inside a user service.
+		"xdg-terminal-exec yazi", "xdg-terminal-exec -- x", "uwsm-app -- setsid -f x", "uwsm-app -t service -- env x",
+		"systemd-run --user -- setsid x", "uwsm-app -- xdg-terminal-exec arch-x", "uwsm-app -- setsid xdg-terminal-exec /bin/x",
+		// What a loader or interpreter loads, or where a terminal's entry is read.
+		"env LD_PRELOAD=/x.so y", "env BASH_ENV=/x y", "env XDG_CONFIG_HOME=/x xdg-terminal-exec /bin/y", "env PYTHONPATH=/x y",
+		"systemd-run --user -E LD_LIBRARY_PATH=/x -- y", "env NODE_OPTIONS=--require=/x y",
 	} {
 		if got, ok := program(line); ok {
 			t.Errorf("%q: followed to %q", line, got)
@@ -126,7 +137,7 @@ func TestWhatAWrapperIsNotFollowedThrough(t *testing.T) {
 }
 
 func TestWhereEachWrapperIs(t *testing.T) {
-	line := "  uwsm-app -- setsid -f x"
+	line := "  uwsm-app -t scope -- setsid -f x"
 	ws, at, ok := Unwrap(line)
 	if !ok || len(ws) != 2 || line[ws[0]:ws[0]+8] != "uwsm-app" || line[ws[1]:ws[1]+6] != "setsid" || line[at:] != "x" {
 		t.Errorf("%v %d %v", ws, at, ok)

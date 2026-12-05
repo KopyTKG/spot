@@ -338,7 +338,7 @@ A file belongs to the setup of the nearest `setup.toml` above it (links followed
   and a program outside the covered folders is not checked: both run as before.
 - Behind these wrappers, and only these, the program is the word after the wrapper's options, and it
   is checked as a first word would be (the wrapper is checked too, as a program of its own); up to
-  three deep, as in `uwsm-app -- setsid -f x`:
+  three deep, as in `uwsm-app -t scope -- setsid -f x`:
   - `uwsm-app [-s slice] [-t scope|service] [-a name] [-u unit] [-d text] [-p Property=value] [-S out|err|both] -- x`,
     not a Desktop Entry (`x.desktop`);
   - `setsid [-f] [-w] [-c] [--] x` (or `--fork`, `--wait`, `--ctty`);
@@ -349,7 +349,14 @@ A file belongs to the setup of the nearest `setup.toml` above it (links followed
   A property (`-p`) is one that does not change where or how the program is found (`Type`,
   `ExitType`, `CollectMode`, `StandardOutput`, `StandardError`, `KillMode`, `KillSignal`,
   `TimeoutStopSec`, `SendSIGHUP`, `Description`, `CPUWeight`, `CPUQuota`, `IOWeight`, `MemoryHigh`,
-  `MemoryMax`, `TasksMax`, `Nice`); `PATH` is never set. The wrapper's own words must be plain (no
+  `MemoryMax`, `TasksMax`, `Nice`). A variable (`env NAME=value`, `-E`) may not be one that decides
+  where a program is found or what is loaded with it: not `PATH`, `HOME`, `SHELL`, `IFS`, `BASH_ENV`,
+  `ENV`, `LD_*`, `XDG_*`, `PYTHON*`, `PERL*`, `RUBY*`, `LUA_*`, `GIO_*`, nor any `…PATH` or
+  `…_OPTIONS`. Where the program is looked for on another `PATH` than spot's, only a path names it
+  (`/…`, `~/…`, `$HOME/…`, `$SPOT_CONFIG_DIR/…`): behind `xdg-terminal-exec`, since the terminal
+  searches places of its own; and behind a wrapper inside a user service (`systemd-run --user`
+  without `--scope`, `uwsm-app` without `-t scope`), which finds it on the user manager's `PATH`. A
+  bare name there makes the line not checked. The wrapper's own words must be plain (no
   quotes, `$` or patterns), and `x` a name or a full path, not one from the current folder (`bin/x`).
   An option not listed, or anything else, makes the line not checked: spot never guesses where the
   program is. No other wrapper is followed (`sh -c`, `bash -c`, `exec`, `nohup`, `timeout`, `sudo`,
