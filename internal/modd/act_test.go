@@ -107,15 +107,18 @@ func TestWritableIsEveryApprovedMods(t *testing.T) {
 
 // A root command through a real host: the daemon builds its words from the
 // approval and the checked values, hands them to the escalator as words of
-// their own, and the audit log has the command in full and how it ended (#37).
+// their own, and the audit log has the command in full and how it ended
+// (#37). The mod gets an id, and is told by it how the command ended.
 func TestARootCommandThroughARealHost(t *testing.T) {
 	f := newFixture(t)
 	d := t.TempDir()
 	os.Chmod(d, 0o700)
-	was, wasBy, wasAudit := escalate.Escalator, escalate.By, root.Audit
-	t.Cleanup(func() { escalate.Escalator, escalate.By, root.Audit = was, wasBy, wasAudit })
+	was, wasBy, wasAudit, wasEnded, wasWritable := escalate.Escalator, escalate.By, root.Audit, root.Ended, system.Writable
+	t.Cleanup(func() {
+		escalate.Escalator, escalate.By, root.Audit, root.Ended, system.Writable = was, wasBy, wasAudit, wasEnded, wasWritable
+	})
 	escalate.Escalator, escalate.By = d+"/escalate", rootonly.Check{Owner: os.Getuid(), Top: d}
-	os.WriteFile(escalate.Escalator, []byte("#!/bin/sh\nfor a in \"$@\"; do printf '[%s]' \"$a\"; done > "+d+"/args\n"), 0o755)
+	os.WriteFile(escalate.Escalator, []byte("#!/bin/sh\nfor a in \"$@\"; do printf '[%s]' \"$a\"; done > "+d+"/args\nexit 4\n"), 0o755)
 	os.WriteFile(d+"/ufw", []byte("#!/bin/sh\n"), 0o755)
 	f.write("mods/m/mod.toml", `
 [[permissions.root]]
@@ -126,29 +129,38 @@ proto   = ["tcp", "udp"]
 reason  = "delete a rule"
 `)
 	f.write("mods/m/init.lua", `
+local ended = "none"
 spot.on("delete", function() return spot.act("root.run", { name = "delete", port = 22, proto = "tcp" }) end)
 spot.on("bad", function() local ok, err = pcall(function() return spot.act("root.run", { name = "delete", port = 22, proto = "tcp; reboot" }) end) return err end)
+spot.on("root_ended", function(args) ended = table.concat(args, " ") end)
+spot.on("ended", function() return ended end)
 `)
 	f.approve()
 	SetActions(f.store)
-	if _, err := f.Call("m.delete", nil); err != nil {
+	id, err := f.Call("m.delete", nil)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if got, err := f.Call("m.bad", nil); err != nil || !strings.Contains(string(got), "proto: must be one of tcp, udp") {
 		t.Errorf("%s %v", got, err)
 	}
-	var log string
-	for range 200 {
-		b, _ := os.ReadFile(AuditPath(f.store, "m"))
-		if log = string(b); strings.Contains(log, "ended") {
+	var got string
+	for range 300 {
+		b, _ := f.Call("m.ended", nil)
+		if got = string(b); got != `"none"` {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+	if want := `"` + string(id) + ` delete 4 false ended"`; got != want {
+		t.Errorf("the mod was told %s, want %s", got, want)
+	}
+	b, _ := os.ReadFile(AuditPath(f.store, "m"))
+	log := string(b)
 	for _, want := range []string{
 		`action   "action root.run name=delete"`,
-		`root     "started: ` + d + `/ufw delete allow 22/tcp"`,
-		`root     "ended, status 0: ` + d + `/ufw delete allow 22/tcp"`,
+		`root     "started (` + string(id) + `): ` + d + `/ufw delete allow 22/tcp"`,
+		`root     "ended (` + string(id) + `), status 4 (refused, a wrong password, or the command failed): ` + d + `/ufw delete allow 22/tcp"`,
 		`refused  "action root.run: root.run: proto: must be one of tcp, udp"`,
 	} {
 		if !strings.Contains(log, want) {
@@ -157,5 +169,9 @@ spot.on("bad", function() local ok, err = pcall(function() return spot.act("root
 	}
 	if b, _ := os.ReadFile(d + "/args"); string(b) != "[m][delete a rule][--]["+d+"/ufw][delete][allow][22/tcp]" {
 		t.Errorf("%s", b)
+	}
+	// Nobody else may say that a root command ended.
+	if _, err := f.Call("m.root_ended", []string{"1", "delete", "0", "true", "ended"}); err == nil || !strings.Contains(err.Error(), "only spot makes this request") {
+		t.Errorf("a forged end: %v", err)
 	}
 }

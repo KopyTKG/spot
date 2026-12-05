@@ -216,6 +216,30 @@ func pathsIn(word string) (abs, rel []string) {
 	return abs, rel
 }
 
+// Planted refuses the words of a command, as root.run (#37) builds them, when
+// one names a file (pathsIn; a bare word as a file in /, where it runs) in a
+// folder any approved mod may write, as named or once its links are followed:
+// what runs as root, or what it reads, could have been put there. When what
+// mods may write cannot be told, everything is refused.
+func Planted(a action.Asker, words []string) error {
+	folders, err := writable(a)
+	if err != nil {
+		return err
+	}
+	for _, w := range words {
+		abs, _ := pathsIn(w)
+		if !strings.ContainsRune(w, '/') {
+			abs = append(abs, filepath.Join("/", w))
+		}
+		for _, p := range abs {
+			if err := notWritable(folders, "the file", p); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // bounded keeps the first max bytes written to it and notes that there were
 // more.
 type bounded struct {

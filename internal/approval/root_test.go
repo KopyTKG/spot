@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gitlab.com/KopyTKG/spot/internal/mod"
 )
 
 const firewall = `
@@ -79,5 +81,39 @@ func TestARootCommandIsReviewedInFull(t *testing.T) {
 	it := Review(&out, m3, old)
 	if it[0].New || !strings.Contains(out.String(), "the reason given has changed for: root") {
 		t.Errorf("a reason:\n%s", &out)
+	}
+}
+
+// What makes a root command run more than it shows is said too.
+func TestARootCommandThatRunsMoreSaysSo(t *testing.T) {
+	key := func(words ...string) string {
+		list := make([]any, len(words))
+		for i, w := range words {
+			list[i] = w
+		}
+		r, err := mod.RootEntry{"name": "x", "reason": "r", "command": list}.Root()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Key()
+	}
+	for _, c := range []struct {
+		key, says string
+	}{
+		{key("/usr/bin/bash", "/usr/lib/fw/apply"), "bash runs whatever it is given"},
+		{key("/usr/bin/env", "ufw", "reload"), "env runs whatever"},
+		{key("/usr/bin/python3.12", "/usr/lib/fw.py"), "python3.12 runs whatever"},
+		{key("/usr/bin/sudo", "-u", "nobody", "id"), "sudo runs whatever"},
+		{key("/usr/bin/find", "/var/log", "-name", "x", "-exec", "rm", ";"), "find with -exec"},
+		{key("/usr/bin/foo", "-e", "print"), "a word -c or -e"},
+		{key("/usr/bin/ufw", "--rules=/home/u/rules"), "it names /home/u/rules, which you can write"},
+		{key("/usr/bin/cp", "/tmp/x", "/etc/x"), "it names /tmp/x"},
+	} {
+		if d := danger("root", c.key); !strings.Contains(d, "ALSO: ") || !strings.Contains(d, c.says) {
+			t.Errorf("%s: %s", c.key, d)
+		}
+	}
+	if d := danger("root", key("/usr/bin/ufw", "delete", "allow", "22/tcp")); strings.Contains(d, "ALSO") || !strings.Contains(d, "AS ROOT") {
+		t.Errorf("plain: %s", d)
 	}
 }

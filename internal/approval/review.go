@@ -54,7 +54,7 @@ func danger(kind, what string) string {
 		}
 	// Built-in actions (#36): what spot does for it.
 	case "root":
-		return "runs this command AS ROOT, after your password each time, with any values its holes allow: what the program can do as root, this mod can ask for"
+		return rootDanger(what)
 	case "terminal":
 		return "runs this command in your terminal, outside the sandbox"
 	case "open":

@@ -14,8 +14,13 @@
 // The mod never has root and never sees the password: the escalator asks for
 // it, at a terminal or, without one, in spot's password popup (spot-askpass),
 // which hands it to sudo alone. The command runs on its own; the action
-// returns once it has started. Every root command is in the mod's audit log:
-// its words in full, and how it ended (F9).
+// returns its id once it has started, and when it ends the mod's request
+// root_ended is called with that id and how it ended. Every root command is in
+// the mod's audit log: its words in full, and how it ended (F9). It is killed,
+// with its process group, after Limit.
+//
+// No word may name a file in a folder an approved mod may write (as the #36
+// actions refuse), nor may the program be anything but root's alone.
 package root
 
 import (
@@ -29,8 +34,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/action/system"
 	"gitlab.com/KopyTKG/spot/internal/escalate"
 	"gitlab.com/KopyTKG/spot/internal/mod"
 )
@@ -152,6 +161,9 @@ func value(r mod.Root, name string, raw any) (string, error) {
 			return "", errors.New("must be a name")
 		case strings.HasPrefix(v, "-"):
 			return "", errors.New("a value starting with - could be read as an option")
+		case strings.HasPrefix(v, "@"):
+			// Some programs read @file as arguments taken from a file.
+			return "", errors.New("a value starting with @ could be read as a file of arguments")
 		case !action.PlainName(v):
 			return "", fmt.Errorf("%q is no plain name", v)
 		case strings.Trim(v, ".") == "":
@@ -164,6 +176,41 @@ func value(r mod.Root, name string, raw any) (string, error) {
 
 // busy is held while a root command runs: one password popup at a time.
 var busy sync.Mutex
+
+// Limits of one root command. Variables for the tests alone.
+var (
+	// Limit is the most a root command may take, from its start, the
+	// password popup included: then the escalator's process group is
+	// killed.
+	Limit = 5 * time.Minute
+	// waitDelay is how long its output is waited for once it has ended: a
+	// program it left behind may hold it open.
+	waitDelay = 5 * time.Second
+)
+
+// Ended tells the mod how its root command ended (the request root_ended):
+// its id as root.run returned it, the entry's name, its exit status (-1 when
+// it was killed) and how it ended. The daemon sets it; unset, nobody is told.
+var Ended func(mod string, e End)
+
+// End is how a root command ended.
+type End struct {
+	ID     int64
+	Name   string // the entry's
+	Status int    // the escalator's exit status; -1 when killed
+	How    string // "ended", "timeout" (killed at Limit), "killed"
+}
+
+// OK is whether it ended with status 0.
+func (e End) OK() bool { return e.How == "ended" && e.Status == 0 }
+
+// Args are e as the mod's request root_ended gets them: id, name, status,
+// "true" or "false", how.
+func (e End) Args() []string {
+	return []string{strconv.FormatInt(e.ID, 10), e.Name, strconv.Itoa(e.Status), strconv.FormatBool(e.OK()), e.How}
+}
+
+var ids atomic.Int64
 
 func run(_ context.Context, c action.Checked) (any, error) {
 	if c.Asker.Config || c.Entry == "" {
@@ -193,6 +240,10 @@ func run(_ context.Context, c action.Checked) (any, error) {
 	if err := escalate.By.Program(prog); err != nil {
 		return notRun(fmt.Errorf("the program is not root's alone: %w", err))
 	}
+	// Nor may any file a word names lie where a mod may write (#36's rule).
+	if err := system.Planted(c.Asker, argv); err != nil {
+		return notRun(err)
+	}
 	argv[0] = prog
 	if !busy.TryLock() {
 		return notRun(errors.New("another root command is waiting for your password, or still running"))
@@ -205,31 +256,52 @@ func run(_ context.Context, c action.Checked) (any, error) {
 	}
 	// No terminal: the escalator asks in a popup. Nothing of the command's
 	// output goes to the mod; what it says on failure, to the daemon's log.
+	// A group of its own, to be killed whole at Limit; and killed if the
+	// daemon dies first (the escalator script, not sudo: a set-uid program
+	// drops the parent-death signal when it starts).
 	var said bounded
 	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = "/", nil, nil, &said
+	cmd.WaitDelay = waitDelay
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	if err := cmd.Start(); err != nil {
 		busy.Unlock()
 		return notRun(err)
 	}
+	id := ids.Add(1)
 	line := strings.Join(argv, " ")
-	Audit(c.Asker.Mod, "root", "started: "+line)
+	Audit(c.Asker.Mod, "root", fmt.Sprintf("started (%d): %s", id, line))
+	var timedOut atomic.Bool
+	timer := time.AfterFunc(Limit, func() {
+		timedOut.Store(true)
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	})
 	go func() {
-		defer busy.Unlock()
 		err := cmd.Wait()
-		status := cmd.ProcessState.ExitCode()
+		timer.Stop()
+		e := End{ID: id, Name: r.Name, Status: -1, How: "killed"}
+		if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Exited() {
+			e.Status, e.How = ws.ExitStatus(), "ended"
+		}
 		switch {
-		case err == nil:
-			Audit(c.Asker.Mod, "root", "ended, status 0: "+line)
-		case status >= 0:
-			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended, status %d (refused, a wrong password, or the command failed): %s", status, line))
-			if len(said.b) > 0 {
-				log.Printf("mod %s: root %s: %s", c.Asker.Mod, r.Name, strconv.Quote(string(said.b)))
-			}
+		case timedOut.Load():
+			e.Status, e.How = -1, "timeout"
+			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d): took too long, killed after %v: %s", id, Limit, line))
+		case e.How == "killed":
+			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d): %v: %s", id, err, line))
+		case e.Status == 0:
+			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d), status 0: %s", id, line))
 		default:
-			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended: %v: %s", err, line))
+			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d), status %d (refused, a wrong password, or the command failed): %s", id, e.Status, line))
+		}
+		if e.Status != 0 && len(said.b) > 0 {
+			log.Printf("mod %s: root %s: %s", c.Asker.Mod, r.Name, strconv.Quote(string(said.b)))
+		}
+		busy.Unlock()
+		if Ended != nil {
+			Ended(c.Asker.Mod, e)
 		}
 	}()
-	return nil, nil
+	return id, nil
 }
 
 // bounded keeps the last part of what is written to it.

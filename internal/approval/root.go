@@ -2,6 +2,8 @@ package approval
 
 import (
 	"fmt"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"gitlab.com/KopyTKG/spot/internal/mod"
@@ -22,6 +24,62 @@ func RootCommand(r mod.Root, indent string) string {
 		fmt.Fprintf(&b, "\n%s{%s}: %s", indent, h.Name, HoleType(h))
 	}
 	return b.String()
+}
+
+// rootDanger is what the review says against a root command: always that it
+// runs as root, and also what makes it run more than it shows.
+func rootDanger(key string) string {
+	const always = "runs this command AS ROOT, after your password each time, with any values its holes allow: what the program can do as root, this mod can ask for"
+	r, err := mod.ParseKey(key)
+	if err != nil {
+		return always
+	}
+	var more []string
+	prog := filepath.Base(r.Command[0])
+	switch {
+	case slices.Contains(runsAnything, prog) || slices.ContainsFunc(interpreters, func(p string) bool { return strings.HasPrefix(prog, p) }):
+		more = append(more, prog+" runs whatever it is given: this is root for anything")
+	case prog == "find" && slices.ContainsFunc(r.Command, func(w string) bool { return slices.Contains([]string{"-exec", "-execdir", "-ok", "-okdir"}, w) }):
+		more = append(more, "find with -exec runs other programs as root")
+	}
+	if slices.ContainsFunc(r.Command[1:], func(w string) bool { return w == "-c" || w == "-e" }) {
+		more = append(more, "a word -c or -e: many programs run the next word as code")
+	}
+	for _, w := range r.Command {
+		if p := userPath(w); p != "" {
+			more = append(more, "it names "+p+", which you can write: whatever is there then runs or is read as root")
+			break
+		}
+	}
+	if len(more) == 0 {
+		return always
+	}
+	return always + ". ALSO: " + strings.Join(more, "; ")
+}
+
+// runsAnything are programs that run what they are given; interpreters, by
+// the start of their name (python3.12).
+var (
+	runsAnything = []string{"sh", "bash", "dash", "zsh", "fish", "ksh", "mksh", "csh", "tcsh", "busybox", "env", "sudo", "su", "doas",
+		"pkexec", "run0", "xargs", "nohup", "setsid", "nice", "ionice", "timeout", "stdbuf", "chroot", "nsenter", "systemd-run",
+		"script", "expect", "awk", "gawk", "mawk", "nawk", "vi", "vim", "nvim", "emacs", "nano", "less", "more", "flock", "watch", "strace", "gdb"}
+	interpreters = []string{"python", "perl", "ruby", "node", "nodejs", "deno", "bun", "lua", "luajit", "php", "tclsh", "wish", "guile", "Rscript", "julia", "java", "osascript"}
+)
+
+// userPath is the path a word names, if it lies in a folder a user may write
+// (a home, /tmp), else "".
+func userPath(word string) string {
+	for _, part := range append([]string{word}, strings.FieldsFunc(word, func(r rune) bool { return r == '=' || r == ':' || r == ',' })...) {
+		if i := strings.IndexByte(part, '/'); i >= 0 {
+			part = part[i:]
+		}
+		for _, top := range []string{"/home/", "/root/", "/var/home/", "/tmp/", "/var/tmp/", "/dev/shm/", "/run/user/"} {
+			if strings.HasPrefix(part, top) {
+				return part
+			}
+		}
+	}
+	return ""
 }
 
 // HoleType says in words what a hole may be.

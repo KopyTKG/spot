@@ -28,7 +28,7 @@ type RootEntry map[string]any
 const (
 	HolePort = "port" // a whole number from 1 to 65535
 	HoleInt  = "int"  // a whole number from 0 to MaxHoleInt: never one that starts with -
-	HoleName = "name" // a plain name (letters, digits, _ . - @ :), not starting with -, not only dots
+	HoleName = "name" // a plain name (letters, digits, _ . - @ :), not starting with - or @, not only dots
 )
 
 // MaxHoleInt is the largest "int".
@@ -42,6 +42,7 @@ const (
 	maxRootHoles   = 8
 	maxRootChoices = 16
 	maxRootChoice  = 64
+	maxRootReason  = 200
 )
 
 // Root is an entry as spot reads it.
@@ -95,6 +96,11 @@ func (e RootEntry) Root() (Root, error) {
 	reason, _ := e["reason"].(string)
 	if strings.TrimSpace(reason) == "" {
 		return fail("needs the reason for it")
+	}
+	// It is shown with the command in the password popup: it may not push
+	// the command out of sight, nor be read differently there.
+	if len(reason) > maxRootReason || !plainReason(reason) {
+		return fail("reason: one line of printable ASCII, at most %d long, words split by single spaces", maxRootReason)
 	}
 	r.Reason = reason
 	words, ok := strings_(e["command"])
@@ -169,6 +175,17 @@ func (e RootEntry) Root() (Root, error) {
 	}
 	slices.SortFunc(r.Holes, func(a, b Hole) int { return strings.Compare(a.Name, b.Name) })
 	return r, nil
+}
+
+// plainReason is a reason as the popup shows it: printable ASCII, words split
+// by single spaces, none at either end.
+func plainReason(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < ' ' || s[i] > '~' {
+			return false
+		}
+	}
+	return s == strings.TrimSpace(s) && !strings.Contains(s, "  ")
 }
 
 // strings_ is v as a list of strings, as TOML or JSON decoded it.

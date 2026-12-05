@@ -375,9 +375,11 @@ reason  = "delete a rule"
 ```
 
 Built in 0.12 as the action `root.run` ([modding.md](modding.md#root-commands)). The program is a full
-path, and root's alone; a hole's value is never free text and never starts with `-`; a config cannot
-ask for one (a menu entry runs its own command); one runs at a time; the action returns once it has
-started, and how it ended is in the audit log.
+path, and root's alone, and no word names a file an approved mod may write; a hole's value is never
+free text and never starts with `-` or `@`; a config cannot ask for one (a menu entry runs its own
+command); one runs at a time, for at most 5 minutes; the action returns an id once it has started, and
+when it ends the mod's request `root_ended` is called with that id and the status, which is also in
+the audit log. The popup shows the command first and takes no style from the user.
 
 **Decided: spot contains no `sudo`.** Escalating is the work of a separate script, the *escalator*,
 which **the user provides**. Its whole job: warn, ask for the password, run one specific command.
@@ -393,9 +395,10 @@ which **the user provides**. Its whole job: warn, ask for the password, run one 
   field, and its program is fixed in the script, never taken from `SUDO_ASKPASS` as the caller set
   it. Run from a terminal (approving a mod), it asks there as now. Any program running as you can
   imitate a popup; the line below already accepts that.
-- **Where spot learns which script: a root-owned file in `/etc/spot/`**, naming a script that is
-  root-owned too. spot refuses it otherwise. A config, a mod or a cloned setup cannot point it
-  elsewhere, and nothing running as you can swap it.
+- **The script is `/etc/spot/escalate` itself** ([the escalator](#the-escalator)): root's, as is every
+  folder above it, and writable by nobody else. spot refuses it otherwise. There is no setting for
+  another path: a config, a mod or a cloned setup cannot point it elsewhere, and nothing running as
+  you can swap it.
 - Without one, a request that needs root fails and says how to set it up. spot ships an example
   script; it is not installed as the active one.
 - The mod process never has root and never sees the password.
