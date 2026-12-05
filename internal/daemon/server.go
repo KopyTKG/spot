@@ -217,6 +217,9 @@ func show(conn net.Conn, sh *ui.Shell, req protocol.Request, reply func(protocol
 		close(gone)
 	}()
 
+	// Said before anything of the dialog runs: a client that loses the
+	// daemon after this must not show the dialog again (#36).
+	reply(protocol.Response{Accepted: true})
 	onMain(func() { sh.Sched.Enqueue(j) })
 	select {
 	case r := <-j.Reply:

@@ -20,15 +20,20 @@ import (
 
 // ViaDaemon shows req through the daemon, starting one if none is running.
 // ok is false when that is not possible and the caller should run the dialog
-// itself.
+// itself. Once the daemon has taken the dialog, ok stays true: a daemon that
+// then stops leaves an error response, never a second dialog, since what the
+// first was doing may have happened (#36).
 func ViaDaemon(req protocol.Request) (resp protocol.Response, ok bool) {
 	conn, err := dialDaemon(true)
 	if err != nil {
 		return resp, false
 	}
-	resp, err = protocol.RoundTrip(conn, req)
+	resp, accepted, err := protocol.Show(conn, req)
 	conn.Close()
 	if err != nil {
+		if accepted {
+			return stopped(req, err), true
+		}
 		fmt.Fprintf(os.Stderr, "spot: daemon: %v (showing the dialog directly)\n", err)
 		return resp, false
 	}
@@ -40,11 +45,25 @@ func ViaDaemon(req protocol.Request) (resp protocol.Response, ok bool) {
 			return resp, false
 		}
 		defer conn.Close()
-		if resp, err = protocol.RoundTrip(conn, req); err != nil || resp.Stale {
+		resp, accepted, err = protocol.Show(conn, req)
+		if err != nil && accepted {
+			return stopped(req, err), true
+		}
+		if err != nil || resp.Stale {
 			return resp, false
 		}
 	}
 	return resp, true
+}
+
+// stopped is the response of a dialog whose daemon went away while it was up.
+func stopped(req protocol.Request, err error) protocol.Response {
+	return protocol.Response{
+		Code: protocol.ExitError,
+		Stderr: fmt.Sprintf("spot: the daemon stopped while %s was up (%v): what it was doing may have happened; "+
+			"it is not shown again\n", filepath.Base(req.Config), err),
+		Fault: true,
+	}
 }
 
 // dialDaemon connects to the running daemon. With start set it launches one

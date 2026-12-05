@@ -112,6 +112,11 @@ pre-0.4 way. spot also falls back to this when no daemon can be reached or
 started (for example with no `WAYLAND_DISPLAY`). Chaining and `--sub` then do
 nothing.
 
+It does not fall back once the daemon has taken the dialog: a daemon that
+stops while the dialog is up (a crash, `kill`) may already have run what was
+chosen, so spot exits with status 3 and says the daemon stopped and that what
+the dialog was doing may have happened, rather than showing it a second time.
+
 ## `daemon.toml`
 
 Optional settings, in `${XDG_CONFIG_HOME:-~/.config}/spot/daemon.toml`. It is

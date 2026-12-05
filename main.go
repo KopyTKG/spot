@@ -73,8 +73,8 @@ func fatal(format string, args ...any) {
 	os.Exit(protocol.ExitError)
 }
 
-// failDialog is fatal for a dialog that will not open: it also says so where it
-// is seen when stderr is not.
+// failDialog is fatal for a dialog that will not open: it says so on stderr,
+// and, when stderr is no terminal (a keybind, a bar), in a notification.
 func failDialog(cfgPath, format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	fmt.Fprintf(os.Stderr, "spot: %s\n", msg)
@@ -82,9 +82,20 @@ func failDialog(cfgPath, format string, args ...any) {
 	os.Exit(protocol.ExitError)
 }
 
+// report notifies of a dialog that did not open, only where stderr is not
+// seen: at a terminal, what is on stderr already says it.
 func report(cfgPath, msg string) {
-	notify.Failure(notify.Daemon(), "spot: "+filepath.Base(cfgPath)+" did not open", msg)
+	if stderrSeen() {
+		return
+	}
+	notifyFailure(notify.Daemon(), "spot: "+filepath.Base(cfgPath)+" did not open", msg)
 }
+
+// stderrSeen and notifyFailure are replaced by a test.
+var (
+	stderrSeen    = func() bool { return notify.IsTerminal(os.Stderr) }
+	notifyFailure = notify.Failure
+)
 
 func usageError(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "spot: "+format+"\n\n%s", append(args, usage)...)

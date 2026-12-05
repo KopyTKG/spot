@@ -1,9 +1,14 @@
 package client
 
 import (
+	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
 
 func TestLogIsPrivate(t *testing.T) {
@@ -23,5 +28,76 @@ func TestLogIsPrivate(t *testing.T) {
 		if err != nil || st.Mode().Perm() != 0o600 {
 			t.Errorf("earlier=%v: mode %v, %v", earlier, st.Mode().Perm(), err)
 		}
+	}
+}
+
+// fakeDaemon listens where the client looks for the daemon and answers each
+// request with serve.
+func fakeDaemon(t *testing.T, serve func(net.Conn)) {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "spc") // short: a socket path is at most 108 bytes
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	sock := filepath.Join(dir, "spot.sock")
+	t.Setenv("SPOT_SOCKET", sock)
+	l, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				var req protocol.Request
+				if json.NewDecoder(c).Decode(&req) == nil {
+					serve(c)
+				}
+			}()
+		}
+	}()
+}
+
+// A daemon that stops after it took a dialog leaves an error, never the
+// dialog shown a second time: what it was doing may have happened (#36).
+func TestADaemonThatStopsMidDialogIsNotFallenBackFrom(t *testing.T) {
+	fakeDaemon(t, func(c net.Conn) {
+		json.NewEncoder(c).Encode(protocol.Response{Accepted: true})
+		// and the daemon is gone: the connection closes
+	})
+	resp, ok := ViaDaemon(protocol.Request{Op: protocol.OpShow, Version: protocol.Version, Config: "/x/menu.toml"})
+	if !ok {
+		t.Fatal("fell back to showing the dialog again")
+	}
+	if resp.Code != protocol.ExitError || !resp.Fault || !strings.Contains(resp.Stderr, "the daemon stopped while menu.toml was up") ||
+		!strings.Contains(resp.Stderr, "may have happened") {
+		t.Errorf("%+v", resp)
+	}
+}
+
+// One that closes before it took the dialog is fallen back from.
+func TestADaemonThatNeverTookTheDialog(t *testing.T) {
+	fakeDaemon(t, func(net.Conn) {})
+	if _, ok := ViaDaemon(protocol.Request{Op: protocol.OpShow, Version: protocol.Version}); ok {
+		t.Error("no fallback")
+	}
+}
+
+// One that answers is used, its Accepted passed over.
+func TestADaemonThatAnswers(t *testing.T) {
+	fakeDaemon(t, func(c net.Conn) {
+		e := json.NewEncoder(c)
+		e.Encode(protocol.Response{Accepted: true})
+		e.Encode(protocol.Response{Stdout: "picked\n"})
+	})
+	resp, ok := ViaDaemon(protocol.Request{Op: protocol.OpShow, Version: protocol.Version})
+	if !ok || resp.Code != 0 || resp.Stdout != "picked\n" || resp.Accepted {
+		t.Errorf("%+v %v", resp, ok)
 	}
 }

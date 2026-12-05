@@ -73,6 +73,11 @@ type Response struct {
 	Stderr  string `json:"stderr,omitempty"`
 	Version string `json:"version,omitempty"` // the daemon's build
 	Stale   bool   `json:"stale,omitempty"`   // daemon and client builds differ: restart the daemon
+	// Accepted: the daemon took a dialog and is about to show it. It comes
+	// before the dialog's own response; from here on what the dialog does
+	// may have happened, so a caller that loses the daemon must not show the
+	// dialog again itself.
+	Accepted bool `json:"accepted,omitempty"`
 	// Fault: spot itself could not show the dialog (as opposed to a command of
 	// the dialog failing). The client tells the user when stderr goes unseen.
 	Fault bool `json:"fault,omitempty"`
@@ -90,6 +95,26 @@ func RoundTrip(conn net.Conn, req Request) (Response, error) {
 		return resp, fmt.Errorf("receive: %w", err)
 	}
 	return resp, nil
+}
+
+// Show sends an OpShow request and returns the dialog's response. accepted
+// is whether the daemon said it took the dialog: an error after that is the
+// daemon gone while the dialog was up, not a daemon that never had it.
+func Show(conn net.Conn, req Request) (resp Response, accepted bool, err error) {
+	if err := json.NewEncoder(conn).Encode(req); err != nil {
+		return resp, false, fmt.Errorf("send: %w", err)
+	}
+	in := json.NewDecoder(conn)
+	for {
+		resp = Response{}
+		if err := in.Decode(&resp); err != nil {
+			return resp, accepted, fmt.Errorf("receive: %w", err)
+		}
+		if !resp.Accepted {
+			return resp, accepted, nil
+		}
+		accepted = true
+	}
 }
 
 // EnvLookup adapts a KEY=VALUE slice to the lookup parseConfig wants.
