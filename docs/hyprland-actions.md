@@ -33,7 +33,7 @@ is sent.
 | `hyprland.read.window` | read | | the active window: `address`, `class`, `title`, `floating`, `pinned`; nothing when there is none. **The title is private** (what you are reading): said at approval |
 | `hyprland.read.workspaces` | read | | list: `id`, `name`, `monitor`, `layout`, `active` |
 | `hyprland.read.devices` | read | | `keyboards` (`name`, `layouts`, `index`, `keymap`, `main`), `touchpads` (`name`, `enabled` as far as spot knows) |
-| `hyprland.read.look` | read | | `gaps` [in, out], `opacity` [active, inactive] |
+| `hyprland.read.look` | read | | `gaps` [in, out], `opacity` [active, inactive], `nightlight`: hyprsunset's temperature, 0 when it is off (identity); left out when hyprsunset is not running |
 | `hyprland.window.float` | window | `window`?, `state` | `on`/`off` |
 | `hyprland.window.pin` | window | `window`?, `state` | `on`/`off` |
 | `hyprland.window.size` | window | `window`?, `width`, `height`: 1–16384, at most the monitor's size | |

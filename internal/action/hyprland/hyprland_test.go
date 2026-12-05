@@ -204,7 +204,7 @@ var cases = []struct {
 	{"window", "hyprland.read.window", nil, []string{"j/activewindow"}, ""},
 	{"workspaces", "hyprland.read.workspaces", nil, []string{"j/workspaces", "j/activeworkspace"}, ""},
 	{"devices", "hyprland.read.devices", nil, []string{"j/devices"}, ""},
-	{"look", "hyprland.read.look", nil, []string{"j/getoption general:gaps_in", "j/getoption general:gaps_out", "j/getoption decoration:active_opacity", "j/getoption decoration:inactive_opacity"}, ""},
+	{"look", "hyprland.read.look", nil, []string{"j/getoption general:gaps_in", "j/getoption general:gaps_out", "j/getoption decoration:active_opacity", "j/getoption decoration:inactive_opacity", "sunset:identity get", "sunset:temperature"}, ""},
 
 	{"float toggle", "hyprland.window.float", A{"state": "toggle"}, []string{"j/activewindow",
 		`/dispatch hl.dsp.window.float({ window = ` + active + `, action = "enable" })`}, ""},
@@ -328,7 +328,7 @@ func TestReadsReturnWhatHyprlandSaid(t *testing.T) {
 		t.Errorf("%v", w)
 	}
 	v, _ = do("hyprland.read.look", nil)
-	if l := v.(map[string]any); !reflect.DeepEqual(l["gaps"], L{5.0, 10.0}) || !reflect.DeepEqual(l["opacity"], L{1.0, 0.85}) {
+	if l := v.(map[string]any); !reflect.DeepEqual(l["gaps"], L{5.0, 10.0}) || !reflect.DeepEqual(l["opacity"], L{1.0, 0.85}) || l["nightlight"] != int64(6000) {
 		t.Errorf("%v", l)
 	}
 	v, _ = do("hyprland.read.devices", nil)
@@ -592,5 +592,27 @@ func TestHyprsunsetIsNotWaitedOnPastItsReply(t *testing.T) {
 	}
 	if took := time.Since(start); took > 500*time.Millisecond {
 		t.Errorf("took %v", took)
+	}
+}
+
+// The nightlight is left out of the look when hyprsunset is not running, and
+// is 0 when it is at identity.
+func TestLookNightlight(t *testing.T) {
+	f := newFake(t)
+	f.mu.Lock()
+	f.replies["sunset:identity get"] = "true"
+	f.mu.Unlock()
+	v, err := action.Do(context.Background(), action.Request{Do: "hyprland.read.look"}, action.Asker{Config: true})
+	if err != nil || v.(map[string]any)["nightlight"] != int64(0) {
+		t.Fatalf("identity: %v %v", v, err)
+	}
+	dir, _ := socketDir()
+	os.Remove(filepath.Join(dir, sunsetSocket))
+	v, err = action.Do(context.Background(), action.Request{Do: "hyprland.read.look"}, action.Asker{Config: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := v.(map[string]any)["nightlight"]; ok {
+		t.Errorf("not running: %v", v)
 	}
 }

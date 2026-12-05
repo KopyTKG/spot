@@ -100,7 +100,7 @@ func specs() []def {
 		read("hyprland.read.window", "the active window: address, class, title (private: what you are looking at), floating, pinned", readWindow),
 		read("hyprland.read.workspaces", "workspaces: id, name, monitor, layout, which is active", readWorkspaces),
 		read("hyprland.read.devices", "keyboards with their layouts, and touchpads", readDevices),
-		read("hyprland.read.look", "gaps (in, out) and opacity (active, inactive)", readLook),
+		read("hyprland.read.look", "gaps (in, out), opacity (active, inactive) and the nightlight (hyprsunset's temperature, 0 for off; left out when it is not running)", readLook),
 
 		{action.Spec{Do: "hyprland.window.float", Kind: Kind, Grant: "window", About: "float a window or tile it",
 			Params: []action.Param{win, state}}, locked(doFloatPin("float"))},
@@ -247,7 +247,14 @@ func readLook(ctx context.Context) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"gaps": []any{g[0], g[1]}, "opacity": []any{o[0], o[1]}}, nil
+	look := map[string]any{"gaps": []any{g[0], g[1]}, "opacity": []any{o[0], o[1]}}
+	switch n, err := nightlight(ctx); {
+	case err == nil:
+		look["nightlight"] = n
+	case !errors.Is(err, errNoSunset):
+		return nil, err
+	}
+	return look, nil
 }
 
 // ---- window

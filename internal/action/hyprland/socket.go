@@ -111,12 +111,15 @@ func sunset(ctx context.Context, msg string) (string, error) {
 	// comes, not what comes until it closes.
 	reply, err := roundTrip(ctx, sunsetSocket, msg, true)
 	if errors.Is(err, errNoSocket) {
-		return "", errors.New("hyprland: hyprsunset is not running (start it, e.g. with service.start hyprsunset.service)")
+		return "", errNoSunset
 	}
 	return reply, err
 }
 
 var errNoSocket = errors.New("hyprland: no socket")
+
+// errNoSunset is a hyprsunset that is not running: no socket to talk to.
+var errNoSunset = errors.New("hyprland: hyprsunset is not running (start it, e.g. with service.start hyprsunset.service)")
 
 // replyRest is how long the rest of a reply is waited for, from a socket
 // that does not close once it has answered.
