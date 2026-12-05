@@ -195,6 +195,13 @@ var descriptions = map[string]string{
 	"Permissions.net":               "Network hosts it reaches: what, and why.",
 	"Permissions.netlink":           "Kernel netlink families it uses: what, and why.",
 	"Permissions.socket":            "Sockets it connects to: what, and why.",
+	"Permissions.hyprland":          "Hyprland actions spot does for it (read, window, monitor, look, input), and why.",
+	"Permissions.service":           "User units spot starts, stops or reads for it, by name, and why.",
+	"Permissions.process":           "Processes spot checks or signals for it, by name, and why.",
+	"Permissions.notify":            "Notifications spot sends for it (send), and why.",
+	"Permissions.clipboard":         "The clipboard: read (dangerous) or write, and why.",
+	"Permissions.open":              "Hosts whose pages spot opens in your browser for it (dangerous), and why.",
+	"Permissions.terminal":          "Commands spot runs in your terminal for it, in full (dangerous), and why.",
 }
 
 // values are the keys that take only these.
