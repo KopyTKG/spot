@@ -1,6 +1,7 @@
 package approval
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -58,7 +60,7 @@ func covered(list []string) ([]string, error) {
 	for _, c := range list {
 		clean := filepath.Clean(c)
 		switch {
-		case c == "" || strings.ContainsFunc(c, func(r rune) bool { return !unicode.IsPrint(r) }):
+		case c == "" || !plainName(c):
 			return nil, fmt.Errorf("covers: %q is not a folder name", c)
 		case filepath.IsAbs(c):
 			return nil, fmt.Errorf("covers: %s is not inside the setup: name it relative to setup.toml", Line(c))
@@ -72,12 +74,15 @@ func covered(list []string) ([]string, error) {
 		out = append(out, clean)
 	}
 	slices.Sort(out)
-	for i := 1; i < len(out); i++ {
-		if out[i] == out[i-1] {
-			return nil, fmt.Errorf("covers: %s is named twice", Line(out[i]))
-		}
-		if strings.HasPrefix(out[i], out[i-1]+"/") {
-			return nil, fmt.Errorf("covers: %s is inside %s, which is covered already", Line(out[i]), Line(out[i-1]))
+	// Every pair: "a-b" sorts between "a" and "a/c".
+	for i, a := range out {
+		for _, b := range out[i+1:] {
+			if a == b {
+				return nil, fmt.Errorf("covers: %s is named twice", Line(a))
+			}
+			if strings.HasPrefix(b, a+"/") {
+				return nil, fmt.Errorf("covers: %s is inside %s, which is covered already", Line(b), Line(a))
+			}
 		}
 	}
 	return out, nil
@@ -121,6 +126,9 @@ func (s Store) ReadSetup(folder string) (*Setup, error) {
 	dir, err := filepath.EvalSymlinks(folder)
 	if err != nil {
 		return nil, err
+	}
+	if !plainName(dir) {
+		return nil, fmt.Errorf("%s: a setup's path must be text with nothing invisible in it", Line(dir))
 	}
 	if err := trusted(dir, s.owner()); err != nil {
 		return nil, fmt.Errorf("setup %s: %w", Line(dir), err)
@@ -178,6 +186,11 @@ func (s Store) ReadSetup(folder string) (*Setup, error) {
 			// A link is refused too: what it points at could be anywhere.
 			return nil, fmt.Errorf("setup %s: covers %s, which is not a folder", Line(dir), Line(c))
 		}
+		// Nor may any folder on the way be a link: lib -> .. with covers
+		// lib/.ssh would have the writer read and record your keys.
+		if real, err := filepath.EvalSymlinks(root); err != nil || real != root {
+			return nil, fmt.Errorf("setup %s: covers %s, which goes through a link", Line(dir), Line(c))
+		}
 		err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -186,12 +199,10 @@ func (s Store) ReadSetup(folder string) (*Setup, error) {
 			if err != nil {
 				return err
 			}
-			if strings.ContainsFunc(rel, func(r rune) bool { return !unicode.IsPrint(r) }) {
-				return fmt.Errorf("a file name with control or invisible characters: %q", rel)
+			if !plainName(rel) {
+				return fmt.Errorf("a file name that is not text, or has control or invisible characters: %q", rel)
 			}
 			switch {
-			case d.IsDir() && d.Name() == ".git":
-				return filepath.SkipDir
 			case d.Type()&fs.ModeSymlink != 0:
 				return fmt.Errorf("%s: a link in a covered folder", Line(rel))
 			case d.IsDir():
@@ -229,8 +240,43 @@ func (x *Setup) hash() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// Texts is every file as approved, for showing and comparing.
-func (x *Setup) Texts() map[string]string { return texts(x.Files) }
+// Texts is every file as approved, for showing and comparing. Unlike a mod's,
+// every file is shown in full whatever bytes it holds, as any of them may be
+// run: only pictures and fonts are named by their size and digest.
+func (x *Setup) Texts() map[string]string {
+	out := map[string]string{}
+	for name, b := range x.Files {
+		odd := !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0
+		switch {
+		case !odd:
+			out[name] = string(b)
+		case binaryKinds[strings.ToLower(filepath.Ext(name))]:
+			out[name] = fmt.Sprintf("(a picture or font: %d bytes, sha256 %s)", len(b), digest(b))
+		default:
+			out[name] = string([]rune(string(b))) + fmt.Sprintf("\n(has bytes that are not text: sha256 %s)", digest(b))
+		}
+	}
+	return out
+}
+
+// binaryKinds are files a setup may hold that no one reads as text.
+var binaryKinds = map[string]bool{".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".ico": true, ".bmp": true, ".ttf": true, ".otf": true, ".woff": true, ".woff2": true}
+
+// plainName is a name or path that is text, with nothing in it that is
+// invisible or that the screen would obey.
+func plainName(s string) bool {
+	return utf8.ValidString(s) && !strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
+}
+
+// Word is what is typed to approve x: the folder's name where that is one word
+// that can be typed, else the start of its fingerprint.
+func (x *Setup) Word() string {
+	w := filepath.Base(x.Folder)
+	if w == "" || w == "/" || w == "show" || strings.ContainsAny(w, " ,\t") {
+		return x.Hash[:8]
+	}
+	return w
+}
 
 // SetupRecord is the approval of one setup.
 type SetupRecord struct {

@@ -282,8 +282,7 @@ func approveSetup(tty *os.File, p person, store approval.Store, folder string) e
 	}
 	approval.SetupReview(&review, x, old)
 	fmt.Fprintf(&review, "\nFingerprint: %s\n", x.Hash)
-	// The folder's own name is typed: a word that says which setup this is.
-	words := []string{filepath.Base(x.Folder)}
+	words := []string{x.Word()}
 
 	var ok bool
 	var err error
