@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -61,6 +62,18 @@ func TestAHangingCommandDoesNotHoldSpot(t *testing.T) {
 	send(Command{Line: &cmd}, "t", "b")
 	if d := time.Since(start); d > limit+2*time.Second {
 		t.Errorf("took %v", d)
+	}
+}
+
+// A notification asked for as an action goes to notify-send, the body
+// escaped, never to daemon.toml's command.
+func TestActionIsNotifySend(t *testing.T) {
+	log := fake(t)
+	if err := Action(context.Background(), "-m: t", "<b>\\n"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := read(log), "--app-name=spot\n--\n-m: t\n&lt;b&gt;\\\\n\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

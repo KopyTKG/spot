@@ -6,6 +6,7 @@ package notify
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/exec"
@@ -158,6 +159,24 @@ func send(command Command, title, body string) {
 	}
 	c.WaitDelay = time.Second
 	_ = c.Run()
+}
+
+// Action shows a notification a mod or a menu entry asked for (#36): always
+// with notify-send, at normal urgency, the body escaped as any other. Not
+// daemon.toml's command: that is a shell line, and this text is a mod's. The
+// caller puts who asks in the title.
+func Action(ctx context.Context, title, body string) error {
+	if os.Getenv(EnvOff) != "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	c := exec.CommandContext(ctx, "notify-send", "--app-name=spot", "--", title, escape(body))
+	c.WaitDelay = time.Second
+	if err := c.Run(); err != nil {
+		return fmt.Errorf("notify-send: %w", err)
+	}
+	return nil
 }
 
 // own is daemon.toml's notify command, when daemon.toml and the program the

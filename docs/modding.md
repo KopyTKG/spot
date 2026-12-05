@@ -402,6 +402,41 @@ under it. What bounds those programs is the limit of the mod's scope.
 | Reading each other | Mod hosts set `PR_SET_DUMPABLE` to 0. The daemon **cannot**: tested, the desktop portal then refuses it the desktop's settings. The sandbox already keeps a mod's programs from reading it (tested for a parent process) |
 | Environment | Hosts start with the small environment of S11 |
 
+### Built-in actions: service, process, notify, clipboard, open, terminal
+
+Reference for the actions spot does for a mod outside Hyprland ([#36](https://github.com/KopyTKG/spot/issues/36)):
+what each needs in `mod.toml`, its parameters and what it returns. Every request is checked by the
+daemon against the mod's approval and the types below before anything runs. Each starts, if anything,
+one fixed program in `/usr/bin` (never one found on `PATH`, never a shell), its arguments the checked
+values as words of their own. A menu entry of a config may name them too, without a permission, except
+`terminal.open`.
+
+| Action | Permission | Parameters | Returns |
+|---|---|---|---|
+| `service.start`, `.stop`, `.restart` | `[permissions.service]` the unit: `"hypridle.service" = "why"` | `unit`: the unit as listed | nothing |
+| `service.state` | the same | `unit` | its active state: `"active"`, `"inactive"`, `"failed"`, `"activating"`, … |
+| `process.running` | `[permissions.process]` the name: `hyprsunset = "why"` | `name`: as listed | `true` or `false` |
+| `process.signal` | the same | `name`; `signal`: `"TERM"`, `"HUP"`, `"USR1"`, `"USR2"` or `"INT"` | how many processes were sent it |
+| `notify.send` | `[permissions.notify]` `send = "why"` | `title`: one line; `body`: one line, may be left out | nothing |
+| `clipboard.write` | `[permissions.clipboard]` `write = "why"` | `text`: one line | nothing |
+| `clipboard.read` (**dangerous**) | `[permissions.clipboard]` `read = "why"` | none | the text on the clipboard |
+| `open.url` (**dangerous**) | `[permissions.open]` the host: `"github.com" = "why"` | `host`: as listed; `path`: from the `/` after the host, may be left out; `scheme`: `"https"` (the default) or `"http"` | nothing |
+| `terminal.open` (**dangerous**) | `[permissions.terminal]` the command in full: `"htop -d 10" = "why"` | `program`: the file name of the entry's program, `"htop"` | nothing |
+
+A name (a unit, a process, a host, a program) is plain: letters, digits and `_ . - @ :`, not starting
+with `-`, at most 128 long. A line of text is printable, at most 1000 characters, with no new line or
+control character.
+
+| Action | What spot does, and the trap it guards |
+|---|---|
+| `service.*` | `systemctl --user … -- <unit>`. A unit runs what its file says, so start, stop and restart are **refused** when the mod may write the unit's file, one of its drop-ins, a program of one of its `Exec…` lines, or any of the folders systemd reads user units, drop-ins and their environment from (`~/.config/systemd`, `~/.config/environment.d`, `~/.local/share/systemd`, `$XDG_RUNTIME_DIR/systemd`, or a folder above one). A unit that is not loaded is refused. Reading the state is never refused |
+| `process.*` | Only your own processes (every uid yours: not a setuid one), never spot itself; a process is named by its `comm` or the file name of its program, **any process of that name**. Only signals a program can handle: no `KILL` or `STOP`. Each process is held by a pidfd and looked at again before it is signalled |
+| `notify.send` | `notify-send`, the title always begun with the mod's name (`"spot"` for a config) and `: `, the body escaped as spot's own notifications are |
+| `clipboard.write` | `wl-copy`, the text on its input. One line only, on purpose: a line with a new line at its end, pasted into a terminal, runs at once. Even one line can be a command you later paste |
+| `clipboard.read` | `wl-paste`, text only, at most 64 KiB; passwords pass through the clipboard. What is on it is never in an error |
+| `open.url` | spot builds the URL from the scheme, the host and the path, parses it again and opens it with `xdg-open` only if its host is exactly the listed one. The host is a name with an optional `:port`, no user. The path starts with one `/` and holds only what RFC 3986 lets stand in a URL, the rest percent-encoded. A URL can carry data out in its path and query |
+| `terminal.open` | The mod gives no command text: it names the listed entry by its program's file name, and spot runs that entry exactly as approved, with `xdg-terminal-exec -- <program> <words…>`. So one entry per program. The entry is words split by single spaces and **no shell reads it**: quotes, `$`, `~` other than a leading `~/`, patterns, pipes and `;` are refused, not read some other way. The program is a full path, `~/` first, or a name in `/usr/bin`. Refused when the program, or any word naming a file, is in a folder the mod may write: else the mod could change what runs |
+
 ## Security
 
 ### What a permission promises

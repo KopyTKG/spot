@@ -338,7 +338,7 @@ window = "focus, close and pop windows"
 |---|---|---|
 | `hyprland.read` | monitors, windows, workspaces, devices, gaps and opacity | Window titles are private data: said at approval |
 | `hyprland.window`, `.monitor`, `.look`, `.input` | the [fixed lists](#hyprland-actions-decided), with typed values | Raw `hyprctl`, `eval`, `dispatch` or `keyword` can start any program: **never offered**. spot builds the request; a value is never pasted into Lua |
-| `service` | start, stop, state of listed user units | A unit runs what its file says: only units a mod cannot write |
+| `service` | start, stop, restart, state of listed user units | A unit runs what its file says: only units a mod cannot write (its file, drop-ins, programs, nor where systemd reads user units) |
 | `process` | is it running, signal it, by listed name | Any process of that name |
 | `notify` | a notification | Always prefixed with the mod's name |
 | `clipboard.write` | set it | Can plant a command you later paste |
