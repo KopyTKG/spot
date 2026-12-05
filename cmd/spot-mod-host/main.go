@@ -118,6 +118,9 @@ func run() {
 	// Reading goes on while a mod runs: when the daemon is gone, also a mod
 	// stuck where nothing can interrupt it must go.
 	messages := make(chan channel.Message)
+	// Answers to what the mod asked for, while a message is being handled.
+	// One that comes too late waits here and is dropped by the next ask.
+	answers := make(chan channel.Answer, 8)
 	go func() {
 		in := bufio.NewReader(ch)
 		for {
@@ -131,15 +134,46 @@ func run() {
 			if json.Unmarshal(line, &m) != nil {
 				os.Exit(1)
 			}
+			if m.Op == channel.OpAnswer {
+				if m.Answer == nil {
+					os.Exit(1)
+				}
+				select {
+				case answers <- *m.Answer:
+				default: // nobody asked for so many
+				}
+				continue
+			}
 			messages <- m
 		}
 	}()
+	var asked int64
+	act := func(ctx context.Context, do string, args json.RawMessage) (json.RawMessage, error) {
+		asked++
+		if err := out.Encode(channel.Reply{Ask: &channel.Ask{ID: asked, Do: do, Args: args}}); err != nil {
+			return nil, errors.New("the daemon is gone")
+		}
+		for {
+			select {
+			case a := <-answers:
+				if a.ID != asked {
+					continue // the answer to one that was given up on
+				}
+				if a.Error != "" {
+					return nil, errors.New(a.Error)
+				}
+				return a.Result, nil
+			case <-ctx.Done():
+				return nil, errors.New("took too long")
+			}
+		}
+	}
 	var mods *provider.Runtime
 	for m := range messages {
 		switch {
 		case m.Op == channel.OpLoad && m.Load != nil && mods == nil:
 			var r channel.Reply
-			mods, r = provider.Open(*m.Load)
+			mods, r = provider.Open(*m.Load, act)
 			out.Encode(r)
 		case m.Op == channel.OpGet && mods != nil:
 			out.Encode(mods.Get(m.Name))

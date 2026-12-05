@@ -340,11 +340,67 @@ message on stderr, and in a dialog the control goes back to what it showed.
 | `spot.env(name)`, `spot.time()` | An environment variable; seconds since 1970 |
 | `spot.use(name)`, `spot.require(file)` | A parser's function; another file of this mod |
 | `spot.log(message)` | To the daemon log, with the mod's name |
+| `spot.act(name, args)` | Asks the daemon for a [built-in action](#built-in-actions); its result, or a Lua error with the refusal |
 | `spot.watch_file(path, fn)` | `fn` when the file changes (**later**, not in the first version) |
 
 Mods run in the **daemon's** environment, not that of whoever asks. `spot.env` reads only variables
 the mod has permission for, and programs it starts get a small environment of their own
 ([S11](#the-security-contract)), not the daemon's.
+
+### Built-in actions
+
+Some things a mod cannot do from its sandbox, and should not do with a program: toggle Hyprland's
+gaps, start a user unit, send a notification. It asks **the daemon**, which checks the request against
+the mod's approval and does it ([F1 to F9](framework.md#security-rules)).
+
+```lua
+spot.on("gaps", function()
+  spot.act("hyprland.look.gaps", { toggle = { { 5, 10 }, { 0, 0 } } })
+end)
+spot.value("windows", function()
+  return spot.act("hyprland.read.monitors")  -- a read action returns what it read
+end)
+```
+
+- `name` is the action's full name; `args` a table of named values, or nothing. Numbers, `true` and
+  `false`, strings, and lists (a table with the keys 1 to n) of them; nothing else. A function, a
+  table that contains itself, nesting deeper than 8 or more than 64 KB is refused before anything is
+  asked.
+- **Every value is typed and bounded by the action**: a whole number in a range, one of a list, a
+  plain name, one line of text. An argument the action does not name is refused.
+- The result comes back as Lua values (tables for what was read), `nil` for an action that returns
+  nothing. A refusal, or an action that failed, is **a Lua error**: catch it with `pcall` to go on.
+- **Only what the mod's approval lists**, read by the daemon at each request, from the approval
+  record: nothing the mod or its host says counts. A **parser can do no action**.
+- At most 64 actions while answering one call, value or timer; each is answered within the time of
+  that call.
+- **Every action asked for is in the mod's audit log** (`spot mods audit <name>`): done, failed or refused,
+  by its name, with its target and numbers. Never the text it carried, nor what it read: what you
+  copy, a window's title.
+
+The permissions tables, each entry with its reason like any permission:
+
+| Table | An entry is | Actions |
+|-------|-------------|---------|
+| `hyprland` | what is granted: `read`, `window`, `monitor`, `look`, `input` | see below |
+| `service` | a user unit, by its full name | see below |
+| `process` | a process, by its name | see below |
+| `notify` | `send` | see below |
+| `clipboard` | `read` (dangerous), `write` | see below |
+| `open` | a host whose pages it may open (dangerous) | see below |
+| `terminal` | a command in full, run in your terminal (dangerous) | see below |
+
+```toml
+[permissions.hyprland]
+look = "switch gaps off for screenshots"
+
+[permissions.service]
+"hypridle.service" = "turn the idle lock on and off"
+```
+
+#### The actions
+
+<!-- One table per kind, by the authors of each: its actions, their arguments and what they return. -->
 
 ### Pipelines
 
@@ -1090,6 +1146,7 @@ The other side is not trusted, all the less once any program can be a backend (0
 | A message over 16 MB | The same, without reading it all into memory (100,000 rows were about 7 MB) |
 | A reply to a request nobody made | Ignores it and logs |
 | A value of the wrong shape or with too many rows | Refuses that value; the host keeps running |
+| An action asked for that is unknown, not granted, of wrong arguments, or past 64 in one call | Answers with the refusal, and audits it; the host keeps running |
 | No answer in time | Kills the host |
 | A different protocol version, stated in the first message | Does not start the mod, and says so |
 

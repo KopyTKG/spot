@@ -1,5 +1,10 @@
 // Package channel is what the daemon and a mod host say to each other: one JSON
 // value per line over a socket pair. Neither side trusts the other.
+//
+// The daemon sends a Message and reads Replies until one holds no Ask: while
+// it handles a message the host may ask for built-in actions (#36), each an
+// Ask the daemon answers before the host goes on. Who asks is the daemon's to
+// know, from the mod's approval: an Ask only names what it wants.
 package channel
 
 import (
@@ -17,7 +22,11 @@ const MaxMessage = 16 << 20
 
 // Protocol is the version of what is said here. A package upgrade can put a new
 // host beside a daemon that is still running: they then do not talk.
-const Protocol = 1
+const Protocol = 2
+
+// MaxAsks is how many actions a host may ask for while it handles one message.
+// Past it each Ask is answered with an error; the host is not stopped.
+const MaxAsks = 64
 
 // Hello is the daemon's first message: what the host is to be restricted to.
 type Hello struct {
@@ -34,6 +43,8 @@ const (
 	OpGet   = "get"   // a value of it
 	OpCall  = "call"  // a request of it
 	OpTick  = "tick"  // run the timers that are due
+
+	OpAnswer = "answer" // to an Ask, while the host handles a message
 )
 
 // Message is any later message from the daemon.
@@ -43,6 +54,25 @@ type Message struct {
 	Load  *Load    `json:"load,omitempty"`
 	Name  string   `json:"name,omitempty"` // of the value or request
 	Args  []string `json:"args,omitempty"`
+
+	Answer *Answer `json:"answer,omitempty"` // OpAnswer
+}
+
+// Ask is a built-in action the host asks the daemon for. Args are its
+// arguments, a JSON object: what the daemon cannot read as one is refused, not
+// a reason to stop the host.
+type Ask struct {
+	ID   int64           `json:"id"` // its Answer's: a late answer is not taken for the next
+	Do   string          `json:"do"`
+	Args json.RawMessage `json:"args,omitempty"`
+}
+
+// Answer is the daemon's to an Ask: the action's result, or why it was refused
+// or failed.
+type Answer struct {
+	ID     int64           `json:"id"`
+	Result json.RawMessage `json:"result,omitempty"`
+	Error  string          `json:"error,omitempty"`
 }
 
 // Load is a provider: the very bytes that were checked, its parsers, and what
@@ -89,8 +119,12 @@ type Reply struct {
 	Values   []string `json:"values,omitempty"`   // after load
 	Requests []string `json:"requests,omitempty"` // after load
 
-	// The host never speaks on its own. Each reply says what the daemon has to
-	// come back for.
+	// An action the mod asks for before the reply to the message: the daemon
+	// answers it and reads on. Nothing else of a reply with an Ask counts.
+	Ask *Ask `json:"ask,omitempty"`
+
+	// Beyond asking while it handles a message, the host never speaks on its
+	// own. Each reply says what the daemon has to come back for.
 	Every   map[string]int64 `json:"every,omitempty"`   // values to recompute while watched, ms
 	Next    int64            `json:"next,omitempty"`    // ms until a timer is due, 0 for none
 	Changed []string         `json:"changed,omitempty"` // values published or refreshed
