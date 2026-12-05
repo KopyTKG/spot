@@ -111,10 +111,15 @@ func RunManager(load func() Overview, open func(args ...string) error) int {
 	if !gtk.InitCheck() {
 		return 1
 	}
-	app := gtk.NewApplication("dev.kopy.spot.manage", gio.ApplicationNonUnique)
+	// One window: spot manage again, or a click on another notification,
+	// brings up the one there is.
+	app := gtk.NewApplication("dev.kopy.spot.manage", gio.ApplicationDefaultFlags)
+	var m *Manager
 	app.ConnectActivate(func() {
-		m := newManager(load, open)
-		m.win.SetApplication(app)
+		if m == nil {
+			m = newManager(load, open)
+			m.win.SetApplication(app)
+		}
 		m.win.Present()
 	})
 	return app.Run([]string{"spot"})
@@ -483,6 +488,12 @@ func (m *Manager) waitingText(rows []managed) string {
 func (m *Manager) atTerminal(verb string) {
 	row := m.items.SelectedRow()
 	if row == nil || row.Index() >= len(m.rows) || m.open == nil {
+		return
+	}
+	if m.away {
+		// One at a time: a held or repeated key opens no second terminal,
+		// nor a second password prompt, until this window is back.
+		m.keys.SetText("A terminal is already open: finish there, then come back to this window.")
 		return
 	}
 	e := m.rows[row.Index()]

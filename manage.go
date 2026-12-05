@@ -72,7 +72,15 @@ func atTerminal(verb, kind, name string) int {
 			}
 			return revokeMod(s, name)
 		}
+		// The manager names the setup's own folder: one that is no longer a
+		// setup is not taken for the setup above it.
 		folder, err := approval.FindSetup(name)
+		if err == nil && folder != "" && folder != name {
+			if verb == "revoke" && s.SetupRecorded(name) {
+				return revokeSetup(s, name)
+			}
+			return modsError("%s has no setup.toml any more: it is not the setup %s", approval.Line(name), approval.Line(folder))
+		}
 		if err != nil || folder == "" {
 			if verb == "revoke" && s.SetupRecorded(name) {
 				return revokeSetup(s, name)

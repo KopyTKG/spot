@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -80,24 +81,42 @@ func Review(command Command, title, body string) {
 		send(command, title, body+"\n\nspot manage shows what changed.")
 		return
 	}
-	if offer(title, body) {
+	// One offer at a time: each waits while it is shown, and critical ones
+	// are shown until dismissed. The others are said as any notification is.
+	if !pending.CompareAndSwap(false, true) {
+		send(command, title, body+"\n\nspot manage shows what changed.")
+		return
+	}
+	defer pending.Store(false)
+	switch chosen, err := offer(title, body); {
+	case chosen:
 		openManager()
+	case err != nil:
+		// A notify-send without --action: the notification still matters.
+		log.Printf("notify: no notification with an action (%v)", err)
+		send(command, title, body+"\n\nspot manage shows what changed.")
 	}
 }
+
+// pending is whether a notification offering the manager is shown.
+var pending atomic.Bool
 
 // offered is how long a notification with its action is waited on.
 const offered = time.Hour
 
 // offer shows the notification with an action to open the manager, and
-// reports whether that was chosen.
-var offer = func(title, body string) bool {
+// reports whether that was chosen; err when it could not be shown so.
+var offer = func(title, body string) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), offered)
 	defer cancel()
 	c := exec.CommandContext(ctx, "notify-send", "--app-name=spot", "--urgency=critical",
 		"--action=manage=Open spot manage", "--", title, escape(body))
 	c.WaitDelay = time.Second
 	out, err := c.Output()
-	return err == nil && strings.TrimSpace(string(out)) == "manage"
+	if err != nil && ctx.Err() != nil {
+		return false, nil // shown, and left there for an hour
+	}
+	return err == nil && strings.TrimSpace(string(out)) == "manage", err
 }
 
 // openManager starts spot manage: this very program, not one found on PATH.

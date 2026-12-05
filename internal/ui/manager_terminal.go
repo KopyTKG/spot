@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
+	"time"
 )
 
 // TerminalOpener opens a terminal running `spot manage <args>`: where the root
@@ -22,7 +24,17 @@ func TerminalOpener() func(args ...string) error {
 		if err := c.Start(); err != nil {
 			return fmt.Errorf("opening a terminal (xdg-terminal-exec): %w", err)
 		}
-		go c.Wait()
+		// xdg-terminal-exec that finds no terminal ends at once: say so,
+		// rather than that a terminal is open.
+		done := make(chan error, 1)
+		go func() { done <- c.Wait() }()
+		select {
+		case err := <-done:
+			if err != nil {
+				return fmt.Errorf("no terminal opened (xdg-terminal-exec: %v): set one in xdg-terminals.list, or run spot manage %s yourself", err, strings.Join(args, " "))
+			}
+		case <-time.After(time.Second):
+		}
 		return nil
 	}
 }

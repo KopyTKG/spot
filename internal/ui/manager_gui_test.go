@@ -247,8 +247,16 @@ func TestManagerApprovesOneThingAtATerminal(t *testing.T) {
 	}
 	m.items.SelectRow(m.items.RowAtIndex(1)) // ch
 	m.key(gdk.KEY_a, 0)
+	// Held, or pressed again before coming back: no second terminal.
+	m.key(gdk.KEY_a, 0)
+	m.key(gdk.KEY_a, 0)
+	if len(calls) != 1 || !strings.Contains(m.keys.Text(), "already open") {
+		t.Fatalf("repeated: %v %q", calls, m.keys.Text())
+	}
+	m.away = false                           // back in the window
 	m.items.SelectRow(m.items.RowAtIndex(4)) // the setup
 	m.key(gdk.KEY_A, 0)
+	m.away = false
 	m.items.SelectRow(m.items.RowAtIndex(3)) // ok
 	m.key(gdk.KEY_r, 0)
 	want := "approve mod ch | approve setup " + m.seen.Store.Home + "/dots | revoke mod ok"
@@ -262,6 +270,7 @@ func TestManagerApprovesOneThingAtATerminal(t *testing.T) {
 	if !m.away || !strings.Contains(m.keys.Text(), "A terminal is open") {
 		t.Errorf("away %v, %q", m.away, m.keys.Text())
 	}
+	m.away = false
 	// Typed into the text view's search, a is a letter.
 	m.text.openSearch()
 	pump(func() bool { return m.text.typing() })

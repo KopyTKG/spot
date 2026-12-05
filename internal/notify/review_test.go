@@ -54,3 +54,38 @@ func TestAReviewOffersTheManager(t *testing.T) {
 		t.Error("opened with notifications off")
 	}
 }
+
+// A notify-send without --action still shows the notification, plainly.
+func TestAReviewWithoutActionsIsStillShown(t *testing.T) {
+	dir := t.TempDir()
+	args := filepath.Join(dir, "args")
+	script := "#!/bin/sh\ncase \"$*\" in *--action*) echo 'unknown option --action' >&2; exit 1;; esac\nfor a in \"$@\"; do echo \"$a\"; done > " + args + "\n"
+	os.WriteFile(filepath.Join(dir, "notify-send"), []byte(script), 0o755)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	Review(Command{}, "spot: a command was not run", "why")
+	if got := read(args); !strings.Contains(got, "spot: a command was not run\nwhy\n\nspot manage shows what changed.\n") {
+		t.Errorf("notify-send got %q", got)
+	}
+}
+
+// One offer of the manager is shown at a time; the others are said plainly.
+func TestOneOfferAtATime(t *testing.T) {
+	plain := fake(t)
+	was := offer
+	t.Cleanup(func() { offer = was })
+	release, started := make(chan struct{}), make(chan struct{})
+	offers := 0
+	offer = func(title, body string) (bool, error) {
+		offers++
+		close(started)
+		<-release
+		return false, nil
+	}
+	go Review(Command{}, "first", "a")
+	<-started
+	Review(Command{}, "second", "b")
+	close(release)
+	if offers != 1 || !strings.Contains(read(plain), "second\nb\n\nspot manage shows what changed.") {
+		t.Errorf("offers %d, plain %q", offers, read(plain))
+	}
+}
