@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // The sockets of a Hyprland instance, in $XDG_RUNTIME_DIR/hypr/<signature>/.
@@ -98,7 +99,7 @@ func request(ctx context.Context, msg string) (string, error) {
 	if err := wellFormed(msg, prefixes); err != nil {
 		return "", err
 	}
-	return roundTrip(ctx, requestSocket, msg)
+	return roundTrip(ctx, requestSocket, msg, false)
 }
 
 // sunset sends one request to hyprsunset.
@@ -106,16 +107,24 @@ func sunset(ctx context.Context, msg string) (string, error) {
 	if err := wellFormed(msg, sunsetPrefixes); err != nil {
 		return "", err
 	}
-	reply, err := roundTrip(ctx, sunsetSocket, msg)
+	// hyprsunset answers and keeps the connection open: its reply is what
+	// comes, not what comes until it closes.
+	reply, err := roundTrip(ctx, sunsetSocket, msg, true)
 	if errors.Is(err, errNoSocket) {
-		return "", errors.New("hyprland: hyprsunset is not running (start it, e.g. with a process action)")
+		return "", errors.New("hyprland: hyprsunset is not running (start it, e.g. with service.start hyprsunset.service)")
 	}
 	return reply, err
 }
 
 var errNoSocket = errors.New("hyprland: no socket")
 
-func roundTrip(ctx context.Context, name, msg string) (string, error) {
+// replyRest is how long the rest of a reply is waited for, from a socket
+// that does not close once it has answered.
+const replyRest = 50 * time.Millisecond
+
+// roundTrip sends msg and reads the reply: until the socket closes, or with
+// open, until nothing more comes for replyRest after the first of it.
+func roundTrip(ctx context.Context, name, msg string, open bool) (string, error) {
 	dir, err := socketDir()
 	if err != nil {
 		return "", err
@@ -153,7 +162,12 @@ func roundTrip(ctx context.Context, name, msg string) (string, error) {
 	if _, err := io.WriteString(c, msg); err != nil {
 		return "", failed(err)
 	}
-	b, err := io.ReadAll(io.LimitReader(c, replyMax+1))
+	var b []byte
+	if open {
+		b, err = readOpen(c, dl)
+	} else {
+		b, err = io.ReadAll(io.LimitReader(c, replyMax+1))
+	}
 	if err != nil {
 		return "", failed(err)
 	}
@@ -189,4 +203,27 @@ func shown(s string) string {
 		}
 		return r
 	}, s)
+}
+
+// readOpen reads a reply from a connection that stays open: the first of it
+// within the deadline, the rest while it keeps coming.
+func readOpen(c net.Conn, deadline time.Time) ([]byte, error) {
+	var b []byte
+	buf := make([]byte, 4096)
+	for len(b) <= replyMax {
+		n, err := c.Read(buf)
+		b = append(b, buf[:n]...)
+		if err != nil {
+			if errors.Is(err, io.EOF) || (len(b) > 0 && os.IsTimeout(err)) {
+				return b, nil
+			}
+			return nil, err
+		}
+		rest := time.Now().Add(replyRest)
+		if rest.After(deadline) {
+			rest = deadline
+		}
+		_ = c.SetReadDeadline(rest)
+	}
+	return b, nil
 }

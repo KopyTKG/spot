@@ -147,6 +147,13 @@ func newFake(t *testing.T) *fake {
 					}
 				}
 				c.Write([]byte(reply))
+				if tag == "sunset:" {
+					// As the real one: it answers and keeps the connection open.
+					f.mu.Lock()
+					f.held = append(f.held, c)
+					f.mu.Unlock()
+					continue
+				}
 				c.Close()
 			}
 		}()
@@ -572,5 +579,18 @@ func TestANegativePositionAndAMirrorById(t *testing.T) {
 	}
 	if got := changes(f.got()); len(got) == 0 || !strings.Contains(got[len(got)-1], `position = "-1920x-5"`) {
 		t.Errorf("sent %q", got)
+	}
+}
+
+// hyprsunset answers and does not close: its reply is taken as it comes, not
+// after the action's whole budget as a Hyprland that does not answer.
+func TestHyprsunsetIsNotWaitedOnPastItsReply(t *testing.T) {
+	newFake(t)
+	start := time.Now()
+	if _, err := action.Do(context.Background(), action.Request{Do: "hyprland.look.nightlight", Args: map[string]any{"set": 4000.0}}, action.Asker{Config: true}); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 500*time.Millisecond {
+		t.Errorf("took %v", took)
 	}
 }

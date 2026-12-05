@@ -45,7 +45,7 @@ is sent.
 | `hyprland.look.gaps` | look | `set` or `toggle`: [in 0–50, out 0–100] | the gaps |
 | `hyprland.look.opacity` | look | `set` or `toggle`: [active, inactive], 0.1–1 | the opacity |
 | `hyprland.look.layout` | look | `set` or `toggle`: `dwindle`, `master`, `scrolling`, `monocle`; the active workspace (not a special one) | the layout |
-| `hyprland.look.nightlight` | look | `set` or `toggle`: 1000–20000 K, or `0` for off. hyprsunset must be running (a `process` action can start it) | the temperature |
+| `hyprland.look.nightlight` | look | `set` or `toggle`: 1000–20000 K, or `0` for off. hyprsunset must be running (`service.start hyprsunset.service` starts it; give it a moment to listen) | the temperature |
 | `hyprland.input.touchpad` | input | `device`? (a touchpad; the first if not given), `state` | `on`/`off` |
 | `hyprland.input.layout` | input | `keyboard`? (all if not given), and `step` (`next`, `prev`) or `index` (below the number of layouts) | |
 | `hyprland.reload` | look | | |
