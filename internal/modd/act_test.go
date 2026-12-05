@@ -6,11 +6,15 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/action/root"
 	"gitlab.com/KopyTKG/spot/internal/action/system"
 	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/escalate"
 	"gitlab.com/KopyTKG/spot/internal/mod"
+	"gitlab.com/KopyTKG/spot/internal/rootonly"
 )
 
 func init() {
@@ -98,5 +102,60 @@ func TestWritableIsEveryApprovedMods(t *testing.T) {
 	Unknown(errors.New("no store"))
 	if _, err := system.Writable(); err == nil {
 		t.Error("unknown is known")
+	}
+}
+
+// A root command through a real host: the daemon builds its words from the
+// approval and the checked values, hands them to the escalator as words of
+// their own, and the audit log has the command in full and how it ended (#37).
+func TestARootCommandThroughARealHost(t *testing.T) {
+	f := newFixture(t)
+	d := t.TempDir()
+	os.Chmod(d, 0o700)
+	was, wasBy, wasAudit := escalate.Escalator, escalate.By, root.Audit
+	t.Cleanup(func() { escalate.Escalator, escalate.By, root.Audit = was, wasBy, wasAudit })
+	escalate.Escalator, escalate.By = d+"/escalate", rootonly.Check{Owner: os.Getuid(), Top: d}
+	os.WriteFile(escalate.Escalator, []byte("#!/bin/sh\nfor a in \"$@\"; do printf '[%s]' \"$a\"; done > "+d+"/args\n"), 0o755)
+	os.WriteFile(d+"/ufw", []byte("#!/bin/sh\n"), 0o755)
+	f.write("mods/m/mod.toml", `
+[[permissions.root]]
+name    = "delete"
+command = ["`+d+`/ufw", "delete", "allow", "{port}/{proto}"]
+port    = "port"
+proto   = ["tcp", "udp"]
+reason  = "delete a rule"
+`)
+	f.write("mods/m/init.lua", `
+spot.on("delete", function() return spot.act("root.run", { name = "delete", port = 22, proto = "tcp" }) end)
+spot.on("bad", function() local ok, err = pcall(function() return spot.act("root.run", { name = "delete", port = 22, proto = "tcp; reboot" }) end) return err end)
+`)
+	f.approve()
+	SetActions(f.store)
+	if _, err := f.Call("m.delete", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.Call("m.bad", nil); err != nil || !strings.Contains(string(got), "proto: must be one of tcp, udp") {
+		t.Errorf("%s %v", got, err)
+	}
+	var log string
+	for range 200 {
+		b, _ := os.ReadFile(AuditPath(f.store, "m"))
+		if log = string(b); strings.Contains(log, "ended") {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	for _, want := range []string{
+		`action   "action root.run name=delete"`,
+		`root     "started: ` + d + `/ufw delete allow 22/tcp"`,
+		`root     "ended, status 0: ` + d + `/ufw delete allow 22/tcp"`,
+		`refused  "action root.run: root.run: proto: must be one of tcp, udp"`,
+	} {
+		if !strings.Contains(log, want) {
+			t.Errorf("missing %s in the audit log:\n%s", want, log)
+		}
+	}
+	if b, _ := os.ReadFile(d + "/args"); string(b) != "[m][delete a rule][--]["+d+"/ufw][delete][allow][22/tcp]" {
+		t.Errorf("%s", b)
 	}
 }

@@ -392,6 +392,7 @@ The permissions tables, each entry with its reason like any permission:
 | `clipboard` | `read` (dangerous), `write` | see below |
 | `open` | a host whose pages it may open (dangerous) | see below |
 | `terminal` | a command in full, run in your terminal (dangerous) | see below |
+| `root` (`[[permissions.root]]`, a list) | a command in full with typed holes, run as root after your password (dangerous) | [root commands](#root-commands) |
 
 ```toml
 [permissions.hyprland]
@@ -510,6 +511,98 @@ planted; they cannot see everything a program reads.
 | `terminal.open` | The mod gives no command text: it names the listed entry by its program's file name, and spot runs that entry exactly as approved, with `xdg-terminal-exec -- <program> <words…>`, in `/`, with `XTE_CACHE_ENABLED=false` and the system-only `PATH` above. So one entry per program. The entry is words split by single spaces and **no shell reads it**: quotes, `$`, `~` other than a leading `~/`, patterns, pipes and `;` are refused, not read some other way. The program is a full path, `~/` first, or a name in `/usr/bin`. A file is named by its full path or `~/`: a relative one is refused. Refused when the program, or any file a word names (`/x`, `--opt=/x`, `A=/x:/y`, `-I/x`, a bare word as a file in `/`), is in a folder a mod may write, or while a mod may write what chooses the terminal (below): else a mod could change what runs |
 | what chooses the program | For `open.url` and `terminal.open`: a mod may not write `$XDG_CONFIG_HOME` or the folders of `$XDG_CONFIG_DIRS` or above them (`mimeapps.list`, `xdg-terminals.list` and their desktop's variants lie there), nor `~/.cache/xdg-terminal-exec`; nor in or above `applications`, `xdg-terminal-exec` and `mime` of `$XDG_DATA_HOME` and `$XDG_DATA_DIRS`, nor the configuration of the usual terminals and browsers (`~/.config/` `kitty`, `foot`, `alacritty`, `wezterm`, `ghostty`, `xfce4`, `dconf`, `chromium`, `google-chrome`, `BraveSoftware`, `vivaldi`, `microsoft-edge`, `qutebrowser`, `xdg-terminal-exec`; `~/.mozilla`, `~/.librewolf`, `~/.zen`, `~/.floorp`, `~/.waterfox`; `~/.local/share/konsole`); nor may a list there, or anything one level down in those folders, be a link to what a mod may write. Both as the approvals place these folders and as the daemon's environment does. A terminal or browser not in this list, configured elsewhere, is not seen |
 
+### Root commands
+
+A mod never has root. What it needs root for, it lists in `mod.toml`, **each command in full**, with
+typed holes for what changes from one run to the next. When it asks, spot builds the command itself
+and hands it to **your escalator** (`/etc/spot/escalate`, see [approving](#approving)), which shows
+which mod asks, why and the full command, asks for your password **that time**, and runs that one
+command as root ([#37](https://github.com/KopyTKG/spot/issues/37)).
+
+```toml
+[[permissions.root]]
+name    = "delete"                                          # what the mod asks for it by
+command = ["/usr/bin/ufw", "delete", "allow", "{port}/{proto}"]
+port    = "port"                                            # a hole, typed
+proto   = ["tcp", "udp"]                                    # a hole, one of a list
+reason  = "delete a rule you chose in the firewall menu"
+
+[[permissions.root]]
+name    = "reload"
+command = ["/usr/bin/ufw", "reload"]
+reason  = "apply the rules"
+```
+
+```lua
+spot.on("delete", function(args)         -- spot call firewall.delete 22 tcp
+  spot.act("root.run", { name = "delete", port = tonumber(args[1]), proto = args[2] })
+end)
+```
+
+| Key | |
+|---|---|
+| `name` | What `root.run` names it by: small letters, digits, `-` and `_`, starting with a letter, at most 32 long. One entry per name |
+| `command` | A list of words, **the program first, by its full path** (`/usr/bin/ufw`, never a name looked for on `PATH`). Each word is one argument: printable ASCII, no space, at most 128 long, at most 24 words. **No shell reads it**: `;`, `$(…)`, quotes and `*` are plain characters of a word. A hole is `{name}`, a word of its own or inside one (`{port}/{proto}`, `--port={port}`); never in the program |
+| `reason` | Required: shown at approval and in the password popup |
+| one key per hole | Its type: `"port"` (a whole number from 1 to 65535), `"int"` (a whole number from 0 to 2147483647, never negative), `"name"` (letters, digits and `_ . - @ :`, not starting with `-`, at most 128 long, not `.` or `..`), or a list of the values allowed (each printable ASCII without spaces or `{ } [ ] \| ; ( )`, at most 16). Every hole used must be typed, and every typed hole used. At most 8 |
+
+There is **no free text**: no hole takes a sentence, a path or anything that starts with `-`, so no value
+can become an option of the program or a second command. A value of a list is passed as the approval
+showed it, `-` first or not. At most 32 entries.
+
+**`root.run`** (**dangerous**): `name` the entry, and one argument per hole, each checked against its
+type by the daemon (a port as a number, not `"22"`). An argument the entry does not name is refused.
+
+- spot builds the words itself, from the approved entry and the checked values, and calls the escalator
+  with separate arguments, never a shell line: `/etc/spot/escalate <mod> <reason> -- /usr/bin/ufw delete
+  allow 22/tcp`.
+- The program, its links followed, must be **root's alone**, as the escalator is (it and every folder
+  above it owned by root and writable by nobody else): else anything running as you could change what
+  your password runs. The path given to the escalator is the one the links lead to.
+- **One root command at a time.** While one waits for your password or runs, another is refused.
+- It returns once the command has **started**: nothing of its output reaches the mod. How it ended, its
+  exit status (refused, a wrong password and a failed command all end it non-zero), is in the audit log;
+  what it wrote to its error output on failure, in the daemon's log.
+- **Every root command is in the mod's audit log** (`spot mods audit <name>`), with its words in full:
+  `started`, `ended, status N`, or `not run` and why. That is not private: it is what the approval
+  listed. A request that is refused before that is there as any action is.
+- Without an escalator it fails and says how to install one; nothing runs.
+- **A config cannot use it**: a menu entry runs its command itself (`sudo` in its `exec`, with a
+  terminal). A config that names `root.run` does not open, and says so.
+
+**At approval** each entry is shown in full, word for word, with what each hole may be, marked
+dangerous, and `root` is typed to approve. The entry as a whole is what is approved: a changed word, type,
+list or program is a new permission, shown as NEW and typed again, and the old one is listed as no
+longer asked for.
+
+```text
+  NEW  root    delete, run as root:
+                 /usr/bin/ufw delete allow {port}/{proto}
+                 {port}: a port, 1 to 65535
+                 {proto}: one of tcp, udp
+                 !! DANGER: runs this command AS ROOT, after your password each time, with any values its holes allow: ...
+                 the author says: "delete a rule you chose in the firewall menu"
+```
+
+**The password popup.** The daemon has no terminal. The example escalator, without one, runs
+`sudo -k -A -p <prompt>` with `SUDO_ASKPASS=/usr/lib/spot/spot-askpass` set **in the script itself**,
+never taken from its caller: spot's own password popup, in the middle of the screen, taking the
+keyboard, showing the mod, the reason and the full command. sudo runs it as you and reads the password
+from it: **the password goes from the popup to sudo alone**; the mod and spot's daemon never see it.
+`spot-askpass` is a link to `spot`, which shows the popup when run by that name; like every dialog with
+a password, it is shown by that process itself and never through the daemon. sudo reads `%` in a prompt
+as its own escapes (`%u`, `%h`); the example doubles each one. Run from a terminal (approving a mod), it
+asks there instead, as before.
+
+Esc in the popup refuses: sudo gets no password and the command does not run. Any program running as you
+can draw a popup like it, or ask for your password itself: the popup does not protect against that.
+
+**Not promised.** spot cannot check that your escalator asks for the password: with `NOPASSWD` in
+sudoers, or a script that does not ask, a mod's root command runs as soon as it is asked for. What the
+program does as root with the values its holes allow is yours to judge at approval: `ufw delete allow
+{port}/{proto}` can delete any rule of that form, and an entry whose program reads files or runs others
+can do as much as that program can.
+
 ## Security
 
 ### What a permission promises
@@ -591,6 +684,7 @@ the machine. **Not** against something already running as you or as root.
 | S24 | Every `spot` call (command, file access) and every refusal by spot is logged where mods cannot write, readable only by you |
 | S29 | Stopping a mod stops what it started |
 | S44 | Each mod runs in a scope of its own, with limits on memory (no swap) and tasks that cover everything it starts |
+| S45 | A mod never has root. A root command runs only as its approval lists it, word for word, its holes filled with values of their type (a number never negative, a name never starting with `-`, or one of the values listed); spot builds the words and hands them to the escalator as separate arguments, never a shell line, one at a time, each in the audit log in full. A config cannot ask for one |
 
 **The sandbox**
 
@@ -935,8 +1029,11 @@ sudo install -D -m 755 -o root -g root /usr/share/spot/escalate.example /etc/spo
 
 spot uses it only if it, and every folder above it, belong to root and nobody else can write them. It
 is called as `escalate <requester> <reason> -- <program> <args…>`, shows that, asks for the password
-**every time** and runs that one command. spot cannot check that your script asks: with `NOPASSWD` in
-sudoers, or a script that does not, only the typed words are left.
+**every time** and runs that one command. The requester is `spot` when you approve, or a mod's name for
+its [root commands](#root-commands). At a terminal the example asks there; without one (spot's daemon)
+it asks in spot's password popup, `/usr/lib/spot/spot-askpass`, which it names itself. spot cannot
+check that your script asks: with `NOPASSWD` in sudoers, or a script that does not, only the typed
+words are left.
 
 Then `spot mods allow <name>`, at a terminal:
 

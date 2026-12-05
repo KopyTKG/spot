@@ -68,6 +68,56 @@
           "description": "Files it reads: what, and why.",
           "type": "object"
         },
+        "root": {
+          "description": "Commands it may ask to run as root (dangerous), each in full with typed holes, run through your escalator after your password each time: [[permissions.root]] with name, command, reason and a type per hole.",
+          "items": {
+            "additionalProperties": {
+              "description": "A hole of the command, {name} in a word: \"port\" (1 to 65535), \"int\" (0 and up), \"name\" (a plain name), or a list of the values allowed.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "port",
+                    "int",
+                    "name"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                }
+              ]
+            },
+            "properties": {
+              "command": {
+                "description": "The command, word by word, the program first by its full path: [\"/usr/bin/ufw\", \"delete\", \"allow\", \"{port}/{proto}\"]. No shell reads it.",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "name": {
+                "description": "What the mod asks for it by: spot.act(\"root.run\", { name = ... }). Small letters, digits, - and _.",
+                "type": "string"
+              },
+              "reason": {
+                "description": "Why it needs root for this: shown at approval and in the password popup.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "command",
+              "reason"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
         "run": {
           "additionalProperties": {
             "type": "string"

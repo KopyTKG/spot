@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/action/root"
 	"gitlab.com/KopyTKG/spot/internal/action/system"
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
@@ -810,7 +811,7 @@ func (m *Manager) record(name string, r channel.Reply) {
 }
 
 // actionTables are the permissions tables that grant built-in actions (#36).
-var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal"}
+var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal", "root"}
 
 // Asker is who a provider is when it asks for a built-in action: what its
 // approval record grants, read by the daemon (F1). Nothing its host says
@@ -961,6 +962,10 @@ func before011(name string) error {
 func SetActions(store approval.Store) {
 	system.Getenv = store.Getenv
 	system.Writable = func() ([]string, error) { return Writable(store) }
+	// Every root command, with its words in full, and how it ended (#37, F9).
+	root.Audit = func(mod, kind, what string) {
+		keep(AuditPath(store, mod), []string{fmt.Sprintf("%-8s %s", kind, strconv.Quote(what))})
+	}
 }
 
 // Unknown makes those actions refuse: what mods may write cannot be told.

@@ -367,11 +367,17 @@ window = "focus, close and pop windows"
 
 ```toml
 [[permissions.root]]
-command = ["ufw", "delete", "allow", "{port}/{proto}"]
-port    = "port"                     # typed: port, or one of a list
+name    = "delete"                   # what the mod asks for it by: spot.act("root.run", { name = "delete", ... })
+command = ["/usr/bin/ufw", "delete", "allow", "{port}/{proto}"]
+port    = "port"                     # typed: port, int, name, or one of a list
 proto   = ["tcp", "udp"]
 reason  = "delete a rule"
 ```
+
+Built in 0.12 as the action `root.run` ([modding.md](modding.md#root-commands)). The program is a full
+path, and root's alone; a hole's value is never free text and never starts with `-`; a config cannot
+ask for one (a menu entry runs its own command); one runs at a time; the action returns once it has
+started, and how it ended is in the audit log.
 
 **Decided: spot contains no `sudo`.** Escalating is the work of a separate script, the *escalator*,
 which **the user provides**. Its whole job: warn, ask for the password, run one specific command.
