@@ -145,7 +145,7 @@ read. spot's own windows and output are help, never the proof.
 For a changed mod the writer first shows the lines that differ. It draws its own full-screen view,
 a page for the review and one for each file, with the words typed at the bottom; no pager or other
 program is started, and nothing about the terminal is read from the environment or a file. Where the
-terminal is too small for that, it prints, and every file when `show` is typed. A user's records are `0640` in a folder `0750`, root's with the user's group. Revoking
+terminal is too small for that, it prints, and every file when `show` is typed. A user's records are root's, `0600` in a folder `0700`, with a POSIX ACL giving that user alone read ([#66](https://github.com/KopyTKG/spot/issues/66)); without ACLs, the user's group, only when it is theirs alone. One others can read does not count. Revoking
 asks for the password, not for the name.
 
 The writer is a small static program of its own. What it shares with spot is the reading of manifests,

@@ -796,7 +796,13 @@ Type ALL 3 of these on one line (socket net hyprctl) to accept them, or press En
   `audit` print every control, bidirectional and invisible character **visibly** (`\x1b`,
   `\u{202e}`), in code too: removing them would hide what the reader should see.
 - **Approvals are root's.** They are in `/var/lib/spot/approvals/<your user number>/`, readable by
-  your group alone, and count only if root alone could have written them ([approving](#approving)).
+  you alone, and count only if root alone could have written them ([approving](#approving)). A record
+  holds what it approved in full: a mod's files, or every covered file of a setup. So it is `0600`,
+  in a folder `0700`, with a POSIX ACL that lets you, and no one else, read it. Where
+  `/var/lib/spot` is on a filesystem without ACLs, your primary group may read it instead, and only
+  when no one else is in that group (by `/etc/passwd` and `/etc/group`); otherwise the writer refuses.
+  A record or folder that anyone but root and you can read, by its mode, its ACL or a shared group,
+  does not count: approve it again and it is written as it should be.
   spot's configuration is found from your home folder in the system's user database, not from
   environment variables: a daemon started on demand inherits the environment of whoever called.
 - **Revoking or changing a mod stops it**, with everything it started.

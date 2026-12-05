@@ -352,6 +352,9 @@ func (s Store) SetupRecord(folder string) (*SetupRecord, error) {
 	case err != nil:
 		return nil, fmt.Errorf("the approval of the setup %s is not to be trusted: %w", Line(folder), err)
 	}
+	if err := s.private(path); err != nil {
+		return nil, fmt.Errorf("the approval of the setup %s does not count, as others can read it: %w; approve it again to fix that", Line(folder), err)
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

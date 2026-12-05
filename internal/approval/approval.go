@@ -43,7 +43,7 @@ type Store struct {
 	Config  string // spot's configuration folder
 	Dir     string // spot's state folder
 	Owner   int    // whose mods these are; 0 is whoever is running
-	Group   int    // who may read records written here; 0 leaves it as it is
+	Group   int    // the user's group, read records where there are no ACLs; 0 leaves it as it is
 
 	// Trust is whose a record must be to count (F10). The zero value, root's
 	// all the way up, is the only one spot uses; the tests have their own.
@@ -364,6 +364,9 @@ func (s Store) Record(name string) (*Record, error) {
 	case err != nil:
 		return nil, fmt.Errorf("the approval of %s is not to be trusted: %w", name, err)
 	}
+	if err := s.private(path); err != nil {
+		return nil, fmt.Errorf("the approval of %s does not count, as others can read it: %w; approve it again to fix that", name, err)
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -393,16 +396,16 @@ func (s Store) Approve(m *Mod) error {
 }
 
 // folders makes the user's folder of records, and dir inside it, as they should
-// be: everyone may reach their own folder; only its user's group may read it.
+// be: everyone may reach the folder of all; only its user may read their own (#66).
 func (s Store) folders(dir string) error {
 	if err := os.MkdirAll(filepath.Dir(s.Records), 0o755); err != nil {
 		return err
 	}
 	for _, d := range []string{s.Records, dir} {
-		if err := os.Mkdir(d, 0o750); err != nil && !errors.Is(err, fs.ErrExist) {
+		if err := os.Mkdir(d, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
 			return err
 		}
-		if err := s.own(d, 0o750); err != nil {
+		if err := s.own(d, true); err != nil {
 			return err
 		}
 	}
@@ -418,7 +421,7 @@ func (s Store) write(path string, b []byte) error {
 	}
 	_, err = f.Write(b)
 	if err == nil {
-		err = s.own(f.Name(), 0o640)
+		err = s.own(f.Name(), false)
 	}
 	if err == nil {
 		err = f.Sync()
@@ -437,24 +440,10 @@ func (s Store) write(path string, b []byte) error {
 	if err := s.Trust.File(path); err != nil {
 		return fmt.Errorf("the record was written but will not count: %w", err)
 	}
+	if err := s.private(path); err != nil {
+		return fmt.Errorf("the record was written but will not count: %w", err)
+	}
 	return nil
-}
-
-// own gives path, which is no link, its mode and the group that may read it.
-func (s Store) own(path string, mode fs.FileMode) error {
-	st, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if st.Mode()&fs.ModeSymlink != 0 {
-		return fmt.Errorf("%s is a link", path)
-	}
-	if s.Group != 0 {
-		if err := os.Lchown(path, -1, s.Group); err != nil {
-			return err
-		}
-	}
-	return os.Chmod(path, mode)
 }
 
 // Usable reports why a record written now would not count or could not be read:
