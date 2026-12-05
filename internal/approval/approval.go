@@ -291,9 +291,12 @@ func (m *Mod) hash() string {
 // dialogs and scripts are always given in full, whatever bytes they hold: one
 // stray byte must not hide the rest. Other files that are not text are named by
 // their size and digest.
-func (m *Mod) Texts() map[string]string {
+func (m *Mod) Texts() map[string]string { return texts(m.All) }
+
+// texts is files as text, as Mod.Texts describes.
+func texts(files map[string][]byte) map[string]string {
 	out := map[string]string{}
-	for name, b := range m.All {
+	for name, b := range files {
 		odd := !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0
 		ext := filepath.Ext(name)
 		switch {
@@ -383,17 +386,33 @@ func (s Store) Approve(m *Mod) error {
 	if len(b) > maxRecord {
 		return errors.New("the mod is too large to keep a record of")
 	}
-	// Everyone may reach their own folder; only its user's group may read it.
+	if err := s.folders(s.Records); err != nil {
+		return err
+	}
+	return s.write(s.recordPath(m.Name), b)
+}
+
+// folders makes the user's folder of records, and dir inside it, as they should
+// be: everyone may reach their own folder; only its user's group may read it.
+func (s Store) folders(dir string) error {
 	if err := os.MkdirAll(filepath.Dir(s.Records), 0o755); err != nil {
 		return err
 	}
-	if err := os.Mkdir(s.Records, 0o750); err != nil && !errors.Is(err, fs.ErrExist) {
-		return err
+	for _, d := range []string{s.Records, dir} {
+		if err := os.Mkdir(d, 0o750); err != nil && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
+		if err := s.own(d, 0o750); err != nil {
+			return err
+		}
 	}
-	if err := s.own(s.Records, 0o750); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(s.Records, "."+m.Name+"-*")
+	return nil
+}
+
+// write puts b at path whole or not at all, and says at once if it will not
+// count.
+func (s Store) write(path string, b []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
 	if err != nil {
 		return err
 	}
@@ -408,14 +427,14 @@ func (s Store) Approve(m *Mod) error {
 		err = cerr
 	}
 	if err == nil {
-		err = os.Rename(f.Name(), s.recordPath(m.Name))
+		err = os.Rename(f.Name(), path)
 	}
 	if err != nil {
 		os.Remove(f.Name())
 		return err
 	}
 	// Written, and no use unless it counts: say so now rather than later.
-	if err := s.Trust.File(s.recordPath(m.Name)); err != nil {
+	if err := s.Trust.File(path); err != nil {
 		return fmt.Errorf("the record was written but will not count: %w", err)
 	}
 	return nil

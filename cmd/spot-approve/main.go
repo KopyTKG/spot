@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -22,8 +23,9 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/modperm"
 )
 
-const usage = `usage: spot-approve mod <name>      approve a mod, as shown here
-       spot-approve revoke <name>   take the approval back
+const usage = `usage: spot-approve mod <name>       approve a mod, as shown here
+       spot-approve revoke <name>    take the approval back
+       spot-approve setup <folder>   approve a setup, as shown here: its full path
 
 It is started by spot, through /etc/spot/escalate: use spot mods allow <name>.
 `
@@ -31,7 +33,7 @@ It is started by spot, through /etc/spot/escalate: use spot mods allow <name>.
 func main() {
 	os.Clearenv()
 	syscall.Umask(0o022)
-	if len(os.Args) != 3 || os.Args[1] != "mod" && os.Args[1] != "revoke" || !mod.ValidName(os.Args[2]) {
+	if len(os.Args) != 3 || !validArgs(os.Args[1], os.Args[2]) {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
@@ -39,6 +41,18 @@ func main() {
 		fmt.Fprintf(os.Stderr, "spot-approve: %s\n", approval.Visible(err.Error()))
 		os.Exit(1)
 	}
+}
+
+// validArgs accepts a mod's name, or for a setup a full, plain path with
+// nothing in it that the screen would obey or hide.
+func validArgs(verb, arg string) bool {
+	switch verb {
+	case "mod", "revoke":
+		return mod.ValidName(arg)
+	case "setup":
+		return len(arg) <= 4096 && filepath.IsAbs(arg) && filepath.Clean(arg) == arg && approval.Line(arg) == arg
+	}
+	return false
 }
 
 // loginUser is who logged in, as the kernel has it: it stays through sudo, and
@@ -116,6 +130,9 @@ func as(p person, f func() error) (err error) {
 
 func run(verb, name string) error {
 	if syscall.Getuid() != 0 || syscall.Geteuid() != 0 {
+		if verb == "setup" {
+			return fmt.Errorf("it writes what only root may: use spot configs allow %s", approval.Line(name))
+		}
 		return fmt.Errorf("it writes what only root may: use spot mods %s %s", map[string]string{"mod": "allow", "revoke": "revoke"}[verb], name)
 	}
 	b, err := os.ReadFile("/proc/self/loginuid")
@@ -141,6 +158,10 @@ func run(verb, name string) error {
 		return err
 	}
 	store.Group = p.gid
+
+	if verb == "setup" {
+		return approveSetup(tty, p, store, name)
+	}
 
 	if verb == "revoke" {
 		had, err := store.Revoke(name)
@@ -231,4 +252,69 @@ func ask(tty *os.File, p person, store approval.Store, m *approval.Mod, old *app
 	// The view is gone from the screen: what it was about stays in a line.
 	fmt.Fprintf(tty, "%s: %s, fingerprint %s\n", head, m.Name, m.Hash)
 	return ok, err
+}
+
+// approveSetup shows the setup in folder as read here, as the user, and records
+// it once the words are typed (#55).
+func approveSetup(tty *os.File, p person, store approval.Store, folder string) error {
+	if err := store.Usable(); err != nil {
+		return err
+	}
+	var x *approval.Setup
+	if err := as(p, func() (err error) { x, err = store.ReadSetup(folder); return }); err != nil {
+		return err
+	}
+	// The record is root's: read with root's rights.
+	old, bad := store.SetupRecord(x.Folder)
+	if bad == nil && old != nil && old.Hash == x.Hash {
+		fmt.Fprintf(tty, "the setup %s is approved, and has not changed since\n", approval.Line(x.Folder))
+		return nil
+	}
+
+	head := fmt.Sprintf("spot-approve: read by root's writer, for %s", approval.Oneline(p.name))
+	var changes, review bytes.Buffer
+	if bad != nil {
+		fmt.Fprintf(&review, "The earlier approval is not used: %s\n\n", approval.Visible(bad.Error()))
+		old = nil
+	}
+	if old != nil && !approval.WriteSetupDiff(&changes, x, old) {
+		changes.WriteString("No file differs: only what is covered has changed.\n")
+	}
+	approval.SetupReview(&review, x, old)
+	fmt.Fprintf(&review, "\nFingerprint: %s\n", x.Hash)
+	// The folder's own name is typed: a word that says which setup this is.
+	words := []string{filepath.Base(x.Folder)}
+
+	var ok bool
+	var err error
+	if fits, why := approval.Fits(tty, words, ""); !fits {
+		fmt.Fprintf(tty, "\n===== %s\n(%s, so everything is printed instead)\n", head, why)
+		if old != nil {
+			fmt.Fprintf(tty, "\nWhat differs from what you approved:\n%s\n", &changes)
+		}
+		review.WriteTo(tty)
+		ok, err = approval.Ask(tty, nil, words, "", func() { approval.WriteSetupFiles(tty, x) })
+	} else {
+		pages := []approval.Page{{Title: "the review", Text: review.String()}}
+		if old != nil {
+			pages = append([]approval.Page{{Title: "what differs from what you approved", Text: changes.String()}}, pages...)
+		}
+		ok, err = approval.View(tty, head+": setup "+approval.Oneline(x.Folder), append(pages, approval.SetupPages(x)...), nil, words, "")
+		if err != nil {
+			return fmt.Errorf("the full-screen view failed: %w", err)
+		}
+		fmt.Fprintf(tty, "%s: setup %s, fingerprint %s\n", head, approval.Line(x.Folder), x.Hash)
+	}
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("not approved: the configs of %s will not open", approval.Line(x.Folder))
+	}
+	// What is written is what was read above: nothing is read again.
+	if err := store.ApproveSetup(x); err != nil {
+		return err
+	}
+	fmt.Fprintln(tty, "Approved.")
+	return nil
 }

@@ -35,3 +35,26 @@ func TestTheWriterLinksNoMoreThanItNeeds(t *testing.T) {
 		}
 	}
 }
+
+// A setup is named by its full, plain path; nothing in it may dress up the
+// screen.
+func TestWhatTheWriterIsGiven(t *testing.T) {
+	for _, c := range []struct {
+		verb, arg string
+		ok        bool
+	}{
+		{"mod", "sockets", true},
+		{"mod", "../x", false},
+		{"setup", "/home/u/hypr-setup", true},
+		{"setup", "hypr-setup", false},
+		{"setup", "/home/u/../root", false},
+		{"setup", "/home/u/setup/", false},
+		{"setup", "/home/u/a\nApproved.", false},
+		{"setup", "/home/u/\u202esetup", false},
+		{"revoke-setup", "/home/u/x", false},
+	} {
+		if validArgs(c.verb, c.arg) != c.ok {
+			t.Errorf("%s %q: want %v", c.verb, c.arg, c.ok)
+		}
+	}
+}

@@ -27,7 +27,19 @@ type Page struct {
 
 // Pages are the files of m, one page each, numbered as WriteCode numbers them.
 func Pages(m *Mod) []Page {
-	texts := m.Texts()
+	out := textPages(m.Texts())
+	if len(m.Programs) > 0 {
+		var b bytes.Buffer
+		for _, p := range keys(m.Programs) {
+			fmt.Fprintf(&b, "%s  %s\n", m.Programs[p][:16], Visible(p))
+		}
+		out = append(out, Page{"programs of your own", b.String()})
+	}
+	return out
+}
+
+// textPages are files, one page each, numbered.
+func textPages(texts map[string]string) []Page {
 	var out []Page
 	for _, f := range keys(texts) {
 		var b strings.Builder
@@ -35,13 +47,6 @@ func Pages(m *Mod) []Page {
 			fmt.Fprintf(&b, "%4d  %s\n", i+1, Visible(l))
 		}
 		out = append(out, Page{f, b.String()})
-	}
-	if len(m.Programs) > 0 {
-		var b bytes.Buffer
-		for _, p := range keys(m.Programs) {
-			fmt.Fprintf(&b, "%s  %s\n", m.Programs[p][:16], Visible(p))
-		}
-		out = append(out, Page{"programs of your own", b.String()})
 	}
 	return out
 }
