@@ -21,7 +21,6 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
 )
 
 const usage = `usage: spot-approve mod <name>       approve a mod, as shown here
@@ -258,11 +257,10 @@ func run(verb, name string, rest []string) error {
 		return fmt.Errorf("%s cannot be approved, its code would not be run:\n  %s", name, strings.Join(why, "\n  "))
 	}
 
-	// What spot itself refuses to approve, the writer does not record either.
-	if err := as(p, func() error {
-		_, err := modperm.Resolve(m.Provider.Manifest.Permissions, store.Getenv)
-		return err
-	}); err != nil {
+	// What spot itself refuses to approve, or to load once approved (a write
+	// that reaches its own folders), the writer does not record either: it
+	// says so before any word is typed.
+	if err := as(p, func() error { return store.Grantable(m, nil, nil) }); err != nil {
 		return fmt.Errorf("%s cannot be approved: %w", name, err)
 	}
 

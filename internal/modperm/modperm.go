@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -154,6 +155,21 @@ func Resolve(perms *mod.Permissions, env func(string) string) (Grants, error) {
 	}
 	g.Netlink = keys(perms.Netlink)
 	return g, nil
+}
+
+// Protected are spot's own places for each of these sets of variables: its
+// configuration, state and data folders, which no mod may write; and the
+// sockets given, which none may reach.
+func Protected(sockets []string, vars ...map[string]string) sandbox.Protected {
+	p := sandbox.Protected{Sockets: sockets}
+	for _, v := range vars {
+		for _, base := range []string{v["XDG_CONFIG_HOME"], v["XDG_STATE_HOME"], v["XDG_DATA_HOME"]} {
+			if own := filepath.Join(base, "spot"); base != "" && !slices.Contains(p.NoWrite, own) {
+				p.NoWrite = append(p.NoWrite, own)
+			}
+		}
+	}
+	return p
 }
 
 // Policy is the sandbox for a host at self running with these grants.

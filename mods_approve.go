@@ -10,10 +10,9 @@ import (
 	"strings"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/daemon"
 	"gitlab.com/KopyTKG/spot/internal/manage"
-	"gitlab.com/KopyTKG/spot/internal/modload"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
 
@@ -27,11 +26,7 @@ func approvable(s approval.Store, m *approval.Mod) error {
 	if why := m.Refused(); len(why) > 0 {
 		return errors.New("its code would not be run:\n  " + strings.Join(why, "\n  "))
 	}
-	grants, err := modperm.Resolve(m.Provider.Manifest.Permissions, s.Getenv)
-	if err != nil {
-		return err
-	}
-	return grants.Policy("/nonexistent").Check(modload.Protected(grants.Vars))
+	return s.Grantable(m, os.Getenv, config.SocketPaths())
 }
 
 // allowMod says in a line what is asked for, and then starts the writer, which

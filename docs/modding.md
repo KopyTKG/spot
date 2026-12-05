@@ -821,6 +821,10 @@ diag = "list the open sockets"
   owned by spot.
 - **Never granted, whatever is listed:** the daemon's socket; writing under `/sys/fs/cgroup` (a mod could lift its own limits); writing to the mods folder, to spot's
   configuration, to its logs or to its record of approvals, or to a folder containing any of them.
+  A mod that lists one cannot be approved: `spot mods allow` and root's writer say so (`write
+  "~/.config": it reaches …/.config/spot, which no mod may write`) before anything is typed, for
+  spot's folders as the approval places them and as the environment it is run from does, rather
+  than recording an approval of a mod that would then never load.
 
 **Files.** Regular files only, opened non-blocking and checked on the open descriptor, with a size
 cap. `/dev` is refused. spot's protected files are recognised by device and

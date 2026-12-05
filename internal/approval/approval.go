@@ -340,6 +340,24 @@ func (m *Mod) Refused() []string {
 	return out
 }
 
+// Grantable is why the mod's permissions could never be granted, nil when
+// they can: what spot refuses to load (a write that reaches its own folders,
+// a path under /dev or /proc), said before any word is typed rather than
+// after it is approved and never loads (#36). The paths are as s says them,
+// and as getenv does where it differs (the daemon's own environment); sockets
+// are spot's, where one is known.
+func (s Store) Grantable(m *Mod, getenv func(string) string, sockets []string) error {
+	grants, err := modperm.Resolve(m.Provider.Manifest.Permissions, s.Getenv)
+	if err != nil {
+		return err
+	}
+	vars := []map[string]string{grants.Vars}
+	if getenv != nil {
+		vars = append(vars, modperm.Vars(getenv))
+	}
+	return grants.Policy("/nonexistent").Check(modperm.Protected(sockets, vars...))
+}
+
 // Record is one approval.
 type Record struct {
 	Name        string            `json:"name"`
