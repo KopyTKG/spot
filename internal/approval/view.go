@@ -241,6 +241,31 @@ func (v *view) key(b []byte) outcome {
 	return reading
 }
 
+// more reports whether fd has input within wait. A poll the Go runtime's
+// own signals interrupt (EINTR, which they do every few milliseconds) is
+// polled again for what is left of wait: taken for "nothing came", it made
+// the rest of a split arrow key arrive alone, and its Esc refused.
+func more(fd int, wait time.Duration) bool {
+	return pollIn(func(ms int) (int, error) {
+		return unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, ms)
+	}, wait)
+}
+
+func pollIn(poll func(ms int) (int, error), wait time.Duration) bool {
+	end := time.Now().Add(wait)
+	for {
+		left := time.Until(end)
+		if left < 0 {
+			left = 0
+		}
+		ready, err := poll(int(left.Milliseconds()))
+		if err == unix.EINTR && time.Now().Before(end) {
+			continue
+		}
+		return err == nil && ready > 0
+	}
+}
+
 // unfinished reports whether b ends in the middle of a key's bytes: an Esc, or
 // an Esc [ or Esc O with its last byte still to come.
 func unfinished(b []byte) bool {
@@ -400,8 +425,7 @@ func View(tty *os.File, title string, pages []Page, items []Item, words []string
 						if !unfinished(buf[:n]) || n == len(buf) {
 							break
 						}
-						p := []unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}
-						if ready, _ := unix.Poll(p, 100); ready <= 0 {
+						if !more(fd, 100*time.Millisecond) {
 							break
 						}
 						m, err := tty.Read(buf[n:])
