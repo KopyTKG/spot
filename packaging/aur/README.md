@@ -7,8 +7,9 @@
 
 Both depend on `gtk4` and `gtk4-layer-shell` and install `/usr/bin/spot`; they
 conflict with each other. Beside it come `spot-mod-host`, `/usr/lib/spot/spot-approve` (the writer of
-approvals, which runs as root) and an example escalator in `/usr/share/spot/`. Neither package installs
-`/etc/spot/escalate`.
+approvals, which runs as root), `/usr/lib/spot/spot-askpass` (a link to `spot`: the password popup the
+example escalator gives `sudo -A` when there is no terminal) and an example escalator in
+`/usr/share/spot/`. Neither package installs `/etc/spot/escalate`.
 
 The PKGBUILDs here are the source of truth. A tag build on Jenkins (`.jenkins/Jenkinsfile`) builds
 the binary, creates the GitHub release, publishes both packages to the AUR and commits the updated

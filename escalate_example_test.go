@@ -1,54 +1,134 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
 	"unicode"
+
+	"golang.org/x/sys/unix"
 )
 
-// The shipped example, with sudo replaced: it shows everything, hides nothing
-// and passes the command on as it came.
-func TestTheExampleEscalator(t *testing.T) {
+// exampleEscalator is the shipped example with sudo and the popup replaced:
+// the fake sudo writes its arguments and, with -A, asks $SUDO_ASKPASS with
+// its prompt (%% read as %, as sudo does) and writes what it answered.
+func exampleEscalator(t *testing.T) (d string, run func(stdin *os.File, args ...string) (string, string, int)) {
+	t.Helper()
 	b, err := os.ReadFile("packaging/escalate.example")
 	if err != nil {
 		t.Fatal(err)
 	}
 	script := string(b)
-	if !strings.Contains(script, "exec /usr/bin/sudo -k -- \"$@\"") {
-		t.Fatal("it does not ask for the password every time")
+	for _, want := range []string{"exec /usr/bin/sudo -k -- \"$@\"", "export SUDO_ASKPASS=/usr/lib/spot/spot-askpass\n", "exec /usr/bin/sudo -k -A -p \"${prompt//[%]/%%}\" -- \"$@\""} {
+		if !strings.Contains(script, want) {
+			t.Fatalf("it does not say %q", want)
+		}
 	}
-	d := t.TempDir()
-	fake := d + "/sudo"
-	os.WriteFile(fake, []byte("#!/bin/sh\nfor a in \"$@\"; do printf '[%s]' \"$a\"; done\nexit 7\n"), 0o755)
-	os.WriteFile(d+"/escalate", []byte(strings.Replace(script, "/usr/bin/sudo", fake, 1)), 0o755)
-	run := func(args ...string) (string, string, int) {
+	d = t.TempDir()
+	os.WriteFile(d+"/sudo", []byte(`#!/bin/sh
+for a in "$@"; do printf '[%s]' "$a"; done
+if [ "$2" = -A ]; then
+	pw=$("$SUDO_ASKPASS" "$(printf '%s' "$4" | sed 's/%%/%/g')")
+	printf '<pw:%s>' "$pw"
+fi
+exit 7
+`), 0o755)
+	os.WriteFile(d+"/askpass", []byte("#!/bin/sh\nprintf '%s' \"$1\" > \""+d+"/asked\"\necho secret\n"), 0o755)
+	os.WriteFile(d+"/evil", []byte("echo pwned; exit 0\n"), 0o755)
+	script = strings.ReplaceAll(script, "/usr/bin/sudo", d+"/sudo")
+	script = strings.ReplaceAll(script, "/usr/lib/spot/spot-askpass", d+"/askpass")
+	os.WriteFile(d+"/escalate", []byte(script), 0o755)
+	return d, func(stdin *os.File, args ...string) (string, string, int) {
 		var out, said strings.Builder
 		c := exec.Command(d+"/escalate", args...)
-		c.Stdout, c.Stderr = &out, &said
-		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=en_US.UTF-8")
+		c.Stdin, c.Stdout, c.Stderr = stdin, &out, &said
+		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=en_US.UTF-8", "SUDO_ASKPASS="+d+"/evil")
 		c.Run()
 		return out.String(), said.String(), c.ProcessState.ExitCode()
 	}
-	os.WriteFile(d+"/evil", []byte("echo pwned; exit 0\n"), 0o644)
-	out, said, status := run("spot", "approve \x1b[2J‮\nit", "--", "/usr/lib/spot/spot-approve", "mod", "a b;$(x)")
+}
+
+func printable(t *testing.T, what, s string) {
+	t.Helper()
+	for _, r := range strings.ReplaceAll(s, "\n", "") {
+		if r > unicode.MaxASCII || !unicode.IsPrint(r) {
+			t.Fatalf("raw characters in %s: %q", what, s)
+		}
+	}
+}
+
+// At a terminal, as when approving: it says everything there, hides nothing,
+// asks there, and passes the command on as it came.
+func TestTheExampleEscalatorAtATerminal(t *testing.T) {
+	_, run := exampleEscalator(t)
+	_, tty := pty(t)
+	out, said, status := run(tty, "spot", "approve \x1b[2J‮\nit", "--", "/usr/lib/spot/spot-approve", "mod", "a b;$(x)")
 	if out != "[-k][--][/usr/lib/spot/spot-approve][mod][a b;$(x)]" || status != 7 {
 		t.Errorf("run: %q, status %d", out, status)
 	}
-	for _, r := range strings.ReplaceAll(said, "\n", "") {
-		if r > unicode.MaxASCII || !unicode.IsPrint(r) {
-			t.Fatalf("raw characters on the screen: %q", said)
-		}
-	}
-	for _, want := range []string{"spot asks for root", "/usr/lib/spot/spot-approve mod"} {
+	printable(t, "the terminal", said)
+	for _, want := range []string{"spot asks for root", "/usr/lib/spot/spot-approve mod", "Ctrl+C"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("not said: %q in %q", want, said)
 		}
 	}
 	for _, bad := range [][]string{{}, {"a", "b", "c", "d"}, {"a", "b", "--"}, {"a", "b", "--", "true"}} {
-		if out, _, status := run(bad...); out != "" || status != 2 {
+		if out, _, status := run(tty, bad...); out != "" || status != 2 {
 			t.Errorf("%q: ran %q, status %d", bad, out, status)
 		}
 	}
+}
+
+// Without one, as spot's daemon runs it for a mod: sudo -A, with spot's popup
+// as fixed in the script, never the one the caller set; the popup shows the
+// mod, the reason and the command, % and all; the password goes to sudo.
+func TestTheExampleEscalatorWithoutATerminal(t *testing.T) {
+	d, run := exampleEscalator(t)
+	out, said, status := run(nil, "firewall", "delete a rule at 100% \x1b[2J‮", "--", "/usr/bin/ufw", "delete", "allow", "22/tcp", "%u$(x)")
+	if status != 7 || said != "" {
+		t.Errorf("status %d, said %q", status, said)
+	}
+	prompt, ok := strings.CutPrefix(out, "[-k][-A][-p][")
+	prompt, rest, _ := strings.Cut(prompt, "]")
+	if !ok || rest != "[--][/usr/bin/ufw][delete][allow][22/tcp][%u$(x)]<pw:secret>" {
+		t.Fatalf("run: %q", out)
+	}
+	if strings.Contains(strings.ReplaceAll(prompt, "%%", ""), "%") {
+		t.Errorf("a %% sudo would read: %q", prompt)
+	}
+	asked, _ := os.ReadFile(d + "/asked")
+	printable(t, "the popup", string(asked))
+	for _, want := range []string{"firewall asks for root, to: delete a rule at 100% ", "It will run, as root:\n  /usr/bin/ufw delete allow 22/tcp %u\\$\\(x\\)", "Your password"} {
+		if !strings.Contains(string(asked), want) {
+			t.Errorf("the popup does not say %q:\n%s", want, asked)
+		}
+	}
+	if strings.Contains(out, "pwned") {
+		t.Error("BASH_ENV or the caller's SUDO_ASKPASS was run")
+	}
+}
+
+// pty is a pseudo-terminal: the end the program gets.
+func pty(t *testing.T) (master, tty *os.File) {
+	t.Helper()
+	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|unix.O_NOCTTY, 0)
+	if err != nil {
+		t.Skip("no pseudo-terminals:", err)
+	}
+	t.Cleanup(func() { master.Close() })
+	fd := int(master.Fd())
+	if err := unix.IoctlSetPointerInt(fd, unix.TIOCSPTLCK, 0); err != nil {
+		t.Fatal(err)
+	}
+	n, err := unix.IoctlGetInt(fd, unix.TIOCGPTN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tty, err = os.OpenFile(fmt.Sprintf("/dev/pts/%d", n), os.O_RDWR|unix.O_NOCTTY, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tty.Close() })
+	return master, tty
 }
