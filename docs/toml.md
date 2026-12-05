@@ -1144,16 +1144,24 @@ label  = "Gaps"
 action = { do = "hyprland.look.gaps", toggle = [[5, 10], [0, 0]] }
 ```
 
-Enter does it; the menu waits, then closes, or says in it what refused or failed and stays. The
+Enter does it; the menu waits (at most 10 seconds), then closes, or says in it what refused or
+failed and stays. Esc while it waits gives the action up and closes the menu, as Esc does (status
+1): what the action had done by then stays done, and a program it started is stopped. A dialog
+that ends gives up its buttons' actions the same way. The
 actions there are, and the arguments each takes, are listed in
 [modding.md](modding.md#built-in-actions): the same ones a mod asks for, but a config needs no
 permission for them.
 
 - `action` is one of the keys an entry does exactly one of: not beside `exec`, `terminal`, `open`,
   `page`, `dialog` or a switch. `confirm` goes with it.
-- A config whose action does not exist, or whose arguments are not the action's (an unknown key, a
-  value of the wrong type or out of range), does not open: the error names the page and the entry.
-  It is checked again each time it is done.
+- A config whose action does not exist, or whose arguments are not the action's, does not open:
+  the error names the page and the entry. That is an unknown key, a value of the wrong type or out
+  of range (each of a list's values against its own range: `set = [60, 10]` for gaps says
+  `set: in must be from 0 to 50`), neither or both of `set` and `toggle` (or of `step` and `index`
+  for `hyprland.input.layout`), a `service.start`, `.stop` or `.restart` of a unit that is no
+  `.service` or is spot's own, an `open.url` port outside 1–65535, and `terminal.open`, which only a
+  mod can use (a menu entry runs its command itself, with `terminal`). A mod that asks for the same
+  is refused with the same words. It is checked again each time it is done.
 - A [`button`](#button) takes `action` too, instead of `exec` or `call`.
 - An action is not a command: the [review of a setup](#setups-approving-what-your-configs-run) lists
   it apart, with its values, and approving the setup approves it. Its values are in the config

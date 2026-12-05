@@ -2,11 +2,14 @@ package hyprland
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -45,10 +48,60 @@ func replies() map[string]string {
 }
 
 // fake is a Hyprland (and a hyprsunset) that records every byte sent to it.
+// A monitor rule it is sent changes the monitor as Hyprland would, unless
+// keep is set: a Hyprland that answers ok and applies nothing.
 type fake struct {
 	mu      sync.Mutex
 	sent    []string
 	replies map[string]string
+	keep    bool
+	hang    bool // accept, read, and never answer
+	held    []net.Conn
+}
+
+var ruleField = regexp.MustCompile(`(output|mode|position|scale|transform|disabled) = ("[^"]*"|[^ ,]+)`)
+
+// apply changes j/monitors all as Hyprland applies a monitor rule. f.mu is held.
+func (f *fake) apply(msg string) {
+	if f.keep || !strings.HasPrefix(msg, "/eval hl.monitor(") {
+		return
+	}
+	var ms []map[string]any
+	if err := json.Unmarshal([]byte(f.replies["j/monitors all"]), &ms); err != nil {
+		panic(err)
+	}
+	rule := map[string]string{}
+	for _, m := range ruleField.FindAllStringSubmatch(msg, -1) {
+		rule[m[1]] = strings.Trim(m[2], `"`)
+	}
+	for _, m := range ms {
+		if m["name"] != rule["output"] {
+			continue
+		}
+		if rule["disabled"] == "true" {
+			m["disabled"] = true
+		}
+		if v, ok := rule["scale"]; ok {
+			m["scale"], _ = strconv.ParseFloat(v, 64)
+		}
+		if v, ok := rule["transform"]; ok {
+			m["transform"], _ = strconv.Atoi(v)
+		}
+		if v, ok := rule["position"]; ok && v != "auto" {
+			x, y, _ := strings.Cut(v, "x")
+			m["x"], _ = strconv.Atoi(x)
+			m["y"], _ = strconv.Atoi(y)
+		}
+		if v, ok := rule["mode"]; ok && v != "preferred" {
+			size, rate, _ := strings.Cut(v, "@")
+			w, h, _ := strings.Cut(size, "x")
+			m["width"], _ = strconv.Atoi(w)
+			m["height"], _ = strconv.Atoi(h)
+			m["refreshRate"], _ = strconv.ParseFloat(rate, 64)
+		}
+	}
+	b, _ := json.Marshal(ms)
+	f.replies["j/monitors all"] = string(b)
 }
 
 func newFake(t *testing.T) *fake {
@@ -78,7 +131,15 @@ func newFake(t *testing.T) *fake {
 				f.mu.Lock()
 				f.sent = append(f.sent, msg)
 				reply, ok := f.replies[msg]
+				f.apply(msg)
+				hang := f.hang
 				f.mu.Unlock()
+				if hang {
+					f.mu.Lock()
+					f.held = append(f.held, c) // left open, unanswered
+					f.mu.Unlock()
+					continue
+				}
 				if !ok {
 					reply = "ok"
 					if strings.HasPrefix(msg, "j/") {
@@ -93,9 +154,9 @@ func newFake(t *testing.T) *fake {
 	old := socketDir
 	socketDir = func() (string, error) { return dir, nil }
 	t.Cleanup(func() { socketDir = old })
-	mu.Lock()
+	lock <- struct{}{}
 	clear(touchpadOff)
-	mu.Unlock()
+	<-lock
 	return f
 }
 
@@ -156,24 +217,24 @@ var cases = []struct {
 	{"close a window not there", "hyprland.window.close", A{"window": "0xdead"}, []string{"j/clients"}, "no window 0xdead"},
 
 	{"scale set", "hyprland.monitor.scale", A{"set": 1.25}, []string{"j/monitors all",
-		`/eval hl.monitor({ output = "eDP-1", mode = "2560x1600@60.00", position = "0x0", scale = 1.25, transform = 0 })`}, ""},
+		`/eval hl.monitor({ output = "eDP-1", mode = "2560x1600@60.00", position = "0x0", scale = 1.25, transform = 0 })`, "j/monitors all"}, ""},
 	{"scale next", "hyprland.monitor.scale", A{"toggle": L{1.0, 1.33, 2.0}}, []string{"j/monitors all",
-		`/eval hl.monitor({ output = "eDP-1", mode = "2560x1600@60.00", position = "0x0", scale = 2, transform = 0 })`}, ""},
+		`/eval hl.monitor({ output = "eDP-1", mode = "2560x1600@60.00", position = "0x0", scale = 2, transform = 0 })`, "j/monitors all"}, ""},
 	{"scale of another", "hyprland.monitor.scale", A{"monitor": "DP-1", "toggle": L{1.0, 1.5}}, []string{"j/monitors all",
-		`/eval hl.monitor({ output = "DP-1", mode = "1920x1080@60.00", position = "1920x0", scale = 1.5, transform = 0 })`}, ""},
-	{"scale both", "hyprland.monitor.scale", A{"set": 1.0, "toggle": L{1.0, 2.0}}, []string{"j/monitors all"}, "one of them"},
+		`/eval hl.monitor({ output = "DP-1", mode = "1920x1080@60.00", position = "1920x0", scale = 1.5, transform = 0 })`, "j/monitors all"}, ""},
+	{"scale both", "hyprland.monitor.scale", A{"set": 1.0, "toggle": L{1.0, 2.0}}, nil, "give set or toggle, one of them"},
 	{"dpms toggle", "hyprland.monitor.dpms", A{"monitor": "DP-1", "state": "toggle"}, []string{"j/monitors all",
 		`/dispatch hl.dsp.dpms({ monitor = "DP-1", action = "disable" })`}, ""},
 	{"dpms on", "hyprland.monitor.dpms", A{"state": "on"}, []string{"j/monitors all",
 		`/dispatch hl.dsp.dpms({ monitor = "eDP-1", action = "enable" })`}, ""},
 	{"set", "hyprland.monitor.set", A{"monitor": "DP-1", "mode": "1280x720@60.00", "position": L{2560.0, -100.0}, "vrr": 1.0, "transform": 1.0}, []string{"j/monitors all",
-		`/eval hl.monitor({ output = "DP-1", mode = "1280x720@60.00", position = "2560x-100", scale = 1, transform = 1, vrr = 1 })`}, ""},
+		`/eval hl.monitor({ output = "DP-1", mode = "1280x720@60.00", position = "2560x-100", scale = 1, transform = 1, vrr = 1 })`, "j/monitors all"}, ""},
 	{"set mirror", "hyprland.monitor.set", A{"monitor": "DP-1", "mirror": "eDP-1"}, []string{"j/monitors all",
-		`/eval hl.monitor({ output = "DP-1", mode = "1920x1080@60.00", position = "1920x0", scale = 1, transform = 0, mirror = "eDP-1" })`}, ""},
+		`/eval hl.monitor({ output = "DP-1", mode = "1920x1080@60.00", position = "1920x0", scale = 1, transform = 0, mirror = "eDP-1" })`, "j/monitors all"}, ""},
 	{"set preferred", "hyprland.monitor.set", A{"mode": "preferred", "scale": 1.6}, []string{"j/monitors all",
-		`/eval hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.6, transform = 0 })`}, ""},
+		`/eval hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.6, transform = 0 })`, "j/monitors all"}, ""},
 	{"set disabled", "hyprland.monitor.set", A{"monitor": "DP-1", "disabled": true}, []string{"j/monitors all",
-		`/eval hl.monitor({ output = "DP-1", disabled = true })`}, ""},
+		`/eval hl.monitor({ output = "DP-1", disabled = true })`, "j/monitors all"}, ""},
 	{"disabled goes alone", "hyprland.monitor.set", A{"monitor": "DP-1", "disabled": true, "scale": 1.0}, []string{"j/monitors all"}, "alone"},
 	{"a mode it has not", "hyprland.monitor.set", A{"monitor": "DP-1", "mode": "2560x1600@60.00"}, []string{"j/monitors all"}, "no mode"},
 	{"mirror itself", "hyprland.monitor.set", A{"mirror": "eDP-1"}, []string{"j/monitors all"}, "itself"},
@@ -185,8 +246,9 @@ var cases = []struct {
 		`/eval hl.config({ general = { gaps_in = 0, gaps_out = 0 } })`}, ""},
 	{"gaps toggle from elsewhere", "hyprland.look.gaps", A{"toggle": L{L{0.0, 0.0}, L{2.0, 4.0}}}, []string{"j/getoption general:gaps_in", "j/getoption general:gaps_out",
 		`/eval hl.config({ general = { gaps_in = 0, gaps_out = 0 } })`}, ""},
-	{"gaps in too wide", "hyprland.look.gaps", A{"set": L{51.0, 0.0}}, nil, "0 to 50"},
-	{"gaps out too wide", "hyprland.look.gaps", A{"set": L{0.0, 101.0}}, nil, "from 0 to 100"},
+	{"gaps in too wide", "hyprland.look.gaps", A{"set": L{51.0, 0.0}}, nil, "set: in must be from 0 to 50"},
+	{"gaps out too wide", "hyprland.look.gaps", A{"set": L{0.0, 101.0}}, nil, "set: out must be from 0 to 100"},
+	{"gaps in too wide in a toggle", "hyprland.look.gaps", A{"toggle": L{L{0.0, 0.0}, L{60.0, 10.0}}}, nil, "toggle: alternative 2: in must be from 0 to 50"},
 	{"gaps neither", "hyprland.look.gaps", nil, nil, "one of them"},
 	{"opacity set", "hyprland.look.opacity", A{"set": L{1.0, 0.9}}, []string{
 		`/eval hl.config({ decoration = { active_opacity = 1, inactive_opacity = 0.9 } })`}, ""},

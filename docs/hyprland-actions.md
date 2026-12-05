@@ -16,12 +16,16 @@ Code: `internal/action/hyprland`. Built for Hyprland 0.57 with a Lua config.
 
 ## The actions
 
-**set or toggle**: give exactly one. `set` is the value; `toggle` is a list of 2 to 8 values, and the
-action reads what is in effect and moves to the one after it (the first when none is).
+**set or toggle**: give exactly one; a menu entry that gives neither or both does not open, and a mod
+that asks so is refused. `set` is the value; `toggle` is a list of 2 to 8 values, and the action
+reads what is in effect and moves to the one after it (the first when none is). The same goes for
+`step` or `index` of `hyprland.input.layout`. Each bound in the table is checked as a config opens
+(and as a mod asks): `set = [60, 10]` for gaps says `set: in must be from 0 to 50`.
 **state**: `on`, `off` or `toggle` (the other of what is read now). A *name* (window, monitor,
 device, keyboard, mode, mirror) must be one `hyprland.read.*` returns now, made of plain characters
-(letters, digits, `_ . - @ :`; a window is `0x` and hex). Anything else, and any parameter not in the
-table, is refused before anything is sent.
+(letters, digits, `_ . - @ :`, at most 128 long, not starting with `-`; a window is `0x` and at
+most 16 hex digits). Anything else, and any parameter not in the table, is refused before anything
+is sent.
 
 | Action | Grant | Parameters | Returns |
 |---|---|---|---|
@@ -35,9 +39,9 @@ table, is refused before anything is sent.
 | `hyprland.window.size` | window | `window`?, `width`, `height`: 1–16384, at most the monitor's size | |
 | `hyprland.window.move` | window | `window`?, `x`, `y`: 0–16384 from the monitor's top left corner, inside the monitor | |
 | `hyprland.window.close` | window | `window`? | |
-| `hyprland.monitor.scale` | monitor | `monitor`?, `set` or `toggle`: 0.5–4 | the scale |
+| `hyprland.monitor.scale` | monitor | `monitor`?, `set` or `toggle`: 0.5–4 | the scale Hyprland made it, read back (see below) |
 | `hyprland.monitor.dpms` | monitor | `monitor`?, `state` | `on`/`off` |
-| `hyprland.monitor.set` | monitor | `monitor`?, and any of: `mode` (one of its `modes`, or `preferred`), `position` [x, y] −16384–16384, `scale` 0.5–4, `transform` 0–7, `vrr` 0–2, `mirror` (another monitor that is on), `disabled` (`true` alone; never the last monitor on). Mode, position, scale, transform and mirror not given stay as read. `vrr` is sent only when given (Hyprland reports whether it is on, not its mode 0–2). Hyprland takes the request as the monitor's whole rule: what spot does not send, such as bit depth or an HDR colour mode set in your config, may fall back to its default until the config is reloaded (not checked on 0.57) | |
+| `hyprland.monitor.set` | monitor | `monitor`?, and any of: `mode` (one of its `modes`, or `preferred`), `position` [x, y] −16384–16384, `scale` 0.5–4, `transform` 0–7, `vrr` 0–2, `mirror` (another monitor that is on), `disabled` (`true` alone; never the last monitor on). Mode, position, scale, transform and mirror not given stay as read. `vrr` is sent only when given (Hyprland reports whether it is on, not its mode 0–2). Hyprland takes the request as the monitor's whole rule: what spot does not send, such as bit depth or an HDR colour mode set in your config, may fall back to its default until the config is reloaded (not checked on 0.57). Read back as `monitor.scale` is | |
 | `hyprland.look.gaps` | look | `set` or `toggle`: [in 0–50, out 0–100] | the gaps |
 | `hyprland.look.opacity` | look | `set` or `toggle`: [active, inactive], 0.1–1 | the opacity |
 | `hyprland.look.layout` | look | `set` or `toggle`: `dwindle`, `master`, `scrolling`, `monocle`; the active workspace (not a special one) | the layout |
@@ -50,6 +54,24 @@ table, is refused before anything is sent.
 
 `hyprland.reload` is granted by `look`: it puts back what your own config says (and so undoes what
 `look`, `monitor` and `input` changed), and takes no value at all.
+
+**Monitor changes are read back.** Hyprland answers `ok` to a monitor rule it then does not apply: a
+scale the monitor's pixels do not divide by (1.5 on a 943x1147 output), or a position or transform it
+keeps. After `monitor.scale` and `monitor.set` spot reads the monitor again (for up to 0.6 s, as
+Hyprland applies a rule at its next turn) and, if what was asked is not what it is, fails with what
+was not applied: `hyprland: Hyprland did not apply scale 1.5 (it is 1; 1.5 does not fit 943x1147) to
+DP-1`. A scale counts as applied within 0.01 (Hyprland rounds 1.33 to 1.3333334). `monitor.scale`
+returns the scale read back, and a toggle moves from that, so `toggle = [1, 2]` on such a monitor
+fails rather than answering 2 each time.
+
+**Time.** One action, all its requests together, takes at most 2 seconds, or less when its caller
+has less (a mod's function has 5 s; the action ends a little before). A Hyprland or hyprsunset that
+does not answer in that time is the error `hyprland: not answering`, which a mod catches with `pcall`
+like any other; the mod is not stopped for it. Escape on a menu ends its action at once
+(`hyprland: cancelled`).
+
+**Errors** are what Hyprland said, after `hyprland: `, without where in Lua it arose
+(`=[C]:-1: `, `[string "…"]:1: `): `hyprland: warning: Window is fullscreen`.
 
 ## What is sent
 

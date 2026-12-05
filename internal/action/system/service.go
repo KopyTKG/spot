@@ -44,7 +44,8 @@ func init() {
 	for _, verb := range []string{"start", "stop", "restart"} {
 		action.Register(action.Spec{
 			Do: "service." + verb, Kind: "service", Target: "unit", Params: []action.Param{unit},
-			About: verb + " a user .service; refused when a mod could change what it, or a unit it pulls in or stops, runs",
+			Static: func(v map[string]any) error { return serviceUnit(v["unit"].(string)) },
+			About:  verb + " a user .service; refused when a mod could change what it, or a unit it pulls in or stops, runs",
 		}, func(ctx context.Context, c action.Checked) (any, error) {
 			return nil, serviceDo(ctx, c.Asker, verb, c.Values["unit"].(string))
 		})
@@ -256,12 +257,21 @@ func touched(ctx context.Context, verb, unit string) ([]map[string]string, error
 	return all, nil
 }
 
-func serviceDo(ctx context.Context, a action.Asker, verb, unit string) error {
+// serviceUnit is what is known of a unit by its name alone: a .service, not
+// one of spot's. Checked as a config opens and as a mod asks; again as done.
+func serviceUnit(unit string) error {
 	if !strings.HasSuffix(unit, ".service") {
-		return fmt.Errorf("%s %s: only a .service is started, stopped or restarted", verb, unit)
+		return fmt.Errorf("%s: only a .service is started, stopped or restarted", unit)
 	}
 	if spotsUnit(unit) {
-		return fmt.Errorf("%s %s: it is spot's own", verb, unit)
+		return fmt.Errorf("%s: it is spot's own", unit)
+	}
+	return nil
+}
+
+func serviceDo(ctx context.Context, a action.Asker, verb, unit string) error {
+	if err := serviceUnit(unit); err != nil {
+		return fmt.Errorf("%s %w", verb, err)
 	}
 	folders, err := writable(a)
 	if err != nil {

@@ -26,7 +26,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
 )
@@ -39,9 +39,16 @@ var Layouts = []string{"dwindle", "master", "scrolling", "monocle"}
 
 var states = []string{"on", "off", "toggle"}
 
-// mu makes each action one read and one write: two toggles at once would
-// both read the same state.
-var mu sync.Mutex
+// lock makes each action one read and one write: two toggles at once would
+// both read the same state. It is a channel, so that waiting for it ends with
+// the action's time.
+var lock = make(chan struct{}, 1)
+
+// budget is the most one action may take, all its requests together, and
+// the wait for lock: well under a mod function's time (5 s), so that a
+// Hyprland that does not answer is an error a mod can catch with pcall, not
+// a mod that hangs and is stopped. A sooner deadline of the caller's stands.
+const budget = 2 * time.Second
 
 // touchpadOff is what spot turned off: Hyprland has no getter for a
 // device's enabled, so a toggle knows only what spot did (since the daemon
@@ -59,12 +66,22 @@ type def struct {
 	do   action.Doer
 }
 
-// locked runs do under mu.
+// locked runs do under lock, all of it within budget.
 func locked(do func(context.Context, action.Checked) (any, error)) action.Doer {
 	return func(ctx context.Context, c action.Checked) (any, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		return do(ctx, c)
+		ctx, cancel := context.WithTimeout(ctx, budget)
+		defer cancel()
+		select {
+		case lock <- struct{}{}:
+		case <-ctx.Done():
+			return nil, stopped(ctx)
+		}
+		defer func() { <-lock }()
+		v, err := do(ctx, c)
+		if err != nil && ctx.Err() != nil {
+			return nil, stopped(ctx)
+		}
+		return v, err
 	}
 }
 
@@ -72,6 +89,8 @@ func specs() []def {
 	win := action.Param{Name: "window", Type: action.Name, Optional: true, About: "address (0x…) as hyprland.read said it; the active window if not given"}
 	mon := action.Param{Name: "monitor", Type: action.Name, Optional: true, About: "a monitor as hyprland.read said it; the focused one if not given"}
 	state := action.Param{Name: "state", Type: action.Choice, Choices: states}
+	setOrToggle := [][]string{{"set", "toggle"}}
+	gaps := []action.Elem{{Name: "in", Min: 0, Max: 50}, {Name: "out", Min: 0, Max: 100}}
 	read := func(do, about string, f func(context.Context) (any, error)) def {
 		return def{action.Spec{Do: do, Kind: Kind, Grant: "read", Read: true, About: about},
 			locked(func(ctx context.Context, _ action.Checked) (any, error) { return f(ctx) })}
@@ -98,13 +117,13 @@ func specs() []def {
 		{action.Spec{Do: "hyprland.window.close", Kind: Kind, Grant: "window", About: "close a window, as its close button does",
 			Params: []action.Param{win}}, locked(doClose)},
 
-		{action.Spec{Do: "hyprland.monitor.scale", Kind: Kind, Grant: "monitor", About: "a monitor's scale, or the next of a list",
-			Params: []action.Param{mon,
+		{action.Spec{Do: "hyprland.monitor.scale", Kind: Kind, Grant: "monitor", About: "a monitor's scale, or the next of a list; what Hyprland made it, read back",
+			OneOf: setOrToggle, Params: []action.Param{mon,
 				{Name: "set", Type: action.Number, Min: 0.5, Max: 4, Optional: true},
 				{Name: "toggle", Type: action.Number, Min: 0.5, Max: 4, Toggle: true, Optional: true}}}, locked(doScale)},
 		{action.Spec{Do: "hyprland.monitor.dpms", Kind: Kind, Grant: "monitor", About: "turn a monitor's screen on or off",
 			Params: []action.Param{mon, state}}, locked(doDPMS)},
-		{action.Spec{Do: "hyprland.monitor.set", Kind: Kind, Grant: "monitor", About: "set a monitor up: what is not given stays as it is",
+		{action.Spec{Do: "hyprland.monitor.set", Kind: Kind, Grant: "monitor", About: "set a monitor up: what is not given stays as it is; read back, an error if Hyprland did not apply it",
 			Params: []action.Param{mon,
 				{Name: "mode", Type: action.Name, Optional: true, About: "one of the monitor's modes as read says them (2560x1600@60.00), or preferred"},
 				{Name: "position", Type: action.Int, Min: -16384, Max: 16384, Len: 2, Optional: true, About: "[x, y]"},
@@ -115,19 +134,19 @@ func specs() []def {
 				{Name: "disabled", Type: action.Bool, Optional: true, About: "true turns it off; never the last one"}}}, locked(doMonitorSet)},
 
 		{action.Spec{Do: "hyprland.look.gaps", Kind: Kind, Grant: "look", About: "gaps [in, out] in pixels: in 0–50, out 0–100",
-			Params: []action.Param{
-				{Name: "set", Type: action.Int, Min: 0, Max: 100, Len: 2, Optional: true},
-				{Name: "toggle", Type: action.Int, Min: 0, Max: 100, Len: 2, Toggle: true, Optional: true}}}, locked(doGaps)},
+			OneOf: setOrToggle, Params: []action.Param{
+				{Name: "set", Type: action.Int, Min: 0, Max: 100, Len: 2, Elems: gaps, Optional: true},
+				{Name: "toggle", Type: action.Int, Min: 0, Max: 100, Len: 2, Elems: gaps, Toggle: true, Optional: true}}}, locked(doGaps)},
 		{action.Spec{Do: "hyprland.look.opacity", Kind: Kind, Grant: "look", About: "opacity [active, inactive] of windows, 0.1–1",
-			Params: []action.Param{
+			OneOf: setOrToggle, Params: []action.Param{
 				{Name: "set", Type: action.Number, Min: 0.1, Max: 1, Len: 2, Optional: true},
 				{Name: "toggle", Type: action.Number, Min: 0.1, Max: 1, Len: 2, Toggle: true, Optional: true}}}, locked(doOpacity)},
 		{action.Spec{Do: "hyprland.look.layout", Kind: Kind, Grant: "look", About: "the tiled layout of the active workspace",
-			Params: []action.Param{
+			OneOf: setOrToggle, Params: []action.Param{
 				{Name: "set", Type: action.Choice, Choices: Layouts, Optional: true},
 				{Name: "toggle", Type: action.Choice, Choices: Layouts, Toggle: true, Optional: true}}}, locked(doLayout)},
 		{action.Spec{Do: "hyprland.look.nightlight", Kind: Kind, Grant: "look", About: "the nightlight through hyprsunset: 1000–20000 K, or 0 for off",
-			Params: []action.Param{
+			OneOf: setOrToggle, Static: temperatures, Params: []action.Param{
 				{Name: "set", Type: action.Int, Min: 0, Max: 20000, Optional: true},
 				{Name: "toggle", Type: action.Int, Min: 0, Max: 20000, Toggle: true, Optional: true}}}, locked(doNightlight)},
 
@@ -136,7 +155,7 @@ func specs() []def {
 				{Name: "device", Type: action.Name, Optional: true, About: "a touchpad as read said it; the first one if not given"},
 				state}}, locked(doTouchpad)},
 		{action.Spec{Do: "hyprland.input.layout", Kind: Kind, Grant: "input", About: "the keyboard layout: the next, the previous, or one by its index",
-			Params: []action.Param{
+			OneOf: [][]string{{"step", "index"}}, Params: []action.Param{
 				{Name: "keyboard", Type: action.Name, Optional: true, About: "a keyboard as read said it; all of them if not given"},
 				{Name: "step", Type: action.Choice, Choices: []string{"next", "prev"}, Optional: true},
 				{Name: "index", Type: action.Int, Min: 0, Max: 31, Optional: true, About: "below the number of layouts"}}}, locked(doKeyboardLayout)},
@@ -436,7 +455,72 @@ func doScale(ctx context.Context, c action.Checked) (any, error) {
 		return nil, err
 	}
 	s := v.(float64)
-	return s, done(request(ctx, monitorRule(m, currentMode(m), position(m), s, m.Transform, nil, currentMirror(m, ms))))
+	if err := done(request(ctx, monitorRule(m, currentMode(m), position(m), s, m.Transform, nil, currentMirror(m, ms)))); err != nil {
+		return nil, err
+	}
+	now, err := applied(ctx, m.Name, func(n monitor) string {
+		if near(n.Scale, s, scaleTolerance) {
+			return ""
+		}
+		return "scale " + num(s) + " (it is " + num(n.Scale) + fits(n, s) + ")"
+	})
+	if err != nil {
+		return nil, err
+	}
+	return now.Scale, nil
+}
+
+// scaleTolerance is how far Hyprland moves a scale to fit whole pixels:
+// 1.33 is 1.3333334.
+const scaleTolerance = 0.01
+
+// fits says why a scale may not have been taken: the monitor's pixels do
+// not divide by it.
+func fits(m monitor, s float64) string {
+	w, h := float64(m.Width)/s, float64(m.Height)/s
+	if m.Width > 0 && m.Height > 0 && (!near(w, math.Round(w), 0.01) || !near(h, math.Round(h), 0.01)) {
+		return fmt.Sprintf("; %g does not fit %dx%d", s, m.Width, m.Height)
+	}
+	return ""
+}
+
+// settle is how long a change of a monitor is waited on to show: Hyprland
+// applies a monitor rule at its next turn, not as it answers.
+var settle = 600 * time.Millisecond
+
+// applied reads the monitor named back until differs says nothing of it, or
+// settle has passed: then it is an error, that Hyprland did not apply what
+// differs says.
+func applied(ctx context.Context, name string, differs func(monitor) string) (monitor, error) {
+	until := time.Now().Add(settle)
+	for {
+		ms, err := monitors(ctx)
+		if err != nil {
+			return monitor{}, err
+		}
+		var what string
+		var now monitor
+		found := false
+		for _, m := range ms {
+			if m.Name == name {
+				now, found = m, true
+				break
+			}
+		}
+		if !found {
+			what = "anything: the monitor is gone"
+		} else if what = differs(now); what == "" {
+			return now, nil
+		}
+		if time.Now().After(until) {
+			return monitor{}, fmt.Errorf("hyprland: Hyprland did not apply %s to %s", what, name)
+		}
+		select {
+		case <-ctx.Done():
+			return monitor{}, stopped(ctx)
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
 }
 
 func doDPMS(ctx context.Context, c action.Checked) (any, error) {
@@ -474,7 +558,16 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		if on == 0 {
 			return nil, fmt.Errorf("hyprland: %s is the last monitor on", m.Name)
 		}
-		return nil, done(request(ctx, "/eval hl.monitor({ output = "+str(m.Name)+", disabled = true })"))
+		if err := done(request(ctx, "/eval hl.monitor({ output = "+str(m.Name)+", disabled = true })")); err != nil {
+			return nil, err
+		}
+		_, err := applied(ctx, m.Name, func(n monitor) string {
+			if n.Disabled {
+				return ""
+			}
+			return "disabled"
+		})
+		return nil, err
 	}
 	mode := currentMode(m)
 	if v, ok := c.Values["mode"].(string); ok {
@@ -516,7 +609,29 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		}
 		mirror = o.Name
 	}
-	return nil, done(request(ctx, monitorRule(m, mode, pos, scale, transform, vrr, mirror)))
+	if err := done(request(ctx, monitorRule(m, mode, pos, scale, transform, vrr, mirror))); err != nil {
+		return nil, err
+	}
+	_, err = applied(ctx, m.Name, func(n monitor) string {
+		var not []string
+		if v, ok := c.Values["mode"].(string); ok && v != "preferred" && n.mode() != v {
+			not = append(not, "mode "+v+" (it is "+n.mode()+")")
+		}
+		if _, ok := c.Values["position"]; ok && mirror == "" && position(n) != pos {
+			not = append(not, "position "+pos+" (it is "+position(n)+")")
+		}
+		if _, ok := c.Values["scale"]; ok && !near(n.Scale, scale, scaleTolerance) {
+			not = append(not, "scale "+num(scale)+" (it is "+num(n.Scale)+fits(n, scale)+")")
+		}
+		if _, ok := c.Values["transform"]; ok && n.Transform != transform {
+			not = append(not, "transform "+integer(transform)+" (it is "+integer(n.Transform)+")")
+		}
+		if n.Disabled {
+			not = append(not, "anything: it is off")
+		}
+		return strings.Join(not, ", ")
+	})
+	return nil, err
 }
 
 func contains(list []string, s string) bool {
@@ -549,21 +664,6 @@ func opacity(ctx context.Context) ([2]float64, error) {
 }
 
 func doGaps(ctx context.Context, c action.Checked) (any, error) {
-	for _, k := range []string{"set", "toggle"} {
-		v, ok := c.Values[k]
-		if !ok {
-			continue
-		}
-		pairs := []any{v}
-		if k == "toggle" {
-			pairs = v.([]any)
-		}
-		for _, p := range pairs {
-			if p.([]any)[0].(int64) > 50 {
-				return nil, errors.New("hyprland.look.gaps: gaps in must be from 0 to 50")
-			}
-		}
-	}
 	var now [2]float64
 	if _, ok := c.Values["toggle"]; ok {
 		var err error
@@ -641,18 +741,24 @@ func nightlight(ctx context.Context) (int64, error) {
 	return 0, fmt.Errorf("hyprland: hyprsunset said %q", shown(t))
 }
 
-func doNightlight(ctx context.Context, c action.Checked) (any, error) {
+// temperatures refuses what hyprsunset takes no temperature of: below 1000
+// K, but 0 for off.
+func temperatures(values map[string]any) error {
 	for _, k := range []string{"set", "toggle"} {
-		vs := []any{c.Values[k]}
-		if l, ok := c.Values[k].([]any); ok {
+		vs := []any{values[k]}
+		if l, ok := values[k].([]any); ok {
 			vs = l
 		}
 		for _, v := range vs {
 			if t, ok := v.(int64); ok && t > 0 && t < 1000 {
-				return nil, errors.New("hyprland.look.nightlight: a temperature is from 1000 to 20000, or 0 for off")
+				return fmt.Errorf("%s: a temperature is from 1000 to 20000, or 0 for off", k)
 			}
 		}
 	}
+	return nil
+}
+
+func doNightlight(ctx context.Context, c action.Checked) (any, error) {
 	var now int64 = -1
 	if _, ok := c.Values["toggle"]; ok {
 		var err error

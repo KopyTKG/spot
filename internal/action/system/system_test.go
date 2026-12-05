@@ -291,6 +291,10 @@ func TestOpenBuildsTheURLOfAListedHost(t *testing.T) {
 		{"", "github.com", "/ä", ""},
 		{"", "user@github.com", "/", ""},
 		{"", "github.com:x", "/", ""},
+		{"", "github.com:99999", "/", ""},
+		{"", "localhost:0", "/", ""},
+		{"", "localhost:65535", "/", "https://localhost:65535/"},
+		{"", "GitHub.com", "/A", "https://github.com/A"},
 		{"", "-github.com", "/", ""},
 		{"javascript", "github.com", "/", ""},
 		{"file", "github.com", "/", ""},
@@ -305,7 +309,7 @@ func TestOpenBuildsTheURLOfAListedHost(t *testing.T) {
 	dir, log := fakes(t)
 	m := mod(map[string]map[string]string{"open": {"github.com": "issues"}})
 	for _, args := range []map[string]any{
-		{"host": "evil.com"}, {"host": "github.com.evil.com"}, {"host": "GitHub.com"},
+		{"host": "evil.com"}, {"host": "github.com.evil.com"},
 		{"host": "github.com", "scheme": "file"}, {"host": "github.com", "path": "//evil.com/"},
 		{"host": "github.com", "url": "https://evil.com"},
 	} {
@@ -349,6 +353,28 @@ func TestOpenBuildsTheURLOfAListedHost(t *testing.T) {
 	}
 	if got, want := waitFor(t, log, 1), []string{line(dir, xdgOpen, "https://github.com/KopyTKG/spot/issues/36")}; !slices.Equal(got, want) {
 		t.Errorf("ran %q, want %q", got, want)
+	}
+	// A host is of any case: granted one way, asked another, it is the one
+	// host, in small letters (#36).
+	for _, c := range []struct {
+		granted, asked string
+	}{{"github.com", "GitHub.com"}, {"GitHub.com", "github.com"}} {
+		m := mod(map[string]map[string]string{"open": {c.granted: "issues"}})
+		if _, err := do(m, "open.url", map[string]any{"host": c.asked}); err != nil {
+			t.Errorf("%s granted, %s asked: %v", c.granted, c.asked, err)
+		}
+	}
+	if got := waitFor(t, log, 3); len(got) != 3 || got[1] != line(dir, xdgOpen, "https://github.com/") || got[2] != got[1] {
+		t.Errorf("ran %q", got)
+	}
+	// A port there cannot be is refused as the request is checked.
+	for _, host := range []string{"github.com:99999", "localhost:0"} {
+		m := mod(map[string]map[string]string{"open": {host: "x"}})
+		for _, from := range []action.Asker{m, {Config: true}} {
+			if _, err := action.Check(action.Request{Do: "open.url", Args: map[string]any{"host": host}}, from); err == nil || !strings.Contains(err.Error(), "a port is from 1 to 65535") {
+				t.Errorf("%s: %v", host, err)
+			}
+		}
 	}
 	// What it finds by name, it finds in system folders only.
 	time.Sleep(100 * time.Millisecond)

@@ -8,9 +8,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
-	"time"
 )
 
 // The sockets of a Hyprland instance, in $XDG_RUNTIME_DIR/hypr/<signature>/.
@@ -22,8 +22,18 @@ const (
 // replyMax bounds what is read back: j/monitors of a few outputs is a few KiB.
 const replyMax = 4 << 20
 
-// timeout is how long one request may take when the context gives no deadline.
-const timeout = 3 * time.Second
+// errNotAnswering is a Hyprland (or hyprsunset) that took the action's whole
+// time: hung, or too busy. An error like any, that a mod can catch.
+var errNotAnswering = errors.New("hyprland: not answering")
+
+// stopped is why an action ended with its context: its time was up, or its
+// caller gave up on it.
+func stopped(ctx context.Context) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return errors.New("hyprland: cancelled")
+	}
+	return errNotAnswering
+}
 
 // socketDir is the directory of the instance's sockets. A test points it at
 // a fake.
@@ -121,25 +131,31 @@ func roundTrip(ctx context.Context, name, msg string) (string, error) {
 	if fi.Mode().Type() != os.ModeSocket || !ok || int(st.Uid) != os.Getuid() {
 		return "", fmt.Errorf("hyprland: %s is not a socket of yours", name)
 	}
-	if _, ok := ctx.Deadline(); !ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, timeout)
-		defer cancel()
+	ctx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	failed := func(err error) error {
+		if ctx.Err() != nil || os.IsTimeout(err) {
+			return stopped(ctx)
+		}
+		return fmt.Errorf("hyprland: %w", err)
 	}
 	var d net.Dialer
 	c, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
-		return "", fmt.Errorf("hyprland: %w", err)
+		return "", failed(err)
 	}
 	defer c.Close()
 	dl, _ := ctx.Deadline()
 	_ = c.SetDeadline(dl)
+	// A caller that gives up ends the request at once.
+	stop := context.AfterFunc(ctx, func() { c.Close() })
+	defer stop()
 	if _, err := io.WriteString(c, msg); err != nil {
-		return "", fmt.Errorf("hyprland: %w", err)
+		return "", failed(err)
 	}
 	b, err := io.ReadAll(io.LimitReader(c, replyMax+1))
 	if err != nil {
-		return "", fmt.Errorf("hyprland: %w", err)
+		return "", failed(err)
 	}
 	if len(b) > replyMax {
 		return "", errors.New("hyprland: reply too long")
@@ -153,10 +169,14 @@ func done(reply string, err error) error {
 		return err
 	}
 	if r := strings.TrimSpace(reply); r != "ok" {
-		return fmt.Errorf("hyprland: %s", shown(r))
+		return fmt.Errorf("hyprland: %s", shown(luaWhere.ReplaceAllString(r, "")))
 	}
 	return nil
 }
+
+// luaWhere is where in Lua an error of Hyprland's arose ("=[C]:-1: ",
+// `[string "..."]:1: `, "hyprland.lua:12: "): nothing the user can act on.
+var luaWhere = regexp.MustCompile(`(=\[C\]|\[string "[^"]*"\]|=?[A-Za-z0-9_./-]+\.lua):-?[0-9]+: `)
 
 // shown is a reply made fit for an error message.
 func shown(s string) string {

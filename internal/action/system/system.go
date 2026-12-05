@@ -18,6 +18,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
 	"gitlab.com/KopyTKG/spot/internal/modperm"
@@ -39,10 +41,21 @@ const (
 	terminalStart  = "xdg-terminal-exec"
 )
 
+// waitDelay is how long what a program left behind may hold its output once
+// it has exited or been stopped: a child that keeps the pipe open must not
+// stretch an action past its time.
+const waitDelay = 300 * time.Millisecond
+
 // command is the one program an action starts: name is one of the constants
-// above, args the checked values, each a word of its own.
+// above, args the checked values, each a word of its own. It runs in a
+// process group of its own, and when ctx ends the whole group is killed, not
+// only the program: what it started goes with it.
 func command(ctx context.Context, name string, args ...string) *exec.Cmd {
-	return exec.CommandContext(ctx, filepath.Join(binDir, name), args...)
+	c := exec.CommandContext(ctx, filepath.Join(binDir, name), args...)
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
+	c.WaitDelay = waitDelay
+	return c
 }
 
 // notInstalled says which package a missing program comes from.

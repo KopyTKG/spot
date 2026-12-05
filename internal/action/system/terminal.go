@@ -13,6 +13,9 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/modperm"
 )
 
+// terminalForMods is why a config cannot name terminal.open.
+const terminalForMods = "it is for mods: a menu entry runs its command itself (terminal = ...)"
+
 // terminal: a command listed in full in [permissions.terminal], in the
 // user's terminal (xdg-terminal-exec). The mod gives no command text: it
 // names the entry by its program's file name ("htop" for "htop -d 10"), and
@@ -30,7 +33,8 @@ import (
 // terminal (desktopDirs): else a mod could change what runs. A file named
 // relative to where it runs is refused.
 //
-// A config has no such table: a menu entry runs a command itself.
+// A config has no such table: a menu entry runs a command itself, and a
+// config that names terminal.open does not open (terminalForMods).
 func init() {
 	action.Register(action.Spec{
 		Do: "terminal.open", Kind: "terminal", Target: "program", Named: entryName, Params: []action.Param{
@@ -38,9 +42,10 @@ func init() {
 		},
 		Dangerous: "runs this command in your terminal, outside the sandbox",
 		About:     "run the listed command of this program in your terminal",
+		ModsOnly:  terminalForMods,
 	}, func(_ context.Context, c action.Checked) (any, error) {
 		if c.Asker.Config || c.Entry == "" {
-			return nil, errors.New("terminal.open is for mods: a menu entry runs its command itself")
+			return nil, errors.New("terminal.open: " + terminalForMods)
 		}
 		argv, err := terminalArgv(c.Asker, c.Entry)
 		if err != nil {

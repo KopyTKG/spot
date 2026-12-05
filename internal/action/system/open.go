@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -17,8 +18,10 @@ import (
 // open: a page in the browser, of a host listed in [permissions.open]. The
 // request gives the host and the path apart; spot builds the URL, parses it
 // again and opens it only if its host is exactly the one listed and its
-// scheme https or http. Through xdg-open, the URL its one argument. A URL
-// can carry data out in its path and query: dangerous, said at approval.
+// scheme https or http. A host is of any case, and taken in small letters,
+// in the URL and when it is matched with the list; a port is 1 to 65535.
+// Through xdg-open, the URL its one argument. A URL can carry data out in its
+// path and query: dangerous, said at approval.
 func init() {
 	action.Register(action.Spec{
 		Do: "open.url", Kind: "open", Target: "host", Params: []action.Param{
@@ -26,8 +29,10 @@ func init() {
 			{Name: "path", Type: action.Text, Optional: true, About: `from the "/" after the host on: path, ?query and #fragment, percent-encoded`},
 			{Name: "scheme", Type: action.Choice, Choices: []string{"https", "http"}, Optional: true, About: "https unless said"},
 		},
-		Dangerous: "opens pages of this host in your browser: a URL can carry data out",
-		About:     "open a page of a listed host in your browser",
+		Dangerous:  "opens pages of this host in your browser: a URL can carry data out",
+		About:      "open a page of a listed host in your browser",
+		FoldTarget: true,
+		Static:     func(v map[string]any) error { return validHost(v["host"].(string)) },
 	}, func(_ context.Context, c action.Checked) (any, error) {
 		path, _ := c.Values["path"].(string)
 		scheme, _ := c.Values["scheme"].(string)
@@ -50,6 +55,20 @@ func init() {
 // and a port. No user, no brackets, nothing a browser would read as more.
 var hostName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*(:[0-9]{1,5})?$`)
 
+// validHost is whether host is a host name, and its port, if any, one there
+// can be: 1 to 65535.
+func validHost(host string) error {
+	if !hostName.MatchString(host) {
+		return fmt.Errorf("%q is not a host name", host)
+	}
+	if _, port, ok := strings.Cut(host, ":"); ok {
+		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("%q: a port is from 1 to 65535", host)
+		}
+	}
+	return nil
+}
+
 // urlRune is what a path may hold: what RFC 3986 lets stand in a URL, and %
 // for the rest.
 func urlRune(r rune) bool {
@@ -65,8 +84,9 @@ func pageURL(scheme, host, path string) (string, error) {
 	if scheme != "https" && scheme != "http" {
 		return "", errors.New("open: only https and http")
 	}
-	if !hostName.MatchString(host) {
-		return "", fmt.Errorf("open: %q is not a host name", host)
+	host = strings.ToLower(host)
+	if err := validHost(host); err != nil {
+		return "", fmt.Errorf("open: %w", err)
 	}
 	if path == "" {
 		path = "/"

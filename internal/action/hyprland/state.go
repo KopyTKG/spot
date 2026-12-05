@@ -162,7 +162,10 @@ func pick(ms []monitor, name string) (monitor, error) {
 	return monitor{}, fmt.Errorf("hyprland: no monitor %q", name)
 }
 
-var addressRe = regexp.MustCompile(`^0x[0-9a-f]{1,16}$`)
+var (
+	addressRe  = regexp.MustCompile(`^0x[0-9a-f]{1,16}$`)
+	hexAddress = regexp.MustCompile(`^0x[0-9a-f]+$`)
+)
 
 // target is the window an action is for: the one at address, as j/clients
 // says it now, or the active window when address is "".
@@ -181,6 +184,9 @@ func target(ctx context.Context, address string) (window, error) {
 		return w, nil
 	}
 	if !addressRe.MatchString(address) {
+		if hexAddress.MatchString(address) {
+			return window{}, fmt.Errorf("hyprland: a window's address is at most 16 hex digits after 0x; %s is too long", address)
+		}
 		return window{}, errors.New("hyprland: a window's address is 0x and hex")
 	}
 	ws, err := clients(ctx)
@@ -198,8 +204,8 @@ func target(ctx context.Context, address string) (window, error) {
 // checkName is the last check of a name before it is put between the quotes
 // of a Lua string: plain characters only, so it cannot end the string.
 func checkName(s string) error {
-	if !action.PlainName(s) {
-		return fmt.Errorf("hyprland: %q is not a plain name", s)
+	if err := action.NameError(s); err != nil {
+		return fmt.Errorf("hyprland: %q: %w", shown(s), err)
 	}
 	return nil
 }

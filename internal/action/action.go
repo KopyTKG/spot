@@ -59,10 +59,19 @@ type Param struct {
 	// Len > 0: the value is a list of exactly Len values of Type, as gaps
 	// in and out are [5, 10].
 	Len int
+	// Elems, when given, name and bound each value of such a list (Len of
+	// them), each within Min and Max: gaps in is 0–50, out 0–100.
+	Elems []Elem
 	// Toggle: the value is a list of 2 to MaxToggle alternatives, each one
 	// value as above; the action moves to the one after the one in effect.
 	Toggle bool
 	About  string // a few words for the docs and the review
+}
+
+// Elem is one value of a list: its name, and its range.
+type Elem struct {
+	Name     string
+	Min, Max float64
 }
 
 // MaxToggle is how many alternatives a toggle may have.
@@ -80,13 +89,27 @@ type Spec struct {
 	// for by, where the entry is no plain name itself (a terminal's command
 	// in full): Target names the one entry Named gives that name. "" names
 	// nothing. Without it, Target is the entry.
-	Named  func(entry string) string
-	Params []Param
-	About  string
+	Named func(entry string) string
+	// FoldTarget: the Target is a name of any case that means one thing (a
+	// host): it is taken in small letters, and matches an entry of the
+	// table whatever the entry's case.
+	FoldTarget bool
+	Params     []Param
+	About      string
 	// Dangerous: approving it is typed in full, and the review says why.
 	Dangerous string
 	// Read: it only reads, and returns what it read.
 	Read bool
+	// OneOf are groups of parameters of which exactly one is given: set or
+	// toggle. Checked with the values, so that a config that gives neither
+	// does not open, and a mod that does is refused as it asks.
+	OneOf [][]string
+	// Static is what else can be known of the values alone, before anything
+	// is read or done: a unit's type, a temperature's gap. Its error is said
+	// after the action's name.
+	Static func(values map[string]any) error
+	// ModsOnly, when set, is why a config cannot name it: its error.
+	ModsOnly string
 }
 
 // Request is an action asked for: by a mod over its channel, or by a menu
@@ -185,12 +208,32 @@ func (s Spec) valid() error {
 				return fmt.Errorf("target %s must be one plain name", p.Name)
 			}
 		}
+		if p.Elems != nil {
+			if len(p.Elems) != p.Len || p.Type != Int && p.Type != Number {
+				return fmt.Errorf("parameter %s: Elems are the Len numbers of a list", p.Name)
+			}
+			for _, e := range p.Elems {
+				if e.Name == "" || !(e.Min <= e.Max) || e.Min < p.Min || e.Max > p.Max {
+					return fmt.Errorf("parameter %s: element %q", p.Name, e.Name)
+				}
+			}
+		}
 	}
 	if s.Target != "" && !target {
 		return fmt.Errorf("target %s is no parameter", s.Target)
 	}
-	if s.Named != nil && s.Target == "" {
-		return errors.New("Named names a target: it needs one")
+	if s.Named != nil && s.Target == "" || s.FoldTarget && (s.Target == "" || s.Named != nil) {
+		return errors.New("Named and FoldTarget are of a target: it needs one, and only one of them")
+	}
+	for _, g := range s.OneOf {
+		if len(g) < 2 {
+			return errors.New("a OneOf group of fewer than two")
+		}
+		for _, n := range g {
+			if !slices.ContainsFunc(s.Params, func(p Param) bool { return p.Name == n && p.Optional }) {
+				return fmt.Errorf("OneOf: %s is no optional parameter", n)
+			}
+		}
 	}
 	return nil
 }
@@ -241,6 +284,9 @@ func Check(req Request, from Asker) (Checked, error) {
 	if from.Parser {
 		return Checked{}, fmt.Errorf("%s: a parser can do no action", s.Do)
 	}
+	if from.Config && s.ModsOnly != "" {
+		return Checked{}, fmt.Errorf("%s: %s", s.Do, s.ModsOnly)
+	}
 	values := map[string]any{}
 	for name := range req.Args {
 		if !slices.ContainsFunc(s.Params, func(p Param) bool { return p.Name == name }) {
@@ -259,7 +305,26 @@ func Check(req Request, from Asker) (Checked, error) {
 		if err != nil {
 			return Checked{}, fmt.Errorf("%s: %s: %w", s.Do, p.Name, err)
 		}
+		if p.Name == s.Target && s.FoldTarget {
+			v = strings.ToLower(v.(string))
+		}
 		values[p.Name] = v
+	}
+	for _, g := range s.OneOf {
+		n := 0
+		for _, name := range g {
+			if _, ok := values[name]; ok {
+				n++
+			}
+		}
+		if n != 1 {
+			return Checked{}, fmt.Errorf("%s: give %s, one of them", s.Do, orList(g))
+		}
+	}
+	if s.Static != nil {
+		if err := s.Static(values); err != nil {
+			return Checked{}, fmt.Errorf("%s: %w", s.Do, err)
+		}
 	}
 	entry := ""
 	if !from.Config {
@@ -281,6 +346,18 @@ func Check(req Request, from Asker) (Checked, error) {
 			if len(named) != 1 {
 				return Checked{}, fmt.Errorf("%s: mod %s has %d permissions.%s entries named %q: one is needed", s.Do, from.Mod, len(named), s.Kind, t)
 			}
+			entry = named[0]
+		case s.FoldTarget:
+			var named []string
+			for e := range table {
+				if t != "" && strings.ToLower(e) == t {
+					named = append(named, e)
+				}
+			}
+			if len(named) == 0 {
+				return Checked{}, fmt.Errorf("%s: mod %s has no permissions.%s %q", s.Do, from.Mod, s.Kind, t)
+			}
+			sort.Strings(named)
 			entry = named[0]
 		default:
 			if _, ok := table[t]; !ok {
@@ -334,13 +411,25 @@ func (p Param) one(raw any) (any, error) {
 	}
 	out := make([]any, len(list))
 	for i, x := range list {
-		v, err := p.scalar(x)
+		q := p
+		if p.Elems != nil {
+			q.Min, q.Max = p.Elems[i].Min, p.Elems[i].Max
+		}
+		v, err := q.scalar(x)
 		if err != nil {
+			if p.Elems != nil {
+				return nil, fmt.Errorf("%s %w", p.Elems[i].Name, err)
+			}
 			return nil, err
 		}
 		out[i] = v
 	}
 	return out, nil
+}
+
+// orList is "a or b", "a, b or c".
+func orList(names []string) string {
+	return strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
 }
 
 func (p Param) scalar(raw any) (any, error) {
@@ -374,8 +463,11 @@ func (p Param) scalar(raw any) (any, error) {
 		return s, nil
 	case Name:
 		s, ok := raw.(string)
-		if !ok || !PlainName(s) {
-			return nil, errors.New("must be a plain name: letters, digits and _ . - @ : only")
+		if !ok {
+			return nil, errors.New("must be a name")
+		}
+		if err := NameError(s); err != nil {
+			return nil, err
 		}
 		return s, nil
 	case Text:
@@ -391,16 +483,24 @@ func (p Param) scalar(raw any) (any, error) {
 // PlainName is what a Name may be: as a monitor, unit, process, host or
 // device is named, and nothing a shell, Lua or a compositor would read as
 // more than a word.
-func PlainName(s string) bool {
-	if s == "" || len(s) > NameMax || s[0] == '-' {
-		return false
+func PlainName(s string) bool { return NameError(s) == nil }
+
+// NameError is why s is no plain name, nil when it is one.
+func NameError(s string) error {
+	switch {
+	case s == "":
+		return errors.New("must be a name, not empty")
+	case len(s) > NameMax:
+		return fmt.Errorf("must be a name at most %d long, not %d", NameMax, len(s))
+	case s[0] == '-':
+		return errors.New("must be a name that does not start with -")
 	}
 	for _, r := range s {
 		if !(r < 0x80 && (unicode.IsLetter(r) || unicode.IsDigit(r)) || strings.ContainsRune("_.-@:", r)) {
-			return false
+			return errors.New("must be a plain name: letters, digits and _ . - @ : only")
 		}
 	}
-	return true
+	return nil
 }
 
 func number(raw any) (float64, bool) {
