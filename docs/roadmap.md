@@ -154,6 +154,7 @@ Not tied to a release above:
 | 0.11.0 | Approvals only root can write, through your own escalator; earlier approvals count for nothing |
 | 0.11.1 | The writer shows an approval full screen, a page for the review and each file |
 | 0.12.0 | Setups approved like mods, `spot manage`, built-in actions for mods and menus, root commands with a password popup |
+| 0.12.1 | The night light actions work; the daemon starts through spot.service when it is installed |
 
 ## Not planned
 
