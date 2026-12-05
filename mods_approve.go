@@ -11,7 +11,7 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/daemon"
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"gitlab.com/KopyTKG/spot/internal/manage"
 	"gitlab.com/KopyTKG/spot/internal/modload"
 	"gitlab.com/KopyTKG/spot/internal/modperm"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
@@ -108,30 +108,12 @@ func revokeMod(s approval.Store, name string) int {
 	return 0
 }
 
-func describe(state approval.State, r *approval.Record) string {
-	switch state {
-	case approval.Approved:
-		return "approved " + r.Approved.Format("2006-01-02")
-	case approval.Changed:
-		return "CHANGED since it was approved: will not run"
-	}
-	return "not approved: will not run"
-}
-
-// describeNamed is describe, knowing of approvals the old way.
-func describeNamed(s approval.Store, name string, state approval.State, r *approval.Record) string {
-	if state == approval.NotApproved && s.ApprovedBefore(name) {
-		return "approved before 0.11: approve it again, will not run"
-	}
-	return describe(state, r)
-}
-
 func showMod(s approval.Store, name string) int {
 	state, m, r, err := s.State(name)
 	if m == nil {
 		return modsError("%v", err)
 	}
-	fmt.Printf("%s: %s\n", name, describeNamed(s, name, state, r))
+	fmt.Printf("%s: %s\n", name, manage.DescribeNamed(s, name, state, r))
 	if err != nil {
 		fmt.Println("  " + err.Error())
 	}
@@ -162,57 +144,22 @@ func listMods() int {
 	if err != nil {
 		return modsError("%v", err)
 	}
-	entries, err := os.ReadDir(s.Mods)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && len(entries) == 0 {
-		fmt.Printf("No mods in %s\n", s.Mods)
-		return 0
-	}
+	mods, err := manage.Mods(s, modStates())
 	if err != nil {
 		return modsError("%v", err)
 	}
-	doing := modStates()
-	// A parser is approved on its own, or as part of each mod that uses it.
-	with := map[string][]string{}
-	for _, e := range entries {
-		if state, m, _, err := s.State(e.Name()); err == nil && state == approval.Approved {
-			for parser := range m.Parsers {
-				with[parser] = append(with[parser], e.Name())
-			}
-		}
+	if len(mods) == 0 {
+		fmt.Printf("No mods in %s\n", s.Mods)
+		return 0
 	}
-	for _, e := range entries {
-		name := e.Name()
-		if strings.HasPrefix(name, ".") {
-			continue
-		}
-		if st, err := os.Stat(s.Mods + "/" + name); err != nil || !st.IsDir() {
-			continue
-		}
-		if !mod.ValidName(name) {
-			fmt.Printf("%-20q cannot be a mod: small letters, digits, - and _\n", name)
-			continue
-		}
-		state, m, r, err := s.State(name)
+	for _, m := range mods {
 		switch {
-		case err != nil:
-			fmt.Printf("%-20s broken: %s\n", name, approval.Oneline(err.Error()))
+		case m.Invalid:
+			fmt.Printf("%-20q cannot be a mod: small letters, digits, - and _\n", m.Name)
+		case m.Err != nil:
+			fmt.Printf("%-20s broken: %s\n", m.Name, approval.Oneline(m.Err.Error()))
 		default:
-			now := ""
-			d, known := doing[name]
-			switch {
-			case known && d.Error != "":
-				now = fmt.Sprintf(", FAILING since %s, %d times, fault of %s: %s", d.Since, d.Count, d.Fault, approval.Oneline(d.Error))
-			case known && d.Running:
-				now = ", running"
-			}
-			if known && d.Unlimited {
-				now += " (NO memory or task limit: no systemd user session)"
-			}
-			said := describeNamed(s, name, state, r)
-			if users := with[name]; len(users) > 0 && state != approval.Approved {
-				said = "approved as part of " + strings.Join(users, ", ")
-			}
-			fmt.Printf("%-20s %-9s %s%s\n", name, m.Provider.Manifest.Type, said, now)
+			fmt.Printf("%-20s %-9s %s%s\n", m.Name, m.Type, m.Said, m.Now)
 		}
 	}
 	return 0
