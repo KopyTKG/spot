@@ -20,6 +20,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/match"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 // The apps module: spot as an application launcher framework. `type = "apps"`
@@ -413,16 +414,31 @@ func buildLaunch(e *AppEntry, c *config.AppsConfig, home string, t target) launc
 }
 
 // SpawnDetached starts a launched app in its own session with no stdio, so it
-// outlives the dialog (and the daemon) and never receives its signals.
-func SpawnDetached(cmd string, env []string, dir string) {
-	c := exec.Command("sh", "-c", cmd)
-	c.Env, c.Dir = env, dir
-	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := c.Start(); err != nil {
-		fmt.Fprintf(os.Stderr, "spot: launch: %v\n", err)
-		return
+// outlives the dialog (and the daemon) and never receives its signals. An
+// error is a command its setup's check refused (#56): nothing started.
+func SpawnDetached(check shell.Check, cmd string, env []string, dir string) error {
+	start, err := Detached(check, cmd, env, dir)
+	if err == nil {
+		start()
 	}
-	go c.Wait()
+	return err
+}
+
+// Detached is SpawnDetached in two steps: the check now, the start when the
+// caller is ready, which it is at once (a dialog closes first).
+func Detached(check shell.Check, cmd string, env []string, dir string) (start func(), err error) {
+	c, err := shell.Command(nil, check, cmd, env, dir)
+	if err != nil {
+		return nil, err
+	}
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	return func() {
+		if err := c.Start(); err != nil {
+			fmt.Fprintf(os.Stderr, "spot: launch: %v\n", err)
+			return
+		}
+		go c.Wait()
+	}, nil
 }
 
 // --- the index --------------------------------------------------------------
@@ -781,8 +797,9 @@ func (r *Results) lines(query string) []string {
 
 func (r *Results) EntryOf(line string) *AppEntry { return r.byLine[line] }
 
-// Launch starts e as configured and records the launch.
-func (r *Results) Launch(e *AppEntry, callerEnv []string, callerDir string) {
+// Launch starts e as configured and records the launch. An error is a
+// command the check refused: nothing started.
+func (r *Results) Launch(check shell.Check, e *AppEntry, callerEnv []string, callerDir string) error {
 	spec := buildLaunch(e, r.Cfg, r.Home, newTarget(EnvGetter(callerEnv)(targetVar), callerDir))
 	// The application must not inherit the target: a launcher opened from it
 	// later would hand the same file to whatever is picked there.
@@ -797,13 +814,16 @@ func (r *Results) Launch(e *AppEntry, callerEnv []string, callerDir string) {
 	if dir == "" {
 		dir = callerDir
 	}
-	SpawnDetached(spec.cmd, env, dir)
+	if err := SpawnDetached(check, spec.cmd, env, dir); err != nil {
+		return err
+	}
 	if r.Cfg.UsesFrecency() {
 		r.frec.bump(e.ID, r.nowFunc())
 		if r.open != nil {
 			r.frec.bump(mimeKey(r.open.mime, e.ID), r.nowFunc())
 		}
 	}
+	return nil
 }
 
 func (r *Results) EntryByID(id string) *AppEntry {

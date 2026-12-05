@@ -273,12 +273,19 @@ func (r *actionRunner) run(act config.Action, t target) {
 	row := menuRow{entry: config.Entry{Exec: act.Exec, Terminal: act.Terminal, Hold: act.Hold, Open: act.Open}}
 	cmd, env := menuCommand(r.cfg, "", row, r.env, []string{"SPOT_VALUE=" + t.value, "SPOT_LABEL=" + t.label})
 	if !act.Stay {
+		start, err := launcher.Detached(r.cfg.Check, cmd, env, r.dir)
+		if err != nil {
+			if r.say != nil {
+				r.say(err.Error())
+			}
+			return
+		}
 		r.end() // first: what runs may want the keyboard or the screen
-		launcher.SpawnDetached(cmd, env, r.dir)
+		start()
 		return
 	}
 	go func() {
-		_, stderr, status := runBounded(cmd, env, r.dir, 10*time.Second)
+		_, stderr, status := runBounded(r.cfg.Check, cmd, env, r.dir, 10*time.Second)
 		coreglib.IdleAdd(func() {
 			if r.d.done {
 				return

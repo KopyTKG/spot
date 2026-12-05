@@ -102,7 +102,7 @@ func TestSourceDefaults(t *testing.T) {
 
 func TestRunSource(t *testing.T) {
 	s := &config.SourceConfig{Name: "echo", Prefix: "=", Exec: `printf '%s\n' "got: $SPOT_QUERY" "src: $SPOT_SOURCE"; printf 'quoted: %s\n' {query}`}
-	rows, err := RunSource(context.Background(), s, "it's 2+2", nil, "")
+	rows, err := RunSource(context.Background(), nil, s, "it's 2+2", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestRunSource(t *testing.T) {
 
 func TestRunSourceNonZeroExitIsAnAnswer(t *testing.T) {
 	s := &config.SourceConfig{Exec: `echo partial; exit 1`}
-	rows, err := RunSource(context.Background(), s, "x", nil, "")
+	rows, err := RunSource(context.Background(), nil, s, "x", nil, "")
 	if err != nil || len(rows) != 1 || rows[0].Label != "partial" {
 		t.Errorf("rows=%v err=%v", rows, err)
 	}
@@ -127,7 +127,7 @@ func TestRunSourceNonZeroExitIsAnAnswer(t *testing.T) {
 func TestRunSourceTimeoutAndCancel(t *testing.T) {
 	slow := &config.SourceConfig{Exec: `sleep 5; echo late`, Timeout: 100}
 	start := time.Now()
-	if _, err := RunSource(context.Background(), slow, "x", nil, ""); err == nil {
+	if _, err := RunSource(context.Background(), nil, slow, "x", nil, ""); err == nil {
 		t.Error("a command past its timeout should report an error")
 	}
 	if time.Since(start) > 2*time.Second {
@@ -135,14 +135,14 @@ func TestRunSourceTimeoutAndCancel(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { time.Sleep(50 * time.Millisecond); cancel() }()
-	if _, err := RunSource(ctx, &config.SourceConfig{Exec: `sleep 5`}, "x", nil, ""); err == nil {
+	if _, err := RunSource(ctx, nil, &config.SourceConfig{Exec: `sleep 5`}, "x", nil, ""); err == nil {
 		t.Error("a cancelled run should report an error")
 	}
 }
 
 func TestRunSourceCapsRows(t *testing.T) {
 	s := &config.SourceConfig{Exec: `seq 1 100`, MaxResults: 7}
-	rows, _ := RunSource(context.Background(), s, "x", nil, "")
+	rows, _ := RunSource(context.Background(), nil, s, "x", nil, "")
 	if len(rows) != 7 || !strings.HasPrefix(rows[0].Label, "1") {
 		t.Errorf("max_results: %d rows", len(rows))
 	}

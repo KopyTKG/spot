@@ -249,13 +249,13 @@ func TestMenuCommands(t *testing.T) {
 	_, got = menuCommand(cfg, "/c d/it's.toml", row(config.Entry{Exec: "x", Back: true}), env, nil)
 	// The Back command, run as a shell would, gets its words unharmed.
 	back := strings.TrimPrefix(got[len(got)-1], "SPOT_BACK=")
-	words, _, _ := runCommand(`set -- `+back+`; shift; printf '[%s]' "$@"`, env, "/")
+	words, _, _, _ := runCommand(nil, `set -- `+back+`; shift; printf '[%s]' "$@"`, env, "/")
 	if words != "[--page][p's][/c d/it's.toml]" {
 		t.Errorf("back: %q from %q", words, back)
 	}
 	for _, text := range []string{"it's $HOME; `id` && echo \"q\"", "-x\nsecond line"} {
 		cmd, _ = menuCommand(cfg, "/c", row(config.Entry{Terminal: "printf %s " + shellQuote(text) + " > " + out}), env, nil)
-		if _, se, status := runCommand(cmd, env, "/"); status != 0 {
+		if _, se, status, _ := runCommand(nil, cmd, env, "/"); status != 0 {
 			t.Fatalf("terminal: %s", se)
 		}
 		if b, _ := os.ReadFile(out); string(b) != text {
@@ -263,7 +263,7 @@ func TestMenuCommands(t *testing.T) {
 		}
 	}
 	cmd, _ = menuCommand(cfg, "/c", row(config.Entry{Open: "https://x/?a=1&b='; id"}), env, nil)
-	if words, _, _ := runCommand(strings.Replace(cmd, "xdg-open", "printf '[%s]'", 1), env, "/"); words != "[https://x/?a=1&b='; id]" {
+	if words, _, _, _ := runCommand(nil, strings.Replace(cmd, "xdg-open", "printf '[%s]'", 1), env, "/"); words != "[https://x/?a=1&b='; id]" {
 		t.Errorf("open: %q from %q", words, cmd)
 	}
 	if !strings.HasPrefix(cmd, "xdg-open ") {

@@ -5,8 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/capture"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,9 +14,12 @@ import (
 	"syscall"
 	"time"
 
+	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/capture"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/launcher"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 // BuildJob reads the config named by req and prepares it for display. It
@@ -30,6 +32,26 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	cfg, err := config.ParseConfigAt(req.Config, data, protocol.EnvLookup(req.Env))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", req.Config, err)
+	}
+
+	// The stylesheet is read here, once: what is checked is what is shown.
+	css, style := "", ""
+	if cfg.Style != "" {
+		css = cfg.Style
+		if !filepath.IsAbs(css) {
+			css = filepath.Join(filepath.Dir(req.Config), css)
+		}
+		if b, err := config.ReadSmall(css, maxStyle); err != nil {
+			log.Printf("css: %v (continuing without styles)", err)
+		} else {
+			style = string(b)
+		}
+	}
+
+	// Nothing of a setup opens, and nothing it names runs, unless it is as
+	// approved (#56). Before any command of it runs.
+	if cfg.Check, err = checkSetup(req.Config, data, cfg, css, style); err != nil {
+		return nil, fmt.Errorf("%s did not open: %w", req.Config, err)
 	}
 
 	// Every command of the config can find what lies beside it.
@@ -49,7 +71,7 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	// then on are like rows from stdin.
 	for i := range cfg.Items {
 		if it := &cfg.Items[i]; it.Type == "list" && it.Lines() {
-			out, err := output(it.Run, req.Env, req.Dir, it.CommandTimeout())
+			out, err := output(cfg.Check, it.Run, req.Env, req.Dir, it.CommandTimeout())
 			if err != nil {
 				it.Note = fmt.Sprintf("%s: %v", it.Run, err)
 				continue
@@ -59,13 +81,13 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	}
 
 	if cfg.Apps != nil && cfg.Apps.Rank == "mime" {
-		req.Env = aboutTarget(req.Env, req.Dir)
+		req.Env = aboutTarget(cfg.Check, req.Env, req.Dir)
 	}
 
 	// What an item starts with, where a command says. It is only ever a value.
 	for i := range cfg.Items {
 		if it := &cfg.Items[i]; it.DefaultRun != "" {
-			out, err := output(it.DefaultRun, req.Env, req.Dir, it.CommandTimeout())
+			out, err := output(cfg.Check, it.DefaultRun, req.Env, req.Dir, it.CommandTimeout())
 			if err != nil {
 				it.DefaultNote = fmt.Sprintf("%s: %v", it.DefaultRun, err)
 				continue
@@ -88,18 +110,11 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 			}
 		}
 		for i := range cfg.Items {
-			fetch(&cfg.Items[i], req, mods)
+			fetch(cfg.Check, &cfg.Items[i], req, mods)
 		}
 	}
 
-	css := ""
-	if cfg.Style != "" {
-		css = cfg.Style
-		if !filepath.IsAbs(css) {
-			css = filepath.Join(filepath.Dir(req.Config), css)
-		}
-	}
-	return &Job{req: req, Config: req.Config, Page: req.Page, Mods: mods, Cfg: cfg, CSS: css, Env: req.Env, Dir: req.Dir, Back: cfg.BackSpec(req.Back), Reply: make(chan protocol.Response, 1)}, nil
+	return &Job{req: req, Config: req.Config, Page: req.Page, Mods: mods, Cfg: cfg, CSS: css, Style: style, Env: req.Env, Dir: req.Dir, Back: cfg.BackSpec(req.Back), Reply: make(chan protocol.Response, 1)}, nil
 }
 
 // stdinLines splits newline-delimited list options.
@@ -115,7 +130,7 @@ func stdinLines(s string) []string {
 
 // fetch gets what an item shows from a mod, before the dialog is drawn. A
 // failure does not keep the dialog from opening: it is said under the item.
-func fetch(it *config.Item, req protocol.Request, mods config.ModSource) {
+func fetch(check shell.Check, it *config.Item, req protocol.Request, mods config.ModSource) {
 	if it.Lines() {
 		return // already read, with no mod
 	}
@@ -142,7 +157,7 @@ func fetch(it *config.Item, req protocol.Request, mods config.ModSource) {
 			it.Note = warning
 		}
 	default:
-		out, err := output(it.Run, req.Env, req.Dir, it.CommandTimeout())
+		out, err := output(check, it.Run, req.Env, req.Dir, it.CommandTimeout())
 		if err != nil {
 			it.Note = fmt.Sprintf("%s: %v", it.Run, err)
 			return
@@ -153,11 +168,11 @@ func fetch(it *config.Item, req protocol.Request, mods config.ModSource) {
 
 // Fetch gets the rows of a menu page: of a mod's value, or of a parser reading
 // what a command prints. note says why there are none, or that they are old.
-func Fetch(from, run, parse string, env []string, dir string, mods config.ModSource) (rows []config.Row, note string) {
+func Fetch(check shell.Check, from, run, parse string, env []string, dir string, mods config.ModSource) (rows []config.Row, note string) {
 	it := config.Item{Type: "list", From: from, Run: run, Parse: parse}
 	if it.Lines() {
 		// A line is a row; "LABEL<TAB>KEY" gives it a key of its own.
-		out, err := output(run, env, dir, it.CommandTimeout())
+		out, err := output(check, run, env, dir, it.CommandTimeout())
 		if err != nil {
 			return nil, fmt.Sprintf("%s: %v", run, err)
 		}
@@ -173,23 +188,25 @@ func Fetch(from, run, parse string, env []string, dir string, mods config.ModSou
 		}
 		return rows, ""
 	}
-	fetch(&it, protocol.Request{Env: env, Dir: dir}, mods)
+	fetch(check, &it, protocol.Request{Env: env, Dir: dir}, mods)
 	return it.Rows, it.Note
 }
 
 // output is what the dialog's own command prints. It runs as you, like state
 // and exec; only the parser that reads it is sandboxed.
-func output(cmd string, env []string, dir string, limit time.Duration) ([]byte, error) {
+func output(check shell.Check, cmd string, env []string, dir string, limit time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	var out, errs capture.Buffer
-	c := exec.CommandContext(ctx, "sh", "-c", cmd)
-	c.Env, c.Dir = env, dir
+	c, err := shell.Command(ctx, check, cmd, env, dir)
+	if err != nil {
+		return nil, err
+	}
 	c.Stdout, c.Stderr = &out, &errs
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
 	c.WaitDelay = 300 * time.Millisecond
-	err := c.Run()
+	err = c.Run()
 	switch {
 	case ctx.Err() != nil:
 		return nil, errors.New("took too long")
@@ -223,7 +240,7 @@ func withConfigDir(env []string, path string) []string {
 // aboutTarget finds out the type of $SPOT_TARGET and what opens it now, for the
 // order of the application list and for the config's actions. A caller may name
 // the type itself (SPOT_MIME).
-func aboutTarget(env []string, dir string) []string {
+func aboutTarget(check shell.Check, env []string, dir string) []string {
 	get := launcher.EnvGetter(env)
 	raw, mime := get(launcher.TargetVar), get(launcher.MimeVar)
 	env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
@@ -233,7 +250,7 @@ func aboutTarget(env []string, dir string) []string {
 		return env
 	}
 	ask := func(cmd string) string {
-		out, err := output(cmd, env, dir, 3*time.Second)
+		out, err := output(check, cmd, env, dir, 3*time.Second)
 		if err != nil {
 			return ""
 		}

@@ -197,7 +197,10 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 			if back.Cmd != "" {
 				// The command must not see SPOT_BACK itself, or the dialog it
 				// opens would offer a Back to where it is.
-				spawn(back.Cmd, withoutEnv(env, "SPOT_BACK"), dir)
+				if err := spawn(cfg.Check, back.Cmd, withoutEnv(env, "SPOT_BACK"), dir); err != nil {
+					b.report(err.Error(), 1)
+					return
+				}
 			}
 			end(result{code: protocol.ExitBack})
 		}

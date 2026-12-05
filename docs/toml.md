@@ -32,6 +32,7 @@ For a single commented file with every key and its default, see
 - [The config's folder](#the-configs-folder)
 - [Opening another dialog](#opening-another-dialog)
 - [Parts in files of their own](#parts-in-files-of-their-own)
+- [Configs of a setup](#configs-of-a-setup)
 - [Items](#items)
   - [Common keys](#common-keys)
   - [`field`](#field) · [`password`](#password) · [`text`](#text) · [`select`](#select)
@@ -306,6 +307,36 @@ stdout = "{name} {ssid}"         # ids from included files work as any other
 itself, up to 5 deep. All of them lie below the folder of the dialog that is opened (links that lead
 outside it are refused), and a file cannot include itself. Menus take more pages with
 [`include`](#menus) at the top of the file.
+
+## Configs of a setup
+
+A config with a `setup.toml` in a folder above it (links followed: `~/.config/spot` may lead into a
+cloned setup) belongs to that setup, and is used only as it was approved. `setup.toml` names the
+covered folders; see [the design](framework.md#fingerprints-for-configs-and-scripts).
+
+- **When it opens**, `setup.toml`, the config, every file it includes and its CSS must each be as
+  approved, compared on what `spot` read. A `dialog = "…"` config is checked the same way when it is
+  opened. If one is not, the dialog does not open, and a notification names the setup;
+  `spot configs diff <setup>` shows why. A setup with no approval opens nothing.
+- **Before each command it runs** (`exec`, `run`, `default_run`, `state`, `on_change`, `preview`,
+  sources, actions, menu entries, Back), the program the command names is found as `sh` would find
+  it: its first word, with `$SPOT_CONFIG_DIR`, `$HOME` or `~` put in, against the command's folder or
+  on its `PATH`, links followed. If that file lies in a covered folder, that one file must be as
+  approved; one that is new is not. A command that is refused does not run: a notification says
+  why, the dialog stays open and says it too.
+- A first word is followed only when it is a plain one: `bin/x`, `"$SPOT_CONFIG_DIR/quick.sh"`,
+  `'/opt/my tools/x'`. Anything else (`VAR=1 x`, `exec x`, `(x)`, `x"y"`, `$(…)`) is not followed,
+  and a program outside the covered folders is not checked: both run as before.
+- A config with no `setup.toml` above it is in no setup: it opens, and runs its commands, unchecked,
+  as before. A folder that was approved as a setup and has lost its `setup.toml` opens nothing.
+
+What is not checked:
+
+- Only the file a command names, when it starts. What that script runs or sources itself (`lib/`,
+  other `bin/` scripts) is not checked then, nor is the moment between the check and the start.
+- A keybinding, a bar or a shell that starts a covered script runs it, changed or not.
+
+Nothing turns the check off: no option, variable or key in a config.
 
 ## Items
 

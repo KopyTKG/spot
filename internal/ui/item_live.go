@@ -187,7 +187,10 @@ func (b *builder) button(item config.Item, row *gtk.Box) {
 		}
 		cmd := fill(item.Exec, item.ID, item.ID, "")
 		if item.Close && item.Call == "" {
-			launcher.SpawnDetached(cmd, b.env, b.dir)
+			if err := launcher.SpawnDetached(b.cfg.Check, cmd, b.env, b.dir); err != nil {
+				b.report(err.Error(), 1)
+				return
+			}
 			b.end(result{submitted: true})
 			return
 		}

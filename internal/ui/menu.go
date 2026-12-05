@@ -326,7 +326,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		m.sources[at] = f
 		say("")
 		go func() {
-			rows, note := scheduler.Fetch(at.from, at.run, at.parse, env, dir, mods)
+			rows, note := scheduler.Fetch(cfg.Check, at.from, at.run, at.parse, env, dir, mods)
 			coreglib.IdleAdd(func() {
 				f.rows, f.note, f.done = rows, note, true
 				now := cfg.Pages[m.page]
@@ -402,7 +402,10 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		if back.Cmd != "" {
-			spawn(back.Cmd, withoutEnv(env, "SPOT_BACK"), dir)
+			if err := spawn(cfg.Check, back.Cmd, withoutEnv(env, "SPOT_BACK"), dir); err != nil {
+				say(err.Error())
+				return
+			}
 		}
 		end(result{code: protocol.ExitBack})
 	}
@@ -483,11 +486,16 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				if err != nil || !utf8.ValidString(self) {
 					self = "spot"
 				}
-				openDialog(d, path, r.entry.Dialog, env, dir, shellQuote(self)+" --page "+shellQuote(r.page)+" "+shellQuote(path),
+				openDialog(d, cfg.Check, path, r.entry.Dialog, env, dir, shellQuote(self)+" --page "+shellQuote(r.page)+" "+shellQuote(path),
 					say, func() { end(result{submitted: true, then: thenDialog}) })
 				return
 			}
 			cmd, runEnv := menuCommand(cfg, path, r, env, given)
+			start, err := launcher.Detached(cfg.Check, cmd, runEnv, dir)
+			if err != nil {
+				say(err.Error())
+				return
+			}
 			// Close first: what runs may want the keyboard or the screen. One that
 			// opens a dialog with a Back here gets the window handed over.
 			then := thenNothing
@@ -495,7 +503,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				then = thenDialog
 			}
 			end(result{submitted: true, then: then})
-			launcher.SpawnDetached(cmd, runEnv, dir)
+			start()
 		}
 		if r.entry.Confirm != "" {
 			var at gtk.Widgetter

@@ -176,7 +176,7 @@ func (c *Config) include(path string) error {
 		return fmt.Errorf("include: more than %d files", maxIncludes)
 	}
 	for _, f := range files {
-		part, err := readIncluded(f, "[page.*] and [actions] tables", "page", "actions")
+		part, err := c.readIncluded(f, "[page.*] and [actions] tables", "page", "actions")
 		if err != nil {
 			return err
 		}

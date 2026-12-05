@@ -33,7 +33,7 @@ func TestRowsFromACommandsLines(t *testing.T) {
 		t.Errorf("a failing command: %q %q", it.Options, it.Note)
 	}
 
-	rows, note := Fetch("", `printf 'Home\t/home\nplain\n\nodd\t\n'`, "", os.Environ(), dir, nil)
+	rows, note := Fetch(nil, "", `printf 'Home\t/home\nplain\n\nodd\t\n'`, "", os.Environ(), dir, nil)
 	var got []string
 	for _, r := range rows {
 		got = append(got, r.Label+"="+r.Key)

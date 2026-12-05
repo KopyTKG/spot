@@ -8,12 +8,13 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/launcher"
 	"gitlab.com/KopyTKG/spot/internal/scheduler"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 // openDialog shows the config a menu entry or a tile names. One that has to have
 // a process of its own is started as `spot <file>`, with back as the command of
 // its Back; the dialog asking is then over (end).
-func openDialog(d *dialog, from, name string, env []string, dir, back string, say func(string), end func()) {
+func openDialog(d *dialog, check shell.Check, from, name string, env []string, dir, back string, say func(string), end func()) {
 	own := func() {
 		self, err := os.Executable()
 		if err != nil || !utf8.ValidString(self) {
@@ -24,8 +25,13 @@ func openDialog(d *dialog, from, name string, env []string, dir, back string, sa
 			env = append(env, "SPOT_BACK="+back)
 		}
 		cmd := shellQuote(self) + " " + shellQuote(scheduler.OpenedPath(from, name, env))
+		start, err := launcher.Detached(check, cmd, env, dir)
+		if err != nil {
+			say(err.Error())
+			return
+		}
 		end()
-		launcher.SpawnDetached(cmd, env, dir)
+		start()
 	}
 	if d.open == nil {
 		own()

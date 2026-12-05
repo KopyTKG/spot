@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
+
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 // EnvOff turns notifications off for one call, whatever daemon.toml says.
@@ -59,8 +61,12 @@ func send(command *string, title, body string) {
 	case strings.TrimSpace(*command) == "":
 		return
 	default:
-		c = exec.CommandContext(ctx, "sh", "-c", *command)
-		c.Env = append(os.Environ(), "SPOT_NOTIFY_TITLE="+title, "SPOT_NOTIFY_BODY="+body)
+		// daemon.toml's, run unchecked: it is no command of a config's, and
+		// it is what says that one was refused.
+		var err error
+		if c, err = shell.Command(ctx, nil, *command, append(os.Environ(), "SPOT_NOTIFY_TITLE="+title, "SPOT_NOTIFY_BODY="+body), ""); err != nil {
+			return
+		}
 	}
 	c.WaitDelay = time.Second
 	_ = c.Run()

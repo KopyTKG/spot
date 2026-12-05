@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -48,12 +50,14 @@ func included(root, base, pattern string) ([]string, error) {
 	return found, nil
 }
 
-// readIncluded reads an included file, which may hold only the tables named.
-func readIncluded(file, what string, tables ...string) (*Config, error) {
+// readIncluded reads an included file, which may hold only the tables named,
+// and keeps in c the digest of what was parsed.
+func (c *Config) readIncluded(file, what string, tables ...string) (*Config, error) {
 	data, err := readRegular(file)
 	if err != nil {
 		return nil, fmt.Errorf("include: %w", err)
 	}
+	c.parsed(file, data)
 	var keys map[string]any
 	if err := toml.Unmarshal(data, &keys); err != nil {
 		return nil, fmt.Errorf("include %s: %w", file, err)
@@ -68,6 +72,20 @@ func readIncluded(file, what string, tables ...string) (*Config, error) {
 		return nil, fmt.Errorf("include %s: %w", file, err)
 	}
 	return &part, nil
+}
+
+// parsed notes the digest of what was read of file, for the check of its
+// setup (#56). A file read twice with different bytes matches no digest.
+func (c *Config) parsed(file string, data []byte) {
+	sum := sha256.Sum256(data)
+	d := hex.EncodeToString(sum[:])
+	if c.Digests == nil {
+		c.Digests = map[string]string{}
+	}
+	if old, ok := c.Digests[file]; ok && old != d {
+		d = "read twice, not the same"
+	}
+	c.Digests[file] = d
 }
 
 // includeItems puts the items of a file where an [[items]] entry says
@@ -111,7 +129,7 @@ func (c *Config) includeItems(path string) error {
 				if read++; read > maxIncludes {
 					return nil, fmt.Errorf("include: more than %d files", maxIncludes)
 				}
-				part, err := readIncluded(f, "[[items]]", "items")
+				part, err := c.readIncluded(f, "[[items]]", "items")
 				if err != nil {
 					return nil, err
 				}
