@@ -93,6 +93,35 @@ func TestOnlyWhatIsGranted(t *testing.T) {
 	}
 }
 
+// A target that is no plain name itself is named by what Named says, and
+// only the one entry of that name passes; the Doer is told which.
+func TestANamedEntry(t *testing.T) {
+	Register(Spec{Do: "testterm.open", Kind: "testterm", Target: "program",
+		Named:  func(e string) string { w, _, _ := strings.Cut(e, " "); return w },
+		Params: []Param{{Name: "program", Type: Name}}},
+		func(_ context.Context, c Checked) (any, error) { return c.Entry, nil })
+	from := Asker{Mod: "m", Grants: map[string]map[string]string{"testterm": {
+		"htop -d 10": "why", "journalctl -f": "why", "journalctl --user -f": "why"}}}
+	open := func(p string) Request { return Request{Do: "testterm.open", Args: map[string]any{"program": p}} }
+	if v, err := Do(context.Background(), open("htop"), from); err != nil || v != "htop -d 10" {
+		t.Errorf("htop: %v %v", v, err)
+	}
+	for _, p := range []string{"journalctl", "top", "htop -d 10"} {
+		if _, err := Check(open(p), from); err == nil {
+			t.Errorf("%q passed", p)
+		}
+	}
+	if c, err := Check(open("htop"), Asker{Config: true}); err != nil || c.Entry != "" {
+		t.Errorf("a config: %+v %v", c, err)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("Named with no target registered")
+		}
+	}()
+	Register(Spec{Do: "x.y", Kind: "x", Grant: "y", Named: func(string) string { return "" }}, nil)
+}
+
 // No action is named, nor has a parameter, for running, evaluating or
 // sending keys (F3); every Spec is checked when it is registered.
 func TestNoActionRunsEvaluatesOrSendsKeys(t *testing.T) {
