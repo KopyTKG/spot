@@ -98,6 +98,12 @@ func readACL(path string) ([]aclEntry, error) {
 	}
 }
 
+// hasACLs reports whether the filesystem of dir keeps ACLs.
+var hasACLs = func(dir string) bool {
+	_, err := syscall.Getxattr(dir, aclName, nil)
+	return !noACL(err)
+}
+
 // noACL reports whether err says the filesystem keeps no ACLs.
 func noACL(err error) bool {
 	return errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, syscall.ENOTSUP)
@@ -117,11 +123,13 @@ func (s Store) own(path string, dir bool) error {
 	if dir {
 		mode = 0o700
 	}
-	if err := os.Chmod(path, mode); err != nil {
-		return err
-	}
+	// The ACL alone sets the mode: a chmod first would shut the user out of
+	// a folder that has it until the ACL is written again.
 	err = setACL(path, privateACL(s.owner(), dir))
 	if err == nil || !noACL(err) {
+		return err
+	}
+	if err := os.Chmod(path, mode); err != nil {
 		return err
 	}
 	// No ACLs here: the user's own group, if it is theirs alone.
@@ -258,7 +266,7 @@ func groupOthers(gid, uid int) []string {
 		}
 	}
 	slices.Sort(others)
-	if !found && gid != 0 {
+	if !found {
 		others = append(others, "whoever the system's other user databases put there")
 	}
 	return others

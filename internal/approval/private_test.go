@@ -164,6 +164,20 @@ func TestWithoutACLsAGroupOfOnesOwn(t *testing.T) {
 	if err := h.Approve(m); err == nil || !strings.Contains(err.Error(), "shared with carol") {
 		t.Errorf("approved: %v", err)
 	}
+	// Said before anything is typed, where the filesystem has no ACLs.
+	h.Group = os.Getgid()
+	os.Chmod(h.Home, 0o755)
+	os.Chmod(filepath.Dir(h.Home), 0o755)
+	wasHas := hasACLs
+	hasACLs = func(string) bool { return false }
+	t.Cleanup(func() { hasACLs = wasHas })
+	if err := h.Usable(); err == nil || !strings.Contains(err.Error(), "carol") {
+		t.Errorf("not said first: %v", err)
+	}
+	hasACLs = func(string) bool { return true }
+	if err := h.Usable(); err != nil {
+		t.Errorf("with ACLs: %v", err)
+	}
 }
 
 // A group no file of the system's names is not known to be anyone's alone.
@@ -172,6 +186,10 @@ func TestAnUnknownGroupIsShared(t *testing.T) {
 	if others := groupOthers(4321, 1000); len(others) == 0 {
 		t.Error("taken as alone")
 	}
+	if others := groupOthers(0, 1000); len(others) == 0 {
+		t.Error("root's group, unlisted, taken as alone")
+	}
+	fakeEtc(t, "", "root:x:0:root\n")
 	if others := groupOthers(0, 1000); len(others) != 0 {
 		t.Errorf("root's group: %v", others)
 	}

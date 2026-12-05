@@ -472,6 +472,20 @@ func (s Store) Usable() error {
 			return fmt.Errorf("%s is closed to you, so spot could not read a record in it: sudo chmod 755 %s", dir, dir)
 		}
 	}
+	// Where there are no ACLs, the user's group must be theirs alone: said
+	// now, not after the words are typed.
+	if s.Group != 0 {
+		probe := s.Records
+		for !exists(probe) && probe != filepath.Dir(probe) {
+			probe = filepath.Dir(probe)
+		}
+		if !hasACLs(probe) {
+			if others := groupOthers(s.Group, s.owner()); len(others) > 0 {
+				return fmt.Errorf("%s has no ACLs, and your group %d is shared with %s: no record written there would count. "+
+					"Keep /var/lib/spot on a filesystem with ACLs, or give yourself a group of your own", probe, s.Group, strings.Join(others, ", "))
+			}
+		}
+	}
 	return nil
 }
 
@@ -529,4 +543,9 @@ func (s Store) State(name string) (State, *Mod, *Record, error) {
 		return Changed, m, r, nil
 	}
 	return Approved, m, r, nil
+}
+
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
 }
