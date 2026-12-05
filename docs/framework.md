@@ -159,8 +159,9 @@ The manager (0.11) shows mods and differences, and **opens a terminal** to appro
 
 ## Editing mode
 
-**Decided (2026-12-01).** Fingerprints cover your own setup too, so editing it needs a way that is
-neither a password after every save nor a hole.
+**Decided (2026-12-01). Built (#58)**: [toml.md, "Editing mode"](toml.md#editing-mode). Fingerprints
+cover your own setup too, so editing it needs a way that is neither a password after every save nor
+a hole.
 
 - `spot configs edit <setup> [--for 30m]`: approved like anything else (terminal, escalator, typed
   name). The writer records the setup and the time it ends; at most 2 hours.
@@ -170,6 +171,14 @@ neither a password after every save nor a hole.
   changed since the last approval, not since editing began.
 - Honest limit, said when it is turned on: during that time, anything running as you can change those
   files unnoticed until the next approval, where it appears in the differences.
+- As built: the writer (`spot-approve edit-setup <folder> <minutes>`, 1 to 120) takes the user from
+  the login uid, refuses a setup with no approval, shows the setup, how long and the limit, and has
+  the setup's word typed at `/dev/tty`. It writes `setups/<digest>.edit.json` beside the setup's
+  record (folder, start, until), as records are written. spot believes it only as it believes
+  records (F10), for the folder it names, while `until - start` is at most 2 hours and now is
+  before `until`. It is read again whenever a file of the setup differs, so a dialog left open
+  refuses changed files from its end on. `spot configs edit --stop` removes it through the writer;
+  revoking the setup does too.
 
 ## Fingerprints for configs and scripts
 

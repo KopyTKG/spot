@@ -289,6 +289,7 @@ spot configs                # the setup your spot config is in: approved or not,
 spot configs allow          # read it, and approve it: asks for your password
 spot configs diff           # what changed since you approved it
 spot configs revoke         # take the approval back
+spot configs edit           # editing mode, below
 ```
 
 Give a setup's folder, or any file or folder in it, to name another one. `~/.config/spot` may be a
@@ -353,6 +354,38 @@ What is not checked:
 - A keybinding, a bar or a shell that starts a covered script runs it, changed or not.
 
 Nothing turns the check off: no option, variable or key in a config.
+
+### Editing mode
+
+Working on your own setup would mean a password after every save. Editing mode lets changed files
+of one setup load for a while instead:
+
+```sh
+spot configs edit                # for 30 minutes
+spot configs edit ~/dots --for 1h30m
+spot configs edit --stop         # end it now
+spot configs                     # says "editing until 15:30" while it is on
+```
+
+- It is turned on like an approval: through the escalator and root's writer, with your password and
+  the setup's name typed at the terminal. The setup must be approved already. `--for` takes whole
+  minutes, written as `30m`, `1h` or `1h30m`; at most 2 hours. `--stop` asks for the password, not
+  the name.
+- Until then, files of that setup that differ from its approval load and run: its configs, what they
+  include, their CSS, `setup.toml`, and covered programs its commands name. Mods, and other setups,
+  are checked as always. Links in covered folders, files outside them and a removed `setup.toml` are
+  refused as ever.
+- Every dialog and menu of the setup says that editing mode is on, and until when, in a
+  `.spot-editing` line at the top. `spot manage` says it in the setup's state.
+- When it ends, files that changed stop loading, in dialogs already open too, until you approve them
+  with `spot configs allow`, which shows everything that changed since you last approved the setup,
+  not only what changed while editing.
+- **The limit**, said when it is turned on: until it ends, anything running as you can change these
+  files unnoticed until the next approval, where it appears in the differences.
+
+Only a record root's writer wrote turns it on, and it counts only if root's and not writable by
+others, for the setup it names, for at most 2 hours, and until its end. No option, variable or file
+in your home or a repository does.
 
 ## Opening another dialog
 

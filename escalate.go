@@ -41,11 +41,11 @@ Read the example, then install it yourself:
 
 // escalate runs the writer of approvals through the escalator, as separate
 // arguments and never as a shell line.
-func escalate(reason, verb, name string) error {
+func escalate(reason, verb, name string, more ...string) error {
 	if err := canEscalate(); err != nil {
 		return err
 	}
-	c := exec.Command(escalator, "spot", reason, "--", writer, verb, name)
+	c := exec.Command(escalator, append([]string{"spot", reason, "--", writer, verb, name}, more...)...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return c.Run()
 }

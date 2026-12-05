@@ -296,7 +296,7 @@ func (m *Manager) describe(e managed) (title, sub string, warn bool) {
 		return visible.Line(x.Name), sub, warn
 	}
 	said := manage.SetupSaid(*e.setup)
-	return manage.SetupName(m.seen.Store.Home, *e.setup), said, e.setup.State != approval.Approved
+	return manage.SetupName(m.seen.Store.Home, *e.setup), said, e.setup.State != approval.Approved || !e.setup.Editing.IsZero()
 }
 
 // twoLines is a row: a name, and below it what it is.

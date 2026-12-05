@@ -6,6 +6,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/commands"
@@ -17,6 +20,10 @@ const configsUsage = `usage: spot configs [setup]             whether the setup 
        spot configs allow [setup]       read it, and approve it
        spot configs diff [setup]        what changed since you approved it
        spot configs revoke [setup]      take the approval back
+       spot configs edit [setup] [--for 30m]
+                                        editing mode: changed files of the setup
+                                        load until then, at most 2h
+       spot configs edit --stop [setup] end editing mode now
 
 A setup is a folder with a setup.toml naming the folders it covers; give it, or
 any folder or file inside it. Without one, the setup your spot config is in.
@@ -34,8 +41,17 @@ func configsCommand(args []string) int {
 		case "-h", "--help", "help":
 			fmt.Print(configsUsage)
 			return 0
-		case "allow", "diff", "revoke", "status":
+		case "allow", "diff", "revoke", "status", "edit":
 			verb, args = args[0], args[1:]
+		}
+	}
+	var long time.Duration
+	stop := false
+	if verb == "edit" {
+		var err error
+		if args, long, stop, err = editArgs(args); err != nil {
+			fmt.Fprintf(os.Stderr, "spot: %v\n", err)
+			return usage()
 		}
 	}
 	if len(args) > 1 {
@@ -50,9 +66,10 @@ func configsCommand(args []string) int {
 		where = args[0]
 	}
 	folder, err := approval.FindSetup(where)
-	if verb == "revoke" && len(args) == 1 && (err != nil || folder == "") {
-		// A setup that is gone can still have its approval taken back.
-		if abs, aerr := filepath.Abs(where); aerr == nil && s.SetupRecorded(abs) {
+	if (verb == "revoke" || stop) && len(args) == 1 && (err != nil || folder == "") {
+		// A setup that is gone can still have its approval taken back, and
+		// its editing mode ended.
+		if abs, aerr := filepath.Abs(where); aerr == nil && (s.SetupRecorded(abs) || s.EditingRecorded(abs)) {
 			folder, err = abs, nil
 		}
 	}
@@ -69,11 +86,127 @@ func configsCommand(args []string) int {
 		return diffSetup(s, folder)
 	case "revoke":
 		return revokeSetup(s, folder)
+	case "edit":
+		if stop {
+			return stopEditing(s, folder)
+		}
+		return editSetup(s, folder, long)
 	}
 	return showSetup(s, folder)
 }
 
-func describeSetup(state approval.State, r *approval.SetupRecord) string {
+// editArgs reads what follows spot configs edit: the setup, if named, how long
+// (--for, 30 minutes when not said) or --stop.
+func editArgs(args []string) (rest []string, long time.Duration, stop bool, err error) {
+	long = 30 * time.Minute
+	given := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--stop":
+			stop = true
+		case a == "--for" || strings.HasPrefix(a, "--for="):
+			v, ok := strings.CutPrefix(a, "--for=")
+			if !ok {
+				if i+1 >= len(args) {
+					return nil, 0, false, errors.New("--for says how long: --for 30m")
+				}
+				i++
+				v = args[i]
+			}
+			if long, err = editLength(v); err != nil {
+				return nil, 0, false, err
+			}
+			given = true
+		case strings.HasPrefix(a, "-") && a != "-":
+			return nil, 0, false, fmt.Errorf("%s: no such option of spot configs edit", a)
+		default:
+			rest = append(rest, a)
+		}
+	}
+	if stop && given {
+		return nil, 0, false, errors.New("--stop ends editing mode: it takes no --for")
+	}
+	return rest, long, stop, nil
+}
+
+// editLength is how long editing mode is asked for: whole minutes, at most two
+// hours (F19).
+func editLength(v string) (time.Duration, error) {
+	d, err := time.ParseDuration(v)
+	switch {
+	case err != nil:
+		return 0, fmt.Errorf("--for %s: say how long as 30m, 1h or 1h30m", approval.Line(v))
+	case d%time.Minute != 0 || d < time.Minute:
+		return 0, fmt.Errorf("--for %s: whole minutes, at least one", approval.Line(v))
+	case d > approval.MaxEditing:
+		return 0, fmt.Errorf("--for %s: editing mode lasts at most 2h", approval.Line(v))
+	}
+	return d, nil
+}
+
+// editSetup turns on editing mode of an approved setup through the writer:
+// the password, and the setup's word typed there (#58).
+func editSetup(s approval.Store, folder string, long time.Duration) int {
+	if daemon.IsRoot() {
+		return modsError("edit as yourself: spot asks for the password when it needs it")
+	}
+	switch r, err := s.SetupRecord(folder); {
+	case err != nil:
+		return modsError("%v", err)
+	case r == nil:
+		return modsError("%s is not approved: approve it first with spot configs allow %s", approval.Line(folder), approval.Line(folder))
+	}
+	tty, err := approval.Terminal()
+	if err != nil {
+		return modsError("%v", err)
+	}
+	tty.Close()
+	if err := canEscalate(); err != nil {
+		return modsError("%v", err)
+	}
+	minutes := int(long.Minutes())
+	fmt.Printf("%s: editing mode for %d minutes. Root's writer now says what that means: accept there.\n\n", approval.Line(folder), minutes)
+	if err := escalate(fmt.Sprintf("turn on editing mode of the setup %s for %d minutes", folder, minutes), "edit-setup", folder, strconv.Itoa(minutes)); err != nil {
+		return modsError("editing mode of %s was not turned on", approval.Line(folder))
+	}
+	// The escalator is yours to write: what it says is checked.
+	until, on := s.Editing(folder, time.Now())
+	if !on {
+		return modsError("editing mode of %s is not on", approval.Line(folder))
+	}
+	fmt.Printf("%s: editing until %s\n", approval.Line(folder), until.Format("15:04"))
+	return 0
+}
+
+// stopEditing ends editing mode through the writer: the password, not the
+// word.
+func stopEditing(s approval.Store, folder string) int {
+	if !s.EditingRecorded(folder) {
+		return modsError("editing mode of %s is not on", approval.Line(folder))
+	}
+	if err := escalate("end editing mode of the setup "+folder, "stop-editing", folder); err != nil {
+		var left *exec.ExitError
+		if !errors.As(err, &left) {
+			return modsError("%v", err)
+		}
+	}
+	if s.EditingRecorded(folder) {
+		return modsError("editing mode of %s is still on", approval.Line(folder))
+	}
+	return 0
+}
+
+func describeSetup(s approval.Store, folder string, state approval.State, r *approval.SetupRecord) string {
+	if r != nil {
+		if until, on := s.Editing(folder, time.Now()); on {
+			said := "approved " + r.Approved.Format("2006-01-02")
+			if state == approval.Changed {
+				said = "CHANGED since it was approved on " + r.Approved.Format("2006-01-02")
+			}
+			return said + "; editing until " + until.Format("15:04") + ": changed files load"
+		}
+	}
 	switch state {
 	case approval.Approved:
 		return "approved " + r.Approved.Format("2006-01-02")
@@ -88,7 +221,7 @@ func showSetup(s approval.Store, folder string) int {
 	if x == nil {
 		return modsError("%v", err)
 	}
-	fmt.Printf("%s: %s\n", approval.Line(x.Folder), describeSetup(state, r))
+	fmt.Printf("%s: %s\n", approval.Line(x.Folder), describeSetup(s, x.Folder, state, r))
 	if err != nil {
 		fmt.Println("  " + approval.Visible(err.Error()))
 	}

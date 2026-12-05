@@ -182,6 +182,18 @@ func TestSetupsAreFoundFromTheConfigFolder(t *testing.T) {
 	if !strings.HasPrefix(SetupSaid(dots), "CHANGED since it was approved on ") || SetupSaid(other) != "not approved" {
 		t.Error(SetupSaid(dots), SetupSaid(other))
 	}
+	// Editing mode is said in its state (#58).
+	e, err := h.StartEditing(h.Home+"/dots", time.Now(), time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := SetupSaid(Setups(h.Store)[0]); !strings.HasSuffix(got, "; editing until "+e.Until.Format("15:04")+": changed files load") {
+		t.Errorf("editing: %q", got)
+	}
+	h.StopEditing(h.Home + "/dots")
+	if got := SetupSaid(Setups(h.Store)[0]); strings.Contains(got, "editing") {
+		t.Errorf("stopped: %q", got)
+	}
 
 	ps := SetupPages(dots)
 	if want := "Review | Commands, and what is not covered | changed bin/hello | bin/hello | setup.toml | spot/menu.toml"; titles(ps) != want {

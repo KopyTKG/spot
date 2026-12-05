@@ -20,7 +20,7 @@ var version = "dev"
 const usage = `usage: spot [flags] <config>
        spot daemon
        spot manage
-       spot configs [allow|diff|revoke] [setup]
+       spot configs [allow|diff|revoke|edit] [setup]
        spot --dismiss | --quit | --status
 
 spot renders a TOML-described dialog as a Wayland layer-shell overlay.

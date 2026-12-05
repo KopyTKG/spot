@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/visible"
@@ -17,6 +18,7 @@ type Setup struct {
 	State   approval.State
 	Setup   *approval.Setup
 	Record  *approval.SetupRecord
+	Editing time.Time // when its editing mode ends; zero when it is not on
 }
 
 // Bounds of the look through the config folder.
@@ -87,13 +89,26 @@ func Setups(s approval.Store) []Setup {
 		if x.Err == nil {
 			x.State, x.Setup, x.Record, x.Err = s.SetupState(x.Folder)
 		}
+		if x.Record != nil {
+			if until, on := s.Editing(x.Record.Folder, time.Now()); on {
+				x.Editing = until
+			}
+		}
 		out = append(out, *x)
 	}
 	return out
 }
 
-// SetupSaid says how a setup stands against its approval.
+// SetupSaid says how a setup stands against its approval, and whether it is
+// in editing mode.
 func SetupSaid(x Setup) string {
+	if !x.Editing.IsZero() {
+		return setupSaid(x) + "; editing until " + x.Editing.Format("15:04") + ": changed files load"
+	}
+	return setupSaid(x)
+}
+
+func setupSaid(x Setup) string {
 	switch {
 	case x.Err != nil:
 		return "cannot be read"
