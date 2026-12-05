@@ -59,13 +59,21 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 					fmt.Fprintln(&d.out, values)
 				} else {
 					senv := append(append([]string(nil), b.env...), "SPOT_VALUE="+values, "SPOT_LABEL="+labels, "SPOT_QUERY="+b.appsRes.SrcQuery)
-					launcher.SpawnDetached(cmd, senv, b.dir)
+					if err := launcher.SpawnDetached(b.cfg.Check, cmd, senv, b.dir); err != nil {
+						execErr.SetText(err.Error())
+						execErr.SetVisible(true)
+						return
+					}
 				}
 				end(result{submitted: true})
 				return
 			}
 			if e := b.appsRes.EntryByID(vals[b.appsID]); e != nil {
-				b.appsRes.Launch(e, b.env, b.dir)
+				if err := b.appsRes.Launch(b.cfg.Check, e, b.env, b.dir); err != nil {
+					execErr.SetText(err.Error())
+					execErr.SetVisible(true)
+					return
+				}
 				end(result{submitted: true})
 			}
 			return
@@ -141,7 +149,11 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 			return
 		}
 		if b.cfg.Submit.Spawn {
-			spawn(cmd, env, b.dir)
+			if err := spawn(b.cfg.Check, cmd, env, b.dir); err != nil {
+				execErr.SetText(err.Error())
+				execErr.SetVisible(true)
+				return
+			}
 			finish()
 			return
 		}
@@ -150,10 +162,15 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 		// wait on a loop that is waiting on it.
 		setBusy(true)
 		go func() {
-			stdout, stderr, status := runCommand(cmd, env, b.dir)
+			stdout, stderr, status, refused := runCommand(b.cfg.Check, cmd, env, b.dir)
 			coreglib.IdleAdd(func() {
 				setBusy(false)
 				if d.done {
+					return
+				}
+				if refused != nil { // whatever on_error says: nothing ran
+					execErr.SetText(refused.Error())
+					execErr.SetVisible(true)
 					return
 				}
 				d.out.WriteString(stdout)

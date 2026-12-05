@@ -14,6 +14,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"gitlab.com/KopyTKG/spot/internal/match"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 type Config struct {
@@ -40,6 +41,8 @@ type Config struct {
 	Include      []string            // files with more pages and actions
 	Actions      map[string][]Action // named sets, for actions = "name"
 	Files        []string            `toml:"-"` // the files that were included
+	Digests      map[string]string   `toml:"-"` // of each of them: the SHA-256 of what was parsed
+	Check        shell.Check         `toml:"-"` // what lets a command of it start (#56); nil checks nothing
 	Apps         *AppsConfig         // [apps]: the application index and how apps are launched (type = "apps")
 	Sources      []SourceConfig      // [[sources]]: prefixes that hand the launcher's search to a command (see package launcher)
 

@@ -16,6 +16,7 @@ type Job struct {
 	Page   string // a menu: the page asked for
 	Cfg    *config.Config
 	CSS    string // absolute path of the stylesheet, or ""
+	Style  string // the stylesheet as read and checked when the config opened
 	Env    []string
 	Dir    string
 	Back   *config.BackSpec

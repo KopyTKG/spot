@@ -86,7 +86,7 @@ func TestLaunchHandsOverTheTargetAndDoesNotPassItOn(t *testing.T) {
 	out := filepath.Join(dir, "out")
 	r := &Results{Cfg: noFrecency(), nowFunc: time.Now}
 	e := &AppEntry{ID: "x", Exec: `sh -c "echo $1 inherited=$SPOT_TARGET > ` + out + `" sh %f`}
-	r.Launch(e, []string{"PATH=" + os.Getenv("PATH"), targetVar + "=doc.txt"}, dir)
+	r.Launch(nil, e, []string{"PATH=" + os.Getenv("PATH"), targetVar + "=doc.txt"}, dir)
 	var got []byte
 	for i := 0; i < 200 && len(got) == 0; i++ {
 		time.Sleep(10 * time.Millisecond)

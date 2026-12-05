@@ -75,7 +75,7 @@ func entryItem(e config.Entry) config.Item {
 func (s *menuSwitches) run(cmd, value string, done func(stdout, stderr string, status int)) {
 	env := append(slices.Clip(withoutEnv(s.env, "SPOT_BACK")), "SPOT_VALUE="+value)
 	go func() {
-		stdout, stderr, status := runBounded(cmd, env, s.dir, 10*time.Second)
+		stdout, stderr, status := runBounded(s.cfg.Check, cmd, env, s.dir, 10*time.Second)
 		coreglib.IdleAdd(func() {
 			if !s.d.done {
 				done(stdout, stderr, status)

@@ -20,6 +20,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/capture"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/launcher"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 // fill puts shell-quoted values into a command template.
@@ -32,18 +33,21 @@ func fill(tmpl, id, key, value string) string {
 }
 
 // runBounded is runCommand with a time limit; on expiry the whole process group
-// is killed.
-func runBounded(cmd string, env []string, dir string, limit time.Duration) (stdout, stderr string, status int) {
+// is killed. A command the check refused fails with why, as one that could
+// not start: the dialog stays and says so.
+func runBounded(check shell.Check, cmd string, env []string, dir string, limit time.Duration) (stdout, stderr string, status int) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	var so, se capture.Buffer
-	c := exec.CommandContext(ctx, "sh", "-c", cmd)
-	c.Env, c.Dir = env, dir
+	c, err := shell.Command(ctx, check, cmd, env, dir)
+	if err != nil {
+		return "", err.Error() + "\n", 127
+	}
 	c.Stdout, c.Stderr = &so, &se
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
 	c.WaitDelay = 300 * time.Millisecond
-	err := c.Run()
+	err = c.Run()
 	var ee *exec.ExitError
 	switch {
 	case ctx.Err() != nil:
@@ -61,7 +65,7 @@ func runBounded(cmd string, env []string, dir string, limit time.Duration) (stdo
 func (b *builder) command(cmd, value string, limit time.Duration, done func(stdout, stderr string, status int)) {
 	env := append(slices.Clip(b.env), "SPOT_VALUE="+value)
 	go func() {
-		stdout, stderr, status := runBounded(cmd, env, b.dir, limit)
+		stdout, stderr, status := runBounded(b.cfg.Check, cmd, env, b.dir, limit)
 		coreglib.IdleAdd(func() {
 			if !b.d.done {
 				done(stdout, stderr, status)

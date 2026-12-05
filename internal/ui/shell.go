@@ -3,7 +3,6 @@ package ui
 import (
 	"errors"
 	"fmt"
-	"log"
 
 	"github.com/diamondburned/gotk4-layer-shell/pkg/gtk4layershell"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -249,7 +248,7 @@ func (s *Shell) show(j *scheduler.Job) {
 		s.win.SetTitle("spot")
 	}
 	applyKeyboard(&s.win.Window, cfg.Keyboard)
-	s.setStyle(j.CSS)
+	s.setStyle(j.Style)
 	op := cfg.Opacity
 	if op == nil {
 		op = &config.Opacity{}
@@ -262,23 +261,19 @@ func (s *Shell) show(j *scheduler.Job) {
 }
 
 // setStyle swaps the display-wide stylesheet for the one of the dialog being
-// shown. The file is read every time, so theme edits show on the next open.
-func (s *Shell) setStyle(path string) {
+// shown. It was read when the config was opened, each time, so theme edits
+// show on the next open; what is shown is what was checked (#56).
+func (s *Shell) setStyle(css string) {
 	display := gdk.DisplayGetDefault()
 	if s.style != nil {
 		gtk.StyleContextRemoveProviderForDisplay(display, s.style)
 		s.style = nil
 	}
-	if path == "" {
-		return
-	}
-	css, err := readSmall(path, 4<<20)
-	if err != nil {
-		log.Printf("css: %v (continuing without styles)", err)
+	if css == "" {
 		return
 	}
 	s.style = gtk.NewCSSProvider()
-	s.style.LoadFromString(string(css))
+	s.style.LoadFromString(css)
 	gtk.StyleContextAddProviderForDisplay(display, s.style, uint(gtk.STYLE_PROVIDER_PRIORITY_APPLICATION))
 }
 

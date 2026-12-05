@@ -20,6 +20,7 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/capture"
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 const (
@@ -138,16 +139,24 @@ func (p *preview) run(n int, label, value string) {
 	ctx, cancel := context.WithTimeout(context.Background(), p.item.CommandTimeout())
 	p.cancel = cancel
 	env := append(slices.Clip(p.b.env), "SPOT_VALUE="+value, "SPOT_LABEL="+label)
-	cmd, dir := p.item.Preview, p.b.dir
+	cmd, dir, check := p.item.Preview, p.b.dir, p.b.cfg.Check
 	go func() {
 		var out, errOut capture.Buffer
-		c := exec.CommandContext(ctx, "sh", "-c", cmd)
-		c.Env, c.Dir = env, dir
+		c, err := shell.Command(ctx, check, cmd, env, dir)
+		if err != nil {
+			cancel()
+			coreglib.IdleAdd(func() {
+				if !p.b.d.done && n == p.request {
+					p.put(plainText(err.Error()))
+				}
+			})
+			return
+		}
 		c.Stdout, c.Stderr = &out, &errOut
 		c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
 		c.WaitDelay = 300 * time.Millisecond
-		err := c.Run()
+		err = c.Run()
 		timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded)
 		cancel()
 		stdout, stderr := out.String(), errOut.String()

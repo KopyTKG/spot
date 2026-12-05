@@ -53,6 +53,7 @@ func ChildRequest(parent *Job, name string) protocol.Request {
 func Child(req protocol.Request, mods config.ModSource) (*Job, error) {
 	j, err := BuildJob(req, mods)
 	if err != nil {
+		tellRefused(err)
 		return nil, err
 	}
 	if j.Cfg.HasPassword() {

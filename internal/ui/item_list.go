@@ -13,6 +13,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/launcher"
 	"gitlab.com/KopyTKG/spot/internal/match"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 // list is a searchable list: plain, multi-select, collapsible, or the app launcher.
@@ -453,8 +454,11 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 					ctx, cancel := context.WithCancel(context.Background())
 					apps.SrcCancel = cancel
 					go func() {
-						rows, err := launcher.RunSource(ctx, req.Src, req.Query, b.env, b.dir)
+						rows, err := launcher.RunSource(ctx, b.cfg.Check, req.Src, req.Query, b.env, b.dir)
 						coreglib.IdleAdd(func() {
+							if shell.IsRefused(err) && !b.d.done {
+								b.report(err.Error(), 1)
+							}
 							if err != nil || ctx.Err() != nil {
 								return
 							}

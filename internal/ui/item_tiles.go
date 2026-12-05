@@ -87,7 +87,7 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 		}
 		if name := tl.Dialog; name != "" { // picking it opens that, also with Enter
 			flips[i] = func() {
-				openDialog(d, d.path, name, b.env, b.dir, "", func(why string) {
+				openDialog(d, b.cfg.Check, d.path, name, b.env, b.dir, "", func(why string) {
 					if why != "" {
 						b.report(why, 1)
 					}

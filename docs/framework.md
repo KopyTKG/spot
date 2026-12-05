@@ -195,6 +195,26 @@ covers = ["spot-config", "bin", "lib"]
 - **It only guards what `spot` runs.** A keybinding, a bar or a shell that starts a script from `bin/`
   runs it whether it changed or not.
 
+**Decided: check only what will run** (#56). The record keeps each file's SHA-256, so each is checked
+on its own and nothing else of the setup is read again:
+
+- **On open**, `setup.toml`, the config, its includes, its CSS and a `dialog =` config opened from
+  it are each compared with their digest, on the bytes `spot` parsed. No record, a record that does
+  not count (F10), a file that differs, or a file inside the setup the record does not hold: the
+  config does not open, and a notification names the setup and `spot configs diff`.
+- **Before a command**, every place `spot` starts one goes through one function (`internal/shell`;
+  a test keeps it so). The command's first word, if it is a plain one, is resolved as `sh` would
+  (path, `$SPOT_CONFIG_DIR`, `$HOME`, `~`, the `PATH` the command gets, links). If it lands in a
+  covered folder, that file alone is hashed and compared; a covered file with no digest is new and
+  refused, and so is a link in a covered folder or a covered folder that became a link. A refused
+  command does not run, a notification says so, and the dialog stays open.
+- **Not covered:** a first word that is not plain (`VAR=x cmd`, `exec cmd`, `(cmd)`), a program
+  outside the covered folders, and a config with no `setup.toml` above it, unless a folder above it
+  was approved as a setup: taking `setup.toml` away does not turn the check off.
+- **Said at approval and here:** only the file a command names is checked, when it starts. What it
+  runs or sources itself is not, nor is the moment between the check and the start, nor a keybinding
+  or bar that starts a covered script.
+
 ## The manager
 
 **Decided: build it.** A window built into `spot` that shows every mod and setup, what is known about

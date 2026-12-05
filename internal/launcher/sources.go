@@ -9,6 +9,7 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/capture"
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 // Dynamic sources: the launcher (a `type = "apps"` item) can hand the search to a
@@ -102,12 +103,14 @@ func ExpandChosen(tmpl string, rows []sourceRow, query string) (cmd, values, lab
 // command sees the caller's environment plus SPOT_QUERY and SPOT_SOURCE. A
 // non-zero exit is not an error (grep with no match exits 1): what it printed
 // is the answer. Only a cancelled or timed-out run reports one.
-func RunSource(ctx context.Context, s *config.SourceConfig, query string, env []string, dir string) ([]sourceRow, error) {
+func RunSource(ctx context.Context, check shell.Check, s *config.SourceConfig, query string, env []string, dir string) ([]sourceRow, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.RunTimeout())
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "sh", "-c", ExpandSource(s.Exec, sourceRow{}, query))
-	cmd.Env = append(append([]string(nil), env...), "SPOT_QUERY="+query, "SPOT_SOURCE="+s.Name)
-	cmd.Dir = dir
+	cmd, err := shell.Command(ctx, check, ExpandSource(s.Exec, sourceRow{}, query),
+		append(append([]string(nil), env...), "SPOT_QUERY="+query, "SPOT_SOURCE="+s.Name), dir)
+	if err != nil {
+		return nil, err
+	}
 	// Kill the whole process group on cancel / timeout: killing only the shell
 	// leaves its children running with the output pipe open, and Output() would
 	// wait for them.
@@ -116,7 +119,7 @@ func RunSource(ctx context.Context, s *config.SourceConfig, query string, env []
 	cmd.WaitDelay = 300 * time.Millisecond
 	var kept capture.Buffer
 	cmd.Stdout = &kept
-	err := cmd.Run()
+	err = cmd.Run()
 	out := kept.Bytes()
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
