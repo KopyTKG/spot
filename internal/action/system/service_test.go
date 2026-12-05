@@ -221,6 +221,13 @@ func TestAUnitAModCouldChangeIsRefused(t *testing.T) {
 		}
 	}
 
+	// What the last case left (its units' exec lines) must not reach what
+	// follows: the cases run in no set order.
+	leftovers, _ := filepath.Glob(filepath.Join(dir, "bus-*"))
+	for _, f := range append(leftovers, filepath.Join(dir, "show-evil.service")) {
+		os.Remove(f)
+	}
+
 	// The user manager's PATH: every unit's programs find others there. Not
 	// for a stop, which starts nothing.
 	mayWrite(t, mine)
