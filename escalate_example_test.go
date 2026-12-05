@@ -46,7 +46,7 @@ exit 7
 		var out, said strings.Builder
 		c := exec.Command(d+"/escalate", args...)
 		c.Stdin, c.Stdout, c.Stderr = stdin, &out, &said
-		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=en_US.UTF-8", "SUDO_ASKPASS="+d+"/evil", "SUDO_PROMPT=type it here")
+		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=C.UTF-8", "SUDO_ASKPASS="+d+"/evil", "SUDO_PROMPT=type it here")
 		c.Run()
 		return out.String(), said.String(), c.ProcessState.ExitCode()
 	}

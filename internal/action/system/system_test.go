@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -569,7 +570,10 @@ func TestOnlyTheUsersOwnProcesses(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("as root")
 	}
-	if ours(1) {
+	// In a container the user's own process may be pid 1 (CI): then there
+	// is no process of another to try.
+	var st syscall.Stat_t
+	if err := syscall.Stat("/proc/1", &st); err == nil && int(st.Uid) != os.Getuid() && ours(1) {
 		t.Error("pid 1 is taken for the user's")
 	}
 	if !ours(os.Getpid()) {
