@@ -52,6 +52,10 @@ type Permissions struct {
 	Clipboard map[string]string `toml:"clipboard" json:"clipboard,omitempty"`
 	Open      map[string]string `toml:"open" json:"open,omitempty"`
 	Terminal  map[string]string `toml:"terminal" json:"terminal,omitempty"`
+
+	// Root commands (#37): each in full, with typed holes, run as root
+	// through the user's escalator after their password each time.
+	Root []RootEntry `toml:"root" json:"root,omitempty"`
 }
 
 // Kinds are the permissions by their table's name.
@@ -59,7 +63,31 @@ func (p *Permissions) Kinds() map[string]map[string]string {
 	return map[string]map[string]string{"run": p.Run, "read": p.Read, "write": p.Write, "env": p.Env,
 		"setenv": p.Setenv, "net": p.Net, "netlink": p.Netlink, "socket": p.Socket,
 		"hyprland": p.Hyprland, "service": p.Service, "process": p.Process, "notify": p.Notify,
-		"clipboard": p.Clipboard, "open": p.Open, "terminal": p.Terminal}
+		"clipboard": p.Clipboard, "open": p.Open, "terminal": p.Terminal, "root": p.rootKinds()}
+}
+
+// rootKinds are the root commands by their Key, each with its reason. One
+// that does not read is left out: it grants nothing.
+func (p *Permissions) rootKinds() map[string]string {
+	if len(p.Root) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for _, r := range p.Roots() {
+		out[r.Key()] = r.Reason
+	}
+	return out
+}
+
+// Roots are the root commands, as read; those that do not read are left out.
+func (p *Permissions) Roots() []Root {
+	var out []Root
+	for _, e := range p.Root {
+		if r, err := e.Root(); err == nil {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // Manifest is a mod.toml. A parser's needs all of it up to Uses; a provider's
@@ -126,6 +154,9 @@ func explain(err error) error {
 	var bad *toml.DecodeError
 	if errors.As(err, &bad) {
 		line, _ := bad.Position()
+		if strings.Contains(bad.Error(), "cannot store a table in a slice") {
+			return fmt.Errorf("line %d: one table where a list of them belongs: a root command is [[permissions.root]], with two brackets", line)
+		}
 		return fmt.Errorf("line %d: %s", line, strings.TrimPrefix(bad.Error(), "toml: "))
 	}
 	return err
@@ -153,6 +184,9 @@ func parseManifest(data []byte) (Manifest, error) {
 			return m, fmt.Errorf(`input and [returns] belong to a parser: if this is one, add type = "parser"`)
 		}
 		if m.Permissions != nil {
+			if _, err := rootEntries(m.Permissions.Root); err != nil {
+				return m, err
+			}
 			for kind, entries := range m.Permissions.Kinds() {
 				for what, why := range entries {
 					// It is shown, and typed to approve.

@@ -10,7 +10,8 @@
 #   escalate <requester> <reason> -- <program> <arguments...>
 #
 # Its whole job: say who asks, why and for exactly what, ask for the password
-# that time, run that one command, and end with its status.
+# that time, run that one command, and end with its status. The requester is
+# "spot" (approving at a terminal) or a mod's name (its root command).
 #
 # -p above: bash reads no BASH_ENV and takes no functions from the environment.
 set -u
@@ -22,15 +23,34 @@ fi
 requester=$1 reason=$2
 shift 3
 
-# Shown with nothing that could move, hide or reorder text: in the C locale
-# every byte that is not plain printable text is replaced or written out.
-(
+# What is shown, the command first, with nothing that could move, hide or
+# reorder text: in the C locale every byte that is not plain printable text is
+# replaced or written out, and spaces in a row are one.
+said=$(
 	LC_ALL=C
-	printf '\n%s asks for root, to: %s\n\nIt will run, as root:\n ' \
-		"${requester//[![:print:]]/?}" "${reason//[![:print:]]/?}"
+	reason=${reason//[[:space:]]/ }
+	reason=${reason//[![:print:]]/?}
+	while [[ $reason == *'  '* ]]; do reason=${reason//  / }; done
+	printf 'It will run, as root:\n '
 	printf ' %q' "$@"
-	printf '\n\nRefuse by pressing Ctrl+C if you did not ask for this.\n'
-) >&2
+	printf '\n\nAsked by %s, to: %s\n' "${requester//[![:print:]]/?}" "$reason"
+)
 
-# -k: the password every time, whatever sudo remembers.
-exec /usr/bin/sudo -k -- "$@"
+if [[ -t 0 ]]; then
+	# At a terminal: said there, and the password typed there. Nothing the
+	# caller set chooses another way to ask.
+	unset SUDO_ASKPASS SUDO_PROMPT
+	printf '\n%s\n\nRefuse by pressing Ctrl+C if you did not ask for this.\n' "$said" >&2
+	# -k: the password every time, whatever sudo remembers.
+	exec /usr/bin/sudo -k -- "$@"
+fi
+
+# No terminal (a mod's root command, asked by spot's daemon): the password is
+# asked in spot's popup, in the middle of the screen, which shows the same. Its
+# program is fixed here, never the SUDO_ASKPASS the caller set. sudo runs it as
+# you and reads the password from it: the password goes to sudo alone.
+#
+# sudo reads % in a prompt as its own escapes (%u, %h...): each is doubled.
+prompt="$said"$'\nYour password, if you asked for this:'
+export SUDO_ASKPASS=/usr/lib/spot/spot-askpass
+exec /usr/bin/sudo -k -A -p "${prompt//[%]/%%}" -- "$@"

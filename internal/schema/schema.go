@@ -57,9 +57,24 @@ func key(f reflect.StructField) string {
 	return name
 }
 
-var actionCall = reflect.TypeOf(config.ActionCall{})
+var (
+	actionCall = reflect.TypeOf(config.ActionCall{})
+	rootEntry  = reflect.TypeOf(mod.RootEntry{})
+)
 
 func (g *generator) value(t reflect.Type) object {
+	if t == rootEntry {
+		// name, command and reason; every other key is a hole of the
+		// command, its type or the values allowed (docs/modding.md).
+		hole := object{"description": "A hole of the command, {name} in a word: \"port\" (1 to 65535), \"int\" (0 and up), \"name\" (a plain name), or a list of the values allowed.",
+			"oneOf": []any{object{"type": "string", "enum": []any{mod.HolePort, mod.HoleInt, mod.HoleName}}, object{"type": "array", "items": object{"type": "string"}, "minItems": 1}}}
+		return object{"type": "object", "required": []any{"name", "command", "reason"}, "additionalProperties": hole,
+			"properties": object{
+				"name":    object{"type": "string", "description": "What the mod asks for it by: spot.act(\"root.run\", { name = ... }). Small letters, digits, - and _."},
+				"command": object{"type": "array", "items": object{"type": "string"}, "minItems": 1, "description": "The command, word by word, the program first by its full path: [\"/usr/bin/ufw\", \"delete\", \"allow\", \"{port}/{proto}\"]. No shell reads it."},
+				"reason":  object{"type": "string", "description": "Why it needs root for this: shown at approval and in the password popup."},
+			}}
+	}
 	if t == actionCall {
 		// do names the action; the rest are its arguments, which differ by
 		// action (docs/modding.md) and are checked when the config opens.

@@ -8,11 +8,13 @@ import (
 	"strings"
 
 	_ "gitlab.com/KopyTKG/spot/internal/action/all" // every kind of built-in action (#36)
+	"gitlab.com/KopyTKG/spot/internal/askpass"
 	"gitlab.com/KopyTKG/spot/internal/client"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/daemon"
 	"gitlab.com/KopyTKG/spot/internal/notify"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"gitlab.com/KopyTKG/spot/internal/ui"
 )
 
 // version is set at build time: -ldflags "-X main.version=0.2.0".
@@ -110,6 +112,16 @@ func usageError(format string, args ...any) {
 func main() {
 	protocol.Version = version
 
+	// Run by sudo -A from the escalator, by the name it is linked as: the
+	// password popup of a root command (#37).
+	if filepath.Base(os.Args[0]) == askpass.Name {
+		// spot's own look, which no stylesheet or theme of the user's
+		// changes: one a mod wrote could hide what runs as root.
+		os.Unsetenv("GTK_THEME")
+		ui.Guard()
+		askpass.Show = daemon.RunOneshot
+		os.Exit(askpass.Run(os.Args[1:], os.Environ(), os.Stdout, os.Stderr))
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "get" || os.Args[1] == "call" || os.Args[1] == "watch") {
 		os.Exit(askMod(os.Args[1], os.Args[2:]))
 	}

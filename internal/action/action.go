@@ -10,8 +10,10 @@
 // program, evaluates text or sends keys (F3); Register refuses a Spec that
 // would.
 //
-// The kinds (hyprland.*, service, process, notify, clipboard, open, terminal)
-// register themselves from packages of their own. This one does nothing.
+// The kinds (hyprland.*, service, process, notify, clipboard, open, terminal,
+// root) register themselves from packages of their own. This one does
+// nothing. A root command (#37) is no arbitrary program either: it is the one
+// listed in full in the approval, its holes filled with checked values.
 package action
 
 import (
@@ -108,7 +110,12 @@ type Spec struct {
 	// is read or done: a unit's type, a temperature's gap. Its error is said
 	// after the action's name.
 	Static func(values map[string]any) error
-	// ModsOnly, when set, is why a config cannot name it: its error.
+	// More, when set, are the parameters the entry that granted it adds: the
+	// holes of a root command (#37). Each is typed and bounded as any other;
+	// an argument neither Params nor More names is refused. It needs Target.
+	More func(entry string) ([]Param, error)
+	// ModsOnly, when set, refuses it to a config, saying this: why a config
+	// cannot name it.
 	ModsOnly string
 }
 
@@ -235,6 +242,9 @@ func (s Spec) valid() error {
 			}
 		}
 	}
+	if s.More != nil && s.Target == "" {
+		return errors.New("More is of an entry: it needs a target")
+	}
 	return nil
 }
 
@@ -287,28 +297,21 @@ func Check(req Request, from Asker) (Checked, error) {
 	if from.Config && s.ModsOnly != "" {
 		return Checked{}, fmt.Errorf("%s: %s", s.Do, s.ModsOnly)
 	}
-	values := map[string]any{}
+	named := func(params []Param) func(string) bool {
+		return func(name string) bool {
+			return slices.ContainsFunc(params, func(p Param) bool { return p.Name == name })
+		}
+	}
 	for name := range req.Args {
-		if !slices.ContainsFunc(s.Params, func(p Param) bool { return p.Name == name }) {
+		// The entry's own are known once it is: until then, only that one
+		// of them is there.
+		if !named(s.Params)(name) && s.More == nil {
 			return Checked{}, fmt.Errorf("%s: no parameter %q", s.Do, visibleName(name))
 		}
 	}
-	for _, p := range s.Params {
-		raw, ok := req.Args[p.Name]
-		if !ok || raw == nil {
-			if !p.Optional {
-				return Checked{}, fmt.Errorf("%s: %s is needed", s.Do, p.Name)
-			}
-			continue
-		}
-		v, err := p.value(raw)
-		if err != nil {
-			return Checked{}, fmt.Errorf("%s: %s: %w", s.Do, p.Name, err)
-		}
-		if p.Name == s.Target && s.FoldTarget {
-			v = strings.ToLower(v.(string))
-		}
-		values[p.Name] = v
+	values := map[string]any{}
+	if err := s.values(s.Params, req.Args, values); err != nil {
+		return Checked{}, err
 	}
 	for _, g := range s.OneOf {
 		n := 0
@@ -366,7 +369,53 @@ func Check(req Request, from Asker) (Checked, error) {
 			entry = t
 		}
 	}
+	all := s.Params
+	if s.More != nil {
+		if entry == "" {
+			return Checked{}, fmt.Errorf("%s: no entry that grants it", s.Do)
+		}
+		more, err := s.More(entry)
+		if err != nil {
+			return Checked{}, fmt.Errorf("%s: %w", s.Do, err)
+		}
+		for _, p := range more {
+			if named(s.Params)(p.Name) {
+				return Checked{}, fmt.Errorf("%s: the entry's %s is one of its own parameters", s.Do, p.Name)
+			}
+		}
+		if err := s.values(more, req.Args, values); err != nil {
+			return Checked{}, err
+		}
+		all = append(slices.Clip(all), more...)
+	}
+	for name := range req.Args {
+		if !named(all)(name) {
+			return Checked{}, fmt.Errorf("%s: no parameter %q", s.Do, visibleName(name))
+		}
+	}
 	return Checked{Spec: s, Values: values, Asker: from, Entry: entry}, nil
+}
+
+// values checks the arguments params name, putting each in out.
+func (s *Spec) values(params []Param, args map[string]any, out map[string]any) error {
+	for _, p := range params {
+		raw, ok := args[p.Name]
+		if !ok || raw == nil {
+			if !p.Optional {
+				return fmt.Errorf("%s: %s is needed", s.Do, p.Name)
+			}
+			continue
+		}
+		v, err := p.value(raw)
+		if err != nil {
+			return fmt.Errorf("%s: %s: %w", s.Do, p.Name, err)
+		}
+		if p.Name == s.Target && s.FoldTarget {
+			v = strings.ToLower(v.(string))
+		}
+		out[p.Name] = v
+	}
+	return nil
 }
 
 // Do checks req and does it.

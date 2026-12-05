@@ -29,6 +29,9 @@ package() {
   install -Dm755 "$srcdir/spot-mod-host-linux-x64-$pkgver" "$pkgdir/usr/bin/spot-mod-host"
   # Runs as root, through your own /etc/spot/escalate: where spot looks for it.
   install -Dm755 "$srcdir/spot-approve-linux-x64-$pkgver" "$pkgdir/usr/lib/spot/spot-approve"
+  # The password popup of root commands: spot itself, by the name sudo -A
+  # runs it as from the escalator (SUDO_ASKPASS, fixed in the script).
+  ln -s /usr/bin/spot "$pkgdir/usr/lib/spot/spot-askpass"
   cd "$srcdir/spot-$pkgver"
   # An example only: installing an escalator is your own act.
   install -Dm755 packaging/escalate.example "$pkgdir/usr/share/spot/escalate.example"

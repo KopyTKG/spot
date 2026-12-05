@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/action/root"
 	"gitlab.com/KopyTKG/spot/internal/action/system"
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
@@ -137,6 +138,7 @@ func New(store approval.Store, host, runtime string) (*Manager, error) {
 	}
 	m := &Manager{store: store, host: host, empty: empty, mods: map[string]*provider{}, done: make(chan struct{})}
 	SetActions(store)
+	root.Ended = m.rootEnded
 	m.Notify = func(title, body string) {
 		conf, err := config.ModsConfig(store.Config)
 		if err != nil {
@@ -537,11 +539,33 @@ func (m *Manager) Get(full string) (result json.RawMessage, warning string, err 
 	return m.value(p, item)
 }
 
+// RootEnded is the request spot makes of a mod when one of its root commands
+// ends (#37): its arguments are root.End.Args. No one else may make it.
+const RootEnded = "root_ended"
+
+// rootEnded tells the mod how its root command ended, if it handles
+// root_ended; a mod that does not is not at fault.
+func (m *Manager) rootEnded(name string, e root.End) {
+	p, err := m.provider(name)
+	if err != nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if m.ready(p) != nil {
+		return
+	}
+	m.ask(p, "request "+RootEnded, func(h *modhost.Host) (channel.Reply, error) { return h.Call(RootEnded, e.Args()) })
+}
+
 // Call runs a request.
 func (m *Manager) Call(full string, args []string) (json.RawMessage, error) {
 	name, item, err := Split(full)
 	if err != nil {
 		return nil, err
+	}
+	if item == RootEnded {
+		return nil, fmt.Errorf("%s: only spot makes this request, when a root command of the mod ends", full)
 	}
 	p, err := m.provider(name)
 	if err != nil {
@@ -817,7 +841,7 @@ func (m *Manager) record(name string, r channel.Reply) {
 }
 
 // actionTables are the permissions tables that grant built-in actions (#36).
-var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal"}
+var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal", "root"}
 
 // Asker is who a provider is when it asks for a built-in action: what its
 // approval record grants, read by the daemon (F1). Nothing its host says
@@ -968,6 +992,10 @@ func before011(name string) error {
 func SetActions(store approval.Store) {
 	system.Getenv = store.Getenv
 	system.Writable = func() ([]string, error) { return Writable(store) }
+	// Every root command, with its words in full, and how it ended (#37, F9).
+	root.Audit = func(mod, kind, what string) {
+		keep(AuditPath(store, mod), []string{fmt.Sprintf("%-8s %s", kind, strconv.Quote(what))})
+	}
 }
 
 // Unknown makes those actions refuse: what mods may write cannot be told.

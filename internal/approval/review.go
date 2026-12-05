@@ -53,6 +53,8 @@ func danger(kind, what string) string {
 			return "a variable like this can make a program load or run something else"
 		}
 	// Built-in actions (#36): what spot does for it.
+	case "root":
+		return rootDanger(what)
 	case "terminal":
 		return "runs this command in your terminal, outside the sandbox"
 	case "open":
@@ -76,7 +78,7 @@ func danger(kind, what string) string {
 	return ""
 }
 
-var kinds = []string{"terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "env", "setenv",
+var kinds = []string{"root", "terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "env", "setenv",
 	"service", "process", "hyprland", "notify"}
 
 // Items are the permissions of m: what is new first, then what is dangerous.
@@ -200,7 +202,11 @@ func Review(w io.Writer, m *Mod, old *Record) []Item {
 		if i.New {
 			mark = "NEW"
 		}
-		fmt.Fprintf(w, "  %s  %-7s %s", mark, i.Kind, scan.Quote(i.What))
+		if r, err := mod.ParseKey(i.What); i.Kind == "root" && err == nil {
+			fmt.Fprintf(w, "  %s  %-7s %s", mark, i.Kind, RootCommand(r, "                 "))
+		} else {
+			fmt.Fprintf(w, "  %s  %-7s %s", mark, i.Kind, scan.Quote(i.What))
+		}
 		if i.Danger != "" {
 			fmt.Fprintf(w, "\n                 !! DANGER: %s", i.Danger)
 		}

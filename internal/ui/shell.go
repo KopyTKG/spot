@@ -58,6 +58,10 @@ func (s *Shell) Init() {
 	win := gtk.NewApplicationWindow(s.app)
 	s.win = win
 	win.AddCSSClass("spot-window")
+	if guarded {
+		guardBuiltIn()
+		win.AddCSSClass("spot-guarded")
+	}
 	gtk4layershell.InitForWindow(&win.Window)
 	gtk4layershell.SetLayer(&win.Window, gtk4layershell.LayerShellLayerTop)
 	gtk4layershell.SetNamespace(&win.Window, "spot")

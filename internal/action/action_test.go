@@ -122,6 +122,51 @@ func TestANamedEntry(t *testing.T) {
 	Register(Spec{Do: "x.y", Kind: "x", Grant: "y", Named: func(string) string { return "" }}, nil)
 }
 
+// An entry may add parameters of its own (a root command's holes, #37): each
+// typed and checked, and nothing else let through; a Spec may be for mods
+// alone.
+func TestAnEntryAddsParameters(t *testing.T) {
+	Register(Spec{Do: "testmore.run", Kind: "testmore", Target: "name", ModsOnly: "for mods",
+		Named: func(e string) string { n, _, _ := strings.Cut(e, ":"); return n },
+		More: func(e string) ([]Param, error) {
+			switch _, p, _ := strings.Cut(e, ":"); p {
+			case "n":
+				return []Param{{Name: "n", Type: Int, Min: 1, Max: 9}}, nil
+			case "name":
+				return []Param{{Name: "name", Type: Int}}, nil
+			}
+			return nil, nil
+		},
+		Params: []Param{{Name: "name", Type: Name}}},
+		func(_ context.Context, c Checked) (any, error) { return c.Values, nil })
+	from := Asker{Mod: "m", Grants: map[string]map[string]string{"testmore": {"a:n": "why", "b:": "why", "c:name": "why"}}}
+	run := func(args map[string]any) (any, error) {
+		return Do(context.Background(), Request{Do: "testmore.run", Args: args}, from)
+	}
+	if v, err := run(map[string]any{"name": "a", "n": 3.0}); err != nil || v.(map[string]any)["n"] != int64(3) {
+		t.Errorf("%v %v", v, err)
+	}
+	if _, err := run(map[string]any{"name": "b"}); err != nil {
+		t.Error(err)
+	}
+	for _, bad := range []map[string]any{
+		{"name": "a"}, {"name": "a", "n": 10}, {"name": "a", "n": 3, "m": 1}, {"name": "b", "n": 3}, {"name": "c"}, {"name": "d", "n": 3},
+	} {
+		if v, err := run(bad); err == nil {
+			t.Errorf("%v: %v", bad, v)
+		}
+	}
+	if _, err := Check(Request{Do: "testmore.run", Args: map[string]any{"name": "a", "n": 3}}, Asker{Config: true}); err == nil || !strings.Contains(err.Error(), "for mods") {
+		t.Errorf("a config: %v", err)
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("More with no target registered")
+		}
+	}()
+	Register(Spec{Do: "x.y", Kind: "x", Grant: "y", More: func(string) ([]Param, error) { return nil, nil }}, nil)
+}
+
 // No action is named, nor has a parameter, for running, evaluating or
 // sending keys (F3); every Spec is checked when it is registered.
 func TestNoActionRunsEvaluatesOrSendsKeys(t *testing.T) {

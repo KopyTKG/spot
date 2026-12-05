@@ -45,7 +45,7 @@ func TestWhatSpotConfigsEditTakes(t *testing.T) {
 // arguments as ever.
 func TestEditingModeIsAskedOfTheWriter(t *testing.T) {
 	d := fakeEscalator(t)
-	if err := escalate("turn on editing mode", "edit-setup", "/home/u/setup", "45"); err != nil {
+	if err := escalateWriter("turn on editing mode", "edit-setup", "/home/u/setup", "45"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := os.ReadFile(d + "/args")

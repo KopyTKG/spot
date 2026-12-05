@@ -167,7 +167,7 @@ func editSetup(s approval.Store, folder string, long time.Duration) int {
 	}
 	minutes := int(long.Minutes())
 	fmt.Printf("%s: editing mode for %d minutes. Root's writer now says what that means: accept there.\n\n", approval.Line(folder), minutes)
-	if err := escalate(fmt.Sprintf("turn on editing mode of the setup %s for %d minutes", folder, minutes), "edit-setup", folder, strconv.Itoa(minutes)); err != nil {
+	if err := escalateWriter(fmt.Sprintf("turn on editing mode of the setup %s for %d minutes", folder, minutes), "edit-setup", folder, strconv.Itoa(minutes)); err != nil {
 		return modsError("editing mode of %s was not turned on", approval.Line(folder))
 	}
 	// The escalator is yours to write: what it says is checked.
@@ -185,7 +185,7 @@ func stopEditing(s approval.Store, folder string) int {
 	if !s.EditingRecorded(folder) {
 		return modsError("editing mode of %s is not on", approval.Line(folder))
 	}
-	if err := escalate("end editing mode of the setup "+folder, "stop-editing", folder); err != nil {
+	if err := escalateWriter("end editing mode of the setup "+folder, "stop-editing", folder); err != nil {
 		var left *exec.ExitError
 		if !errors.As(err, &left) {
 			return modsError("%v", err)
@@ -286,7 +286,7 @@ func allowSetup(s approval.Store, folder string) int {
 	}
 	fmt.Printf("%s: %d files in %d covered folders, %d commands (%d not covered, %d not checked), %d actions%s.\nRoot's writer now reads the files itself and shows them: read and approve there.\n\n",
 		approval.Line(x.Folder), len(x.Files), len(x.Covers), len(x.Commands), n[commands.NotCovered], n[commands.Unchecked], len(x.Actions), changed)
-	if err := escalate("approve the setup "+x.Folder, "setup", x.Folder); err != nil {
+	if err := escalateWriter("approve the setup "+x.Folder, "setup", x.Folder); err != nil {
 		return modsError("%s was not approved", approval.Line(x.Folder))
 	}
 	// The escalator is yours to write: what it says is checked.
@@ -302,7 +302,7 @@ func revokeSetup(s approval.Store, folder string) int {
 	if !s.SetupRecorded(folder) {
 		return modsError("%s was not approved", approval.Line(folder))
 	}
-	if err := escalate("revoke the setup "+folder, "revoke-setup", folder); err != nil {
+	if err := escalateWriter("revoke the setup "+folder, "revoke-setup", folder); err != nil {
 		var left *exec.ExitError
 		if !errors.As(err, &left) {
 			return modsError("%v", err)
