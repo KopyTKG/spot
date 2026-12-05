@@ -106,3 +106,31 @@ func TestAWindowAddressTooLong(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A window's opaque is read as getprop says it, 1 or true, 0 or false; an
+// answer that is neither is an error, and nothing is changed. An older
+// Hyprland's fullscreen, true or false, is read as a mode (#67).
+func TestOpaqueIsReadBack(t *testing.T) {
+	f := newFake(t)
+	f.replies["/getprop address:0x5647c577c110 opaque"] = "true"
+	if v, err := do("hyprland.window.opaque", A{"state": "toggle"}); err != nil || v != "off" {
+		t.Errorf("%v %v", v, err)
+	}
+	f = newFake(t)
+	f.replies["/getprop address:0x5647c577c110 opaque"] = "prop not found"
+	if _, err := do("hyprland.window.opaque", A{"state": "toggle"}); err == nil || !strings.Contains(err.Error(), "prop not found") {
+		t.Error(err)
+	}
+	if got := changes(f.got()); len(got) != 1 || !strings.HasPrefix(got[0], "/getprop") {
+		t.Errorf("sent %q", got)
+	}
+	f = newFake(t)
+	f.replies["j/clients"] = `[{"address":"0x1","fullscreen":true},{"address":"0x2","fullscreen":false}]`
+	v, err := do("hyprland.read.clients", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cs := v.([]any); cs[0].(map[string]any)["fullscreen"] != int64(2) || cs[1].(map[string]any)["fullscreen"] != int64(0) {
+		t.Errorf("%v", v)
+	}
+}

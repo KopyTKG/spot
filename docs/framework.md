@@ -111,10 +111,11 @@ directly; spot runs no `hyprctl`.
 |---|---|
 | toggle gaps | `hyprland.look`: `gaps` set, or toggle between two values; in 0–50, out 0–100 |
 | toggle transparency | `hyprland.look`: `opacity` active and inactive, 0.1–1, set or toggle |
+| toggle a window's transparency | `hyprland.window`: `opaque` on, off or toggle (#67) |
 | toggle workspace layout | `hyprland.look`: `layout` of the active workspace, one of the layouts Hyprland has |
 | nightlight | `hyprland.look`: `nightlight` 1000–20000 K or off (through `hyprsunset`); `process` for it |
 | window pop | `hyprland.window`: `float`, `pin`, `size` and `move` in pixels within the monitor |
-| close all windows, killactive | `hyprland.window`: `close`, the active one or by address from read |
+| close all windows, killactive | `hyprland.window`: `close`, the active one or by address from read; `hyprland.read.clients` lists every window (#67) |
 | monitor scale cycle | `hyprland.monitor`: `scale` 0.5–4, or the next of a list in the config |
 | internal monitor dpms | `hyprland.monitor`: `dpms` on, off or toggle |
 | display layout | `hyprland.monitor`: `set` output, mode, position, scale, transform, vrr, mirror, disabled; saving it stays a script |

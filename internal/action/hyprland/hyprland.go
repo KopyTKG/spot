@@ -98,6 +98,7 @@ func specs() []def {
 	return []def{
 		read("hyprland.read.monitors", "monitors: name, mode, modes, scale, transform, position, enabled, dpms, focused, vrr, mirror", readMonitors),
 		read("hyprland.read.window", "the active window: address, class, title (private: what you are looking at), floating, pinned", readWindow),
+		read("hyprland.read.clients", "every window: address, class, title (private: what you are looking at), workspace, floating, pinned, fullscreen", readClients),
 		read("hyprland.read.workspaces", "workspaces: id, name, monitor, layout, which is active", readWorkspaces),
 		read("hyprland.read.devices", "keyboards with their layouts, and touchpads", readDevices),
 		read("hyprland.read.look", "gaps (in, out), opacity (active, inactive) and the nightlight (hyprsunset's temperature, 0 for off; left out when it is not running)", readLook),
@@ -116,6 +117,8 @@ func specs() []def {
 				{Name: "y", Type: action.Int, Min: 0, Max: 16384}}}, locked(doMove)},
 		{action.Spec{Do: "hyprland.window.close", Kind: Kind, Grant: "window", About: "close a window, as its close button does",
 			Params: []action.Param{win}}, locked(doClose)},
+		{action.Spec{Do: "hyprland.window.opaque", Kind: Kind, Grant: "window", About: "make a window opaque, whatever the opacity of windows, or not; a toggle reads it first",
+			Params: []action.Param{win, state}}, locked(doOpaque)},
 
 		{action.Spec{Do: "hyprland.monitor.scale", Kind: Kind, Grant: "monitor", About: "a monitor's scale, or the next of a list; what Hyprland made it, read back",
 			OneOf: setOrToggle, Params: []action.Param{mon,
@@ -200,6 +203,19 @@ func readWindow(ctx context.Context) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"address": w.Address, "class": w.Class, "title": w.Title, "floating": w.Floating, "pinned": w.Pinned}, nil
+}
+
+func readClients(ctx context.Context) (any, error) {
+	ws, err := clients(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []any{}
+	for _, w := range ws {
+		out = append(out, map[string]any{"address": w.Address, "class": w.Class, "title": w.Title, "workspace": w.Workspace.ID,
+			"floating": w.Floating, "pinned": w.Pinned, "fullscreen": int64(w.Fullscreen)})
+	}
+	return out, nil
 }
 
 func readWorkspaces(ctx context.Context) (any, error) {
@@ -360,6 +376,40 @@ func doClose(ctx context.Context, c action.Checked) (any, error) {
 		return nil, err
 	}
 	return nil, done(request(ctx, "/dispatch hl.dsp.window.close({ window = "+str("address:"+w.Address)+" })"))
+}
+
+// opaque is whether a window is opaque now, as getprop says it.
+func opaque(ctx context.Context, w window) (bool, error) {
+	reply, err := request(ctx, "/getprop "+"address:"+w.Address+" opaque")
+	if err != nil {
+		return false, err
+	}
+	switch strings.TrimSpace(reply) {
+	case "1", "true":
+		return true, nil
+	case "0", "false":
+		return false, nil
+	}
+	return false, fmt.Errorf("hyprland: %s", shown(luaWhere.ReplaceAllString(strings.TrimSpace(reply), "")))
+}
+
+func doOpaque(ctx context.Context, c action.Checked) (any, error) {
+	w, err := target(ctx, address(c))
+	if err != nil {
+		return nil, err
+	}
+	var now bool
+	if c.Values["state"] == "toggle" {
+		if now, err = opaque(ctx, w); err != nil {
+			return nil, err
+		}
+	}
+	on := want(c, now)
+	value := `"0"`
+	if on {
+		value = `"1"`
+	}
+	return onOff(on), done(request(ctx, "/dispatch hl.dsp.window.set_prop({ window = "+str("address:"+w.Address)+", prop = \"opaque\", value = "+value+" })"))
 }
 
 // ---- monitor

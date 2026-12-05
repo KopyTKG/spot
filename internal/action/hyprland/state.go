@@ -72,6 +72,28 @@ type window struct {
 	Workspace struct {
 		ID int64 `json:"id"`
 	} `json:"workspace"`
+	Fullscreen fullscreen `json:"fullscreen"`
+}
+
+// fullscreen is a window's fullscreen mode: 0 none, 1 maximized, 2
+// fullscreen, 3 both, as Hyprland 0.57 says it; an older Hyprland's true is 2.
+type fullscreen int64
+
+func (f *fullscreen) UnmarshalJSON(b []byte) error {
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	switch v := v.(type) {
+	case bool:
+		*f = 0
+		if v {
+			*f = 2
+		}
+	case float64:
+		*f = fullscreen(v)
+	}
+	return nil
 }
 
 type workspace struct {
