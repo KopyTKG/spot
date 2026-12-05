@@ -90,8 +90,14 @@ var name = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 // spot, and spot- or spot_ first, are spot's own: a notification of a mod is
 // begun with its name, and must not read as spot's (#36).
 func ValidName(s string) bool {
-	return len(s) <= 64 && name.MatchString(s) && s != "spot" && !strings.HasPrefix(s, "spot-") && !strings.HasPrefix(s, "spot_")
+	return RecordName(s) && s != "spot" && !strings.HasPrefix(s, "spot-") && !strings.HasPrefix(s, "spot_")
 }
+
+// RecordName reports whether s can name an approval record: a mod's name,
+// or one that could name a mod before spot's own were kept from them. Such a
+// record is read (what it let a mod write still counts) and can be revoked,
+// but no mod of that name is loaded or approved.
+func RecordName(s string) bool { return len(s) <= 64 && name.MatchString(s) }
 
 var fieldTypes = []string{"string", "number", "boolean", "list", "map"}
 

@@ -18,6 +18,23 @@ import (
 // SystemPath is where a program given by bare name is found (S10).
 const SystemPath = "/usr/bin"
 
+// SystemPATH is the PATH of a program spot starts outside the sandbox that
+// finds others by name, as xdg-open and xdg-terminal-exec do: system folders
+// only, never one of the user's, where anything able to write there could
+// have put a program of that name (#36).
+const SystemPATH = "/usr/local/sbin:/usr/local/bin:/usr/bin:/var/lib/flatpak/exports/bin"
+
+// SystemEnv is env with its PATH, every one of them, replaced by SystemPATH.
+func SystemEnv(env []string) []string {
+	out := make([]string, 0, len(env)+1)
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "PATH=") {
+			out = append(out, kv)
+		}
+	}
+	return append(out, "PATH="+SystemPATH)
+}
+
 // MinABI is the oldest Landlock the sandbox is tested on. Older: no mod runs.
 const MinABI = 11
 

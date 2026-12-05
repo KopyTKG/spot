@@ -1,12 +1,15 @@
 package system
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,20 +20,25 @@ import (
 
 // service: start, stop and restart a user service, and the state of any user
 // unit, each named in [permissions.service]. Through /usr/bin/systemctl
-// --user, the unit one word after "--": spot has no D-Bus client of its own.
+// --user, the unit one word after "--"; what a unit runs is read exactly, word
+// by word, with /usr/bin/busctl.
 //
 // The trap: a unit runs what its files say, and starts and stops others.
 // Only a .service is started, stopped or restarted (a timer, socket, path or
-// target is all about starting others), and only when no mod could change
-// what that does: spot follows the units it pulls in, or stops along with it,
-// and refuses when, for any of them, a mod may write
+// target is all about starting others), never one of spot's own, and only when
+// no mod could change what that does: spot follows the units it starts, stops
+// along (a conflict, a unit no longer needed), or that start when it ends, and
+// refuses when, for any of them, a mod may write
 //   - its file, a drop-in, an environment file or its working folder;
 //   - a program of one of its Exec lines, or a file one of their words names;
+//   - a folder of the PATH its programs find others on (the user manager's,
+//     its environment files' and its own), or of LD_PRELOAD and
+//     LD_LIBRARY_PATH;
 //   - or any folder systemd reads user units, drop-ins and their environment
 //     from, or a folder above one (a new drop-in changes a unit at the next
 //     reload).
 //
-// Reading the state is never refused.
+// Best effort, as all of Writable is. Reading the state is never refused.
 func init() {
 	unit := action.Param{Name: "unit", Type: action.Name, About: "the unit, as listed in [permissions.service]"}
 	for _, verb := range []string{"start", "stop", "restart"} {
@@ -64,29 +72,32 @@ const serviceTimeout = 30 * time.Second
 // and those it pulls in or stops along: past it, it is refused.
 const maxUnits = 64
 
-// execProps are the properties that name what a unit runs.
-var execProps = []string{"ExecCondition", "ExecStartPre", "ExecStart", "ExecStartPost", "ExecReload", "ExecStopPre", "ExecStop", "ExecStopPost"}
-
-// Units a unit starts when it starts, and that start when it ends; units
-// that stop when it stops. Only what is not running already is started; only
-// what runs is stopped.
+// Units a unit starts when it starts, and that it stops (conflicts); units
+// that start when it ends; units that stop when it stops. Only what is not
+// running already is started; only what runs is stopped.
 var (
-	startsProps = []string{"Requires", "Requisite", "Wants", "BindsTo", "Upholds", "Triggers", "PropagatesReloadTo"}
-	thenProps   = []string{"OnFailure", "OnSuccess"}
-	stopsProps  = []string{"RequiredBy", "BoundBy", "ConsistsOf", "PropagatesStopTo", "UpheldBy"}
+	startsProps   = []string{"Requires", "Requisite", "Wants", "BindsTo", "Upholds", "Triggers", "PropagatesReloadTo"}
+	conflictProps = []string{"Conflicts", "ConflictedBy"}
+	thenProps     = []string{"OnFailure", "OnSuccess"}
+	stopsProps    = []string{"RequiredBy", "BoundBy", "ConsistsOf", "PropagatesStopTo", "UpheldBy"}
 )
 
-// execPath and execArgv are a program and its words in systemctl's
-// rendering of an Exec line: "{ path=/usr/bin/x ; argv[]=/usr/bin/x -a ; … }".
-var (
-	execPath = regexp.MustCompile(`(?:^|[{ ])path=([^ ;]+)`)
-	execArgv = regexp.MustCompile(`argv\[\]=([^;]*)`)
-)
+// execProps are the Exec lines of a unit, by its type: the D-Bus interface
+// that has them, and their names.
+var execProps = map[string][]string{
+	"service": {"Service", "ExecCondition", "ExecStartPre", "ExecStart", "ExecStartPost", "ExecReload", "ExecStop", "ExecStopPost"},
+	"socket":  {"Socket", "ExecStartPre", "ExecStartPost", "ExecStopPre", "ExecStopPost"},
+	"mount":   {"Mount", "ExecMount", "ExecUnmount", "ExecRemount"},
+	"swap":    {"Swap", "ExecActivate", "ExecDeactivate"},
+}
 
 // show is what systemctl says of each unit, in turn.
 func show(ctx context.Context, units ...string) ([]map[string]string, error) {
-	props := []string{"Id", "LoadState", "ActiveState", "FragmentPath", "DropInPaths", "EnvironmentFiles", "WorkingDirectory"}
-	props = append(append(append(append(props, execProps...), startsProps...), thenProps...), stopsProps...)
+	props := []string{"Id", "LoadState", "ActiveState", "StopWhenUnneeded", "FragmentPath", "DropInPaths",
+		"EnvironmentFiles", "Environment", "ExecSearchPath", "WorkingDirectory"}
+	for _, l := range [][]string{startsProps, conflictProps, thenProps, stopsProps} {
+		props = append(props, l...)
+	}
 	ctx, cancel := context.WithTimeout(ctx, serviceTimeout)
 	defer cancel()
 	var out, errOut bounded
@@ -118,8 +129,8 @@ func show(ctx context.Context, units ...string) ([]map[string]string, error) {
 	return blocks, nil
 }
 
-// unitList are the units a property names: words, quoted when escaped.
-func unitList(v string) []string {
+// words are what a property lists: words, quoted when escaped.
+func words(v string) []string {
 	var out []string
 	for _, w := range strings.Fields(v) {
 		if strings.HasPrefix(w, `"`) {
@@ -129,53 +140,116 @@ func unitList(v string) []string {
 			}
 			w = u
 		}
-		if w != "" && !strings.HasPrefix(w, "-") {
+		if w != "" {
 			out = append(out, w)
 		}
 	}
 	return out
 }
 
+// spotsUnit is whether a unit is spot's own: spot.service, spot-….
+func spotsUnit(u string) bool {
+	if i := strings.LastIndexByte(u, '.'); i > 0 {
+		u = u[:i]
+	}
+	return spots(u)
+}
+
+// How a unit is touched: started, stopped, or stopped if it is no longer
+// needed (StopWhenUnneeded) once what needed it stops.
+type touch int
+
+const (
+	starting touch = iota
+	stopping
+	unneeded
+)
+
 // touched are the units verb on unit starts or stops: unit first, then those
 // it pulls in or stops along, each once, until none is new.
 func touched(ctx context.Context, verb, unit string) ([]map[string]string, error) {
-	start, stop := verb != "stop", verb != "start"
-	seen := map[string]bool{unit: true}
+	type item struct {
+		name string
+		how  touch
+	}
+	var next []item
+	if verb != "stop" {
+		next = append(next, item{unit, starting})
+	}
+	if verb != "start" {
+		next = append(next, item{unit, stopping})
+	}
+	seen := map[item]bool{}
+	names := map[string]bool{unit: true}
+	for _, i := range next {
+		seen[i] = true
+	}
+	added := map[string]bool{}
 	var all []map[string]string
-	for next := []string{unit}; len(next) > 0; {
-		blocks, err := show(ctx, next...)
+	for len(next) > 0 {
+		var asked []string
+		for _, i := range next {
+			if !slices.Contains(asked, i.name) {
+				asked = append(asked, i.name)
+			}
+		}
+		blocks, err := show(ctx, asked...)
 		if err != nil {
 			return nil, err
 		}
+		of := map[string]map[string]string{}
+		for n, name := range asked {
+			of[name] = blocks[n]
+		}
+		this := next
 		next = nil
-		for i, p := range blocks {
-			own := len(all) == 0 && i == 0
+		add := func(props []string, p map[string]string, how touch) {
+			for _, prop := range props {
+				for _, u := range words(p[prop]) {
+					if i := (item{u, how}); !seen[i] && !strings.HasPrefix(u, "-") {
+						seen[i], names[u] = true, true
+						next = append(next, i)
+					}
+				}
+			}
+		}
+		for _, i := range this {
+			p := of[i.name]
+			own := i.name == unit
 			if own && p["LoadState"] != "loaded" {
 				return nil, fmt.Errorf("user unit %s is %s", unit, or(p["LoadState"], "not known"))
 			}
 			if p["LoadState"] != "loaded" {
 				continue // no file: nothing of it runs
 			}
-			all = append(all, p)
 			active := p["ActiveState"] == "active" || p["ActiveState"] == "reloading"
-			var props []string
-			if start && (own || !active) {
-				props = append(props, startsProps...)
-			}
-			if stop && (own || active) {
-				props = append(props, stopsProps...)
-			}
-			props = append(props, thenProps...)
-			for _, prop := range props {
-				for _, u := range unitList(p[prop]) {
-					if !seen[u] {
-						seen[u] = true
-						next = append(next, u)
-					}
+			how := i.how
+			if how == unneeded {
+				if p["StopWhenUnneeded"] != "yes" {
+					continue
 				}
+				how = stopping
 			}
+			if !own && (how == starting && active || how == stopping && !active) {
+				continue // nothing changes for it
+			}
+			if spotsUnit(i.name) || spotsUnit(p["Id"]) {
+				return nil, fmt.Errorf("%s %s would touch %s, which is spot's own", verb, unit, i.name)
+			}
+			if !added[i.name] {
+				added[i.name] = true
+				all = append(all, p)
+			}
+			if how == starting {
+				add(startsProps, p, starting)
+				add(conflictProps, p, stopping)
+			} else {
+				add(stopsProps, p, stopping)
+				add(startsProps, p, unneeded)
+			}
+			add(thenProps, p, starting)
 		}
-		if len(seen) > maxUnits {
+		if len(names) > maxUnits {
 			return nil, fmt.Errorf("%s %s touches more than %d units: what they run cannot all be checked", verb, unit, maxUnits)
 		}
 	}
@@ -186,6 +260,9 @@ func serviceDo(ctx context.Context, a action.Asker, verb, unit string) error {
 	if !strings.HasSuffix(unit, ".service") {
 		return fmt.Errorf("%s %s: only a .service is started, stopped or restarted", verb, unit)
 	}
+	if spotsUnit(unit) {
+		return fmt.Errorf("%s %s: it is spot's own", verb, unit)
+	}
 	folders, err := writable(a)
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", verb, unit, err)
@@ -194,12 +271,19 @@ func serviceDo(ctx context.Context, a action.Asker, verb, unit string) error {
 	if err != nil {
 		return err
 	}
-	if err := unitDirsNotReached(ctx, folders); err != nil {
-		return fmt.Errorf("%s %s: %w", verb, unit, err)
-	}
-	for _, p := range units {
-		if err := unitNotWritable(folders, p); err != nil {
-			return fmt.Errorf("%s %s: %s: %w", verb, unit, p["Id"], err)
+	if len(folders) > 0 {
+		if err := unitDirsNotReached(ctx, folders); err != nil {
+			return fmt.Errorf("%s %s: %w", verb, unit, err)
+		}
+		if verb != "stop" {
+			if err := managerPathsNotWritable(ctx, folders); err != nil {
+				return fmt.Errorf("%s %s: %w", verb, unit, err)
+			}
+		}
+		for _, p := range units {
+			if err := unitNotWritable(ctx, folders, p); err != nil {
+				return fmt.Errorf("%s %s: %s: %w", verb, unit, p["Id"], err)
+			}
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, serviceTimeout)
@@ -217,13 +301,14 @@ func serviceDo(ctx context.Context, a action.Asker, verb, unit string) error {
 // unitDirs are where systemd looks for user units, their drop-ins and their
 // environment: as systemd-analyze says, and the usual ones besides.
 func unitDirs(ctx context.Context) []string {
-	v := modperm.Vars(os.Getenv)
 	var dirs []string
-	for _, d := range []string{"$XDG_CONFIG_HOME/systemd", "$XDG_CONFIG_HOME/environment.d", "$HOME/.config/systemd",
-		"$XDG_DATA_HOME/systemd", "$HOME/.local/share/systemd", "$XDG_DATA_HOME/flatpak/exports/share/systemd",
-		"$XDG_RUNTIME_DIR/systemd"} {
-		if p, err := modperm.Expand(d, v); err == nil {
-			dirs = append(dirs, p)
+	for _, v := range both() {
+		for _, d := range []string{"$XDG_CONFIG_HOME/systemd", "$XDG_CONFIG_HOME/environment.d", "$HOME/.config/systemd",
+			"$XDG_DATA_HOME/systemd", "$HOME/.local/share/systemd", "$XDG_DATA_HOME/flatpak/exports/share/systemd",
+			"$XDG_RUNTIME_DIR/systemd"} {
+			if p, err := modperm.Expand(d, v); err == nil {
+				dirs = append(dirs, p)
+			}
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, serviceTimeout)
@@ -244,9 +329,6 @@ func unitDirs(ctx context.Context) []string {
 // unitDirsNotReached refuses while a mod may write in or above a folder
 // systemd reads user units from.
 func unitDirsNotReached(ctx context.Context, folders []string) error {
-	if len(folders) == 0 {
-		return nil
-	}
 	for _, dir := range unitDirs(ctx) {
 		if err := notReached(folders, "the folder of user units", dir); err != nil {
 			return err
@@ -255,13 +337,108 @@ func unitDirsNotReached(ctx context.Context, folders []string) error {
 	return nil
 }
 
+// searchVars are the variables whose folders a unit's programs find others,
+// and libraries, in.
+var searchVars = []string{"PATH", "LD_LIBRARY_PATH", "LD_PRELOAD"}
+
+// searchNotWritable refuses a variable of env (NAME=value lines or words)
+// that lists a folder a mod may write, or one relative to where it runs.
+func searchNotWritable(folders []string, where string, env []string) error {
+	for _, kv := range env {
+		name, v, ok := strings.Cut(kv, "=")
+		if !ok || !slices.Contains(searchVars, name) {
+			continue
+		}
+		v = strings.Trim(v, `"'`)
+		for _, d := range strings.FieldsFunc(v, func(r rune) bool { return r == ':' || r == ' ' }) {
+			if !filepath.IsAbs(d) {
+				return fmt.Errorf("%s of %s lists %q, which is not a full path", name, where, d)
+			}
+			if err := notWritable(folders, name+" of "+where+": the folder", d); err != nil {
+				return err
+			}
+		}
+		if strings.HasPrefix(v, ":") || strings.HasSuffix(v, ":") || strings.Contains(v, "::") {
+			return fmt.Errorf("%s of %s lists the folder it runs in", name, where)
+		}
+	}
+	return nil
+}
+
+// managerPathsNotWritable refuses while the user manager's environment
+// lists a folder a mod may write: every unit's programs find others there.
+func managerPathsNotWritable(ctx context.Context, folders []string) error {
+	ctx, cancel := context.WithTimeout(ctx, serviceTimeout)
+	defer cancel()
+	out := bounded{max: 1 << 20}
+	c := command(ctx, systemctl, "--user", "show-environment")
+	c.Stdout = &out
+	if err := c.Run(); err != nil || out.over {
+		return fmt.Errorf("the user manager's environment cannot be read (%v): what its units find cannot be checked", err)
+	}
+	return searchNotWritable(folders, "the user manager", strings.Split(string(out.b), "\n"))
+}
+
+// execs are the programs and words of a unit's Exec lines, exactly as systemd
+// holds them, from its D-Bus properties.
+func execs(ctx context.Context, unit string) ([][]string, error) {
+	kind := unit[strings.LastIndexByte(unit, '.')+1:]
+	props, ok := execProps[kind]
+	if !ok {
+		return nil, nil // a target, timer, path, slice, scope or device runs nothing itself
+	}
+	ctx, cancel := context.WithTimeout(ctx, serviceTimeout)
+	defer cancel()
+	out := bounded{max: 4 << 20}
+	c := command(ctx, busctl, append([]string{"--user", "-j", "get-property", "org.freedesktop.systemd1",
+		"/org/freedesktop/systemd1/unit/" + busLabel(unit), "org.freedesktop.systemd1." + props[0]}, props[1:]...)...)
+	c.Stdout = &out
+	if err := c.Run(); err != nil || out.over {
+		return nil, fmt.Errorf("what %s runs cannot be read (busctl: %v)", unit, notInstalled(err, busctl, "systemd"))
+	}
+	var all [][]string
+	d := json.NewDecoder(bytes.NewReader(out.b))
+	for n := 1; n < len(props); n++ {
+		var v struct {
+			Data [][]json.RawMessage `json:"data"`
+		}
+		if err := d.Decode(&v); err != nil {
+			return nil, fmt.Errorf("what %s runs cannot be read: %w", unit, err)
+		}
+		for _, line := range v.Data {
+			var path string
+			var argv []string
+			if len(line) < 2 || json.Unmarshal(line[0], &path) != nil || json.Unmarshal(line[1], &argv) != nil {
+				return nil, fmt.Errorf("what %s runs cannot be read", unit)
+			}
+			all = append(all, append([]string{path}, argv...))
+		}
+	}
+	return all, nil
+}
+
+// busLabel is a unit's name as a D-Bus object path holds it: letters and
+// digits, the rest as _ and two hex digits.
+func busLabel(s string) string {
+	if s == "" {
+		return "_"
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' {
+			b.WriteByte(c)
+		} else {
+			fmt.Fprintf(&b, "_%02x", c)
+		}
+	}
+	return b.String()
+}
+
 // unitNotWritable refuses a unit whose files, or what it runs, a mod could
 // change.
-func unitNotWritable(folders []string, p map[string]string) error {
-	if len(folders) == 0 {
-		return nil
-	}
-	home := modperm.Vars(os.Getenv)["HOME"]
+func unitNotWritable(ctx context.Context, folders []string, p map[string]string) error {
+	home := modperm.Vars(Getenv)["HOME"]
 	dir := home // a user unit's working folder, unless it says
 	if w := strings.TrimLeft(p["WorkingDirectory"], "-!+"); w == "~" {
 		dir = home
@@ -275,27 +452,30 @@ func unitNotWritable(folders []string, p map[string]string) error {
 	for _, f := range strings.Fields(p["DropInPaths"]) {
 		files = append(files, [2]string{"its drop-in", f})
 	}
+	var envFiles []string
 	for _, l := range strings.Split(p["EnvironmentFiles"], "\n") {
 		if f, _, _ := strings.Cut(l, " (ignore_errors="); f != "" {
-			files = append(files, [2]string{"its environment file", strings.TrimPrefix(f, "-")})
+			f = strings.TrimPrefix(f, "-")
+			files = append(files, [2]string{"its environment file", f})
+			envFiles = append(envFiles, f)
 		}
 	}
-	for _, prop := range execProps {
-		for _, m := range execPath.FindAllStringSubmatch(p[prop], -1) {
-			files = append(files, [2]string{"the program of its " + prop, m[1]})
-		}
-		for _, m := range execArgv.FindAllStringSubmatch(p[prop], -1) {
-			for _, w := range strings.Fields(m[1]) {
-				abs, rel := pathsIn(w)
-				if !strings.Contains(w, "/") && !strings.Contains(w, "=") {
-					rel = append(rel, w) // a file in its working folder
-				}
-				for _, f := range abs {
-					files = append(files, [2]string{"a file its " + prop + " names", f})
-				}
-				for _, f := range rel {
-					files = append(files, [2]string{"a file its " + prop + " names", filepath.Join(dir, f)})
-				}
+	lines, err := execs(ctx, p["Id"])
+	if err != nil {
+		return err
+	}
+	for _, line := range lines {
+		files = append(files, [2]string{"the program it runs", line[0]})
+		for _, w := range line[1:] {
+			abs, rel := pathsIn(w)
+			if !strings.Contains(w, "/") && !strings.Contains(w, "=") {
+				rel = append(rel, w) // a file in its working folder
+			}
+			for _, f := range abs {
+				files = append(files, [2]string{"a file a word of what it runs names", f})
+			}
+			for _, f := range rel {
+				files = append(files, [2]string{"a file a word of what it runs names", filepath.Join(dir, f)})
 			}
 		}
 	}
@@ -307,7 +487,41 @@ func unitNotWritable(folders []string, p map[string]string) error {
 			return err
 		}
 	}
+	// Where its programs find others.
+	if err := searchNotWritable(folders, "its Environment", words(p["Environment"])); err != nil {
+		return err
+	}
+	if s := p["ExecSearchPath"]; s != "" {
+		if err := searchNotWritable(folders, "its ExecSearchPath", []string{"PATH=" + s}); err != nil {
+			return err
+		}
+	}
+	for _, f := range envFiles {
+		if err := searchNotWritable(folders, f, envFile(f)); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// envFile are the NAME=value lines of an environment file, when it can be
+// read; one that cannot is not used by systemd either, or is checked above.
+func envFile(path string) []string {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	var out []string
+	s := bufio.NewScanner(f)
+	for s.Scan() {
+		l := strings.TrimSpace(s.Text())
+		l = strings.TrimPrefix(l, "export ")
+		if l != "" && !strings.HasPrefix(l, "#") && !strings.HasPrefix(l, ";") {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // said is what a program wrote to stderr, on one line, for an error.

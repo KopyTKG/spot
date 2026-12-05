@@ -47,9 +47,9 @@ func Command(ctx context.Context, check Check, line string, env []string, dir st
 	}
 	var c *exec.Cmd
 	if ctx == nil {
-		c = exec.Command("sh", "-c", line)
+		c = exec.Command("/usr/bin/sh", "-c", line)
 	} else {
-		c = exec.CommandContext(ctx, "sh", "-c", line)
+		c = exec.CommandContext(ctx, "/usr/bin/sh", "-c", line)
 	}
 	c.Env, c.Dir = env, dir
 	return c, nil

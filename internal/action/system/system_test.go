@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/sandbox"
 )
 
 // fakes puts programs that record how they were run in a folder of their own
@@ -31,8 +32,11 @@ func fakes(t *testing.T) (dir string, log func() []string) {
 { printf '%s' "$0"; for a in "$@"; do printf '\t%s' "$a"; done; echo; } >> ` + logFile + `
 D=` + dir + `
 case "${0##*/}" in
-systemctl) if [ "$2" = show ]; then shift 4; for u; do if [ -f "$D/show-$u" ]; then cat "$D/show-$u"; else echo LoadState=not-found; fi; echo; done; fi ;;
+systemctl) if [ "$2" = show ]; then shift 4; for u; do if [ -f "$D/show-$u" ]; then cat "$D/show-$u"; else echo LoadState=not-found; fi; echo; done; fi
+	[ "$2" = show-environment ] && { cat "$D/environment" 2>/dev/null || echo PATH=/usr/bin; } ;;
 systemd-analyze) cat "$D/unit-paths" 2>/dev/null ;;
+busctl) unit=${5##*/}; shift 6; for p; do cat "$D/bus-$unit-$p" 2>/dev/null || echo '{"type":"a(sasbttttuii)","data":[]}'; done ;;
+xdg-open) echo "$PATH" > "$D/path" ;;
 wl-copy) cat > "$D/copied" ;;
 wl-paste) [ -f "$D/clipboard" ] || { echo "nothing copied: secret" >&2; exit 1; }
 	if [ "$1" = --list-types ]; then cat "$D/types" 2>/dev/null || echo text/plain; else cat "$D/clipboard"; fi ;;
@@ -40,7 +44,7 @@ xdg-terminal-exec) echo "$XTE_CACHE_ENABLED $(pwd)" > "$D/xte" ;;
 esac
 exit 0
 `
-	for _, name := range []string{systemctl, systemdAnalyze, wlCopy, wlPaste, xdgOpen, terminalStart, "htop", "python3", "bash", "env"} {
+	for _, name := range []string{systemctl, systemdAnalyze, busctl, wlCopy, wlPaste, xdgOpen, terminalStart, "htop", "python3", "bash", "env"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -153,8 +157,23 @@ func TestWhatModsMayWrite(t *testing.T) {
 	if _, err := writable(mod(nil)); err == nil {
 		t.Error("a mod's action with Writable unset")
 	}
-	if w, err := writable(action.Asker{Config: true}); err != nil || len(w) != 0 {
-		t.Errorf("a config's: %q %v", w, err)
+	if _, err := writable(action.Asker{Config: true}); err == nil {
+		t.Error("a config's action with Writable unset")
+	}
+	// A grant means what the approval store says paths mean, as the
+	// sandbox reads it.
+	mayWrite(t)
+	was := Getenv
+	Getenv = func(name string) string {
+		if name == "HOME" {
+			return "/store/home"
+		}
+		return ""
+	}
+	got, err = writable(mod(map[string]map[string]string{"write": {"~/mine": "x"}}))
+	Getenv = was
+	if err != nil || !slices.Equal(got, []string{"/store/home/mine"}) {
+		t.Errorf("as the store says: %q %v", got, err)
 	}
 	// A file not there yet lies where its folder's links lead.
 	os.MkdirAll(filepath.Join(h, "real"), 0o755)
@@ -309,12 +328,32 @@ func TestOpenBuildsTheURLOfAListedHost(t *testing.T) {
 	if l := log(); l != nil {
 		t.Errorf("ran %q", l)
 	}
-	mayWrite(t, filepath.Join(h, ".config/myapp"), filepath.Join(h, ".cache/x"))
+	// Nor while a list or an entry that chooses it is a link to what a mod
+	// may write.
+	mine := filepath.Join(h, ".config/myapp")
+	os.MkdirAll(mine, 0o755)
+	os.MkdirAll(filepath.Join(h, ".local/share/applications"), 0o755)
+	mayWrite(t, mine, filepath.Join(h, ".cache/x"))
+	for _, link := range []string{".config/mimeapps.list", ".config/hyprland-xdg-terminals.list", ".local/share/applications/firefox.desktop"} {
+		os.Symlink(filepath.Join(mine, "x"), filepath.Join(h, link))
+		if _, err := do(m, "open.url", map[string]any{"host": "github.com"}); err == nil || !strings.Contains(err.Error(), "may write") {
+			t.Errorf("%s is a link to what a mod may write: %v", link, err)
+		}
+		os.Remove(filepath.Join(h, link))
+	}
+	if l := log(); l != nil {
+		t.Errorf("ran %q", l)
+	}
 	if _, err := do(m, "open.url", map[string]any{"host": "github.com", "path": "/KopyTKG/spot/issues/36"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := waitFor(t, log, 1), []string{line(dir, xdgOpen, "https://github.com/KopyTKG/spot/issues/36")}; !slices.Equal(got, want) {
 		t.Errorf("ran %q, want %q", got, want)
+	}
+	// What it finds by name, it finds in system folders only.
+	time.Sleep(100 * time.Millisecond)
+	if b, _ := os.ReadFile(filepath.Join(dir, "path")); string(b) != sandbox.SystemPATH+"\n" {
+		t.Errorf("xdg-open ran with PATH %q", b)
 	}
 }
 
@@ -391,7 +430,7 @@ func TestTerminalRunsTheListedCommandOnly(t *testing.T) {
 // a request gives their arguments only. Every call of command names one of
 // the constants, and nothing else here starts a program.
 func TestNoActionHereRunsAProgramItIsGiven(t *testing.T) {
-	fixed := []string{"systemctl", "systemdAnalyze", "wlCopy", "wlPaste", "xdgOpen", "terminalStart"}
+	fixed := []string{"systemctl", "systemdAnalyze", "busctl", "wlCopy", "wlPaste", "xdgOpen", "terminalStart"}
 	files, _ := filepath.Glob("*.go")
 	calls := 0
 	defer func() {

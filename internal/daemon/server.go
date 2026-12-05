@@ -30,6 +30,7 @@ func RunDaemon() int {
 		fmt.Fprintln(os.Stderr, "spot: the daemon does not run as root")
 		return protocol.ExitError
 	}
+	knowWhatModsWrite()
 	// Not PR_SET_DUMPABLE 0, tempting as it is: the desktop portal then cannot
 	// identify the process and refuses GTK the desktop's settings.
 	sock := config.SocketPath()

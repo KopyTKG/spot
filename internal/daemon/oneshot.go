@@ -26,6 +26,7 @@ func appID(name string, pid int) string {
 
 // RunOneshot shows the dialog in a window of its own and exits with the answer.
 func RunOneshot(req protocol.Request) protocol.Response {
+	knowWhatModsWrite()
 	j, err := scheduler.BuildJob(req, client.Mods{})
 	if err != nil {
 		return protocol.Response{Code: protocol.ExitError, Stderr: fmt.Sprintf("spot: %v\n", err), Fault: true}

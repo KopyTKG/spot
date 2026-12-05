@@ -105,7 +105,7 @@ func terminalArgv(a action.Asker, entry string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("terminal %q: %w", entry, err)
 	}
-	vars := modperm.Vars(os.Getenv)
+	vars := modperm.Vars(Getenv)
 	prog, err := program(words[0], vars)
 	if err != nil {
 		return nil, fmt.Errorf("terminal %q: %w", entry, err)

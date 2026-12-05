@@ -45,6 +45,9 @@ func TestWhatTheWriterIsGiven(t *testing.T) {
 	}{
 		{"mod", "sockets", true},
 		{"mod", "../x", false},
+		{"mod", "spot-old", false},
+		{"revoke", "spot-old", true}, // a record from before spot kept its names
+		{"revoke", "../x", false},
 		{"setup", "/home/u/hypr-setup", true},
 		{"setup", "hypr-setup", false},
 		{"setup", "/home/u/../root", false},

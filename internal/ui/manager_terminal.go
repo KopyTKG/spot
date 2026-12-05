@@ -23,8 +23,9 @@ func TerminalOpener() func(args ...string) error {
 		}
 		c := exec.Command(filepath.Join(sandbox.SystemPath, "xdg-terminal-exec"), append([]string{self, "manage"}, args...)...)
 		// Not from its cache: a file in ~/.cache that holds a whole command
-		// line, which anything able to write there could have written (#36).
-		c.Env = append(os.Environ(), "XTE_CACHE_ENABLED=false")
+		// line, which anything able to write there could have written; and
+		// what it and the terminal find by name only in system folders (#36).
+		c.Env = sandbox.SystemEnv(append(os.Environ(), "XTE_CACHE_ENABLED=false"))
 		c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 		if err := c.Start(); err != nil {
 			return fmt.Errorf("opening a terminal (xdg-terminal-exec): %w", err)

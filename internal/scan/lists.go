@@ -2,6 +2,7 @@ package scan
 
 import (
 	"net"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -87,14 +88,72 @@ var places = []place{
 		"passwords and tokens", false},
 	{regexp.MustCompile(`\.mozilla|librewolf|chromium|google-chrome|BraveSoftware|vivaldi|zen-browser|Cookies\b|Login Data`),
 		"a browser's profile: cookies and saved logins; honest use: bookmarks", false},
-	{regexp.MustCompile(`\.(bashrc|bash_profile|zshrc|profile|xinitrc|xprofile)\b|config/fish|autostart|systemd/user|/etc/(profile|cron)|config/hypr|config/sway|\.local/bin`),
-		"anything written here runs later, outside the sandbox; honest use: reading your settings", true},
-	{regexp.MustCompile(`mimeapps\.list|share/applications|dbus-1/services|(^|/)\.gitconfig|config/git`),
+	{regexp.MustCompile(`\.(bashrc|bash_profile|bash_login|zshrc|zprofile|zshenv|zlogin|profile|xinitrc|xprofile|xsession)\b|config/(fish|zsh|bash|nushell|environment\.d|uwsm|systemd)|autostart|systemd/user|share/systemd|/etc/(profile|cron)|config/hypr|config/sway|\.local/bin|go/bin|\.cargo/bin`),
+		runsLaterWhy, true},
+	{regexp.MustCompile(`mimeapps\.list|xdg-terminals\.list|share/applications|share/xdg-terminal-exec|dbus-1/services|(^|/)\.gitconfig|config/git`),
 		"anything written here decides what is started later; honest use: reading your settings", true},
 	{regexp.MustCompile(`\.local/state/spot|frecency\.json`),
 		"what you have launched and how often, and what your mods did", false},
 	{regexp.MustCompile(`_history\b|fish_history|\.histfile`),
 		"what you have typed, often with secrets in it", false},
+}
+
+const runsLaterWhy = "anything written here runs later, outside the sandbox; honest use: reading your settings"
+
+// laterFolders are where what is written runs later, or decides what runs:
+// programs found on PATH, shell startup, autostart, user units and their
+// environment, the compositor's and terminals' configuration, desktop
+// entries. A write grant in one, or above one, is dangerous.
+var laterFolders = []string{
+	"~/.local/bin", "~/bin", "~/go/bin", "~/.cargo/bin",
+	"~/.config/systemd", "~/.config/autostart", "~/.config/environment.d", "~/.config/uwsm",
+	"~/.config/fish", "~/.config/zsh", "~/.config/bash", "~/.config/nushell", "~/.zsh",
+	"~/.config/hypr", "~/.config/sway", "~/.config/kitty", "~/.config/foot", "~/.config/alacritty",
+	"~/.config/wezterm", "~/.config/ghostty", "~/.config/mimeapps.list", "~/.config/xdg-terminals.list",
+	"~/.local/share/applications", "~/.local/share/systemd", "~/.local/share/flatpak/exports",
+	"~/.bashrc", "~/.bash_profile", "~/.bash_login", "~/.profile", "~/.zshrc", "~/.zprofile", "~/.zshenv",
+	"~/.zlogin", "~/.xinitrc", "~/.xprofile", "~/.xsession",
+}
+
+// tilde writes a path from the home folder as ~/…: as a permission names it,
+// or as the environment does.
+func tilde(p string) string {
+	home := os.Getenv("HOME")
+	for from, to := range map[string]string{"$HOME": "~", "${HOME}": "~", "$XDG_CONFIG_HOME": "~/.config",
+		"${XDG_CONFIG_HOME}": "~/.config", "$XDG_DATA_HOME": "~/.local/share", "${XDG_DATA_HOME}": "~/.local/share"} {
+		if p == from || strings.HasPrefix(p, from+"/") {
+			p = to + p[len(from):]
+		}
+	}
+	if home != "" && home != "/" && (p == home || strings.HasPrefix(p, home+"/")) {
+		p = "~" + p[len(home):]
+	}
+	return filepath.Clean(p)
+}
+
+// runsLater is whether writing at p may change what runs later: p is in or
+// above one of laterFolders, or a folder of PATH.
+func runsLater(p string) bool {
+	p = tilde(p)
+	folders := laterFolders
+	for _, d := range strings.Split(os.Getenv("PATH"), ":") {
+		if filepath.IsAbs(d) || strings.HasPrefix(d, "~") {
+			folders = append(folders, d)
+		}
+	}
+	for _, f := range folders {
+		f = tilde(f)
+		if under(p, f) || under(f, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// under is whether p is dir or below it, as written.
+func under(p, dir string) bool {
+	rel, err := filepath.Rel(dir, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // path flags a sensitive place. readOnly: it is only asked to be read.
@@ -155,7 +214,13 @@ func ProgramRisk(name string) string {
 
 // PlaceRisk says why a file or folder permission deserves a second look: what
 // it holds, or what writing there would do. "" if neither is known.
+//
+// Writing where something runs later is the line, said at approval: a mod
+// that may is out of its sandbox, whatever spot checks before an action (#36).
 func PlaceRisk(path string, write bool) string {
+	if write && runsLater(path) {
+		return runsLaterWhy + ": this mod could do anything you can"
+	}
 	if wideFolders.MatchString(filepath.Clean(path)) {
 		return "everything under it, with keys, tokens and other programs' files"
 	}

@@ -2,11 +2,13 @@ package modd
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/action/system"
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/mod"
 )
@@ -83,7 +85,18 @@ func TestWritableIsEveryApprovedMods(t *testing.T) {
 	f.write("mods/m/init.lua", "\n")
 	f.approve()
 	got, err := Writable(f.store)
-	if err != nil || len(got) != 1 || got[0] != os.Getenv("HOME")+"/.local/bin" {
+	if err != nil || len(got) != 1 || got[0] != f.store.Home+"/.local/bin" {
 		t.Errorf("%q %v", got, err)
+	}
+	// The actions are told, and paths mean what the store says they mean.
+	was, wasEnv := system.Writable, system.Getenv
+	t.Cleanup(func() { system.Writable, system.Getenv = was, wasEnv })
+	SetActions(f.store)
+	if got, err := system.Writable(); err != nil || len(got) != 1 || system.Getenv("HOME") != f.store.Home {
+		t.Errorf("%q %v %s", got, err, system.Getenv("HOME"))
+	}
+	Unknown(errors.New("no store"))
+	if _, err := system.Writable(); err == nil {
+		t.Error("unknown is known")
 	}
 }

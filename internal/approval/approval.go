@@ -354,7 +354,7 @@ func (s Store) recordPath(name string) string { return filepath.Join(s.Records, 
 
 // Record is the approval of name, nil when there is none.
 func (s Store) Record(name string) (*Record, error) {
-	if !mod.ValidName(name) {
+	if !mod.RecordName(name) {
 		return nil, fmt.Errorf("%q is not a mod name", name)
 	}
 	path := s.recordPath(name)
@@ -492,7 +492,7 @@ func (s Store) Usable() error {
 // Recorded reports whether there is a record of name, whatever it is worth.
 func (s Store) Recorded(name string) bool {
 	_, err := os.Lstat(s.recordPath(name))
-	return mod.ValidName(name) && err == nil
+	return mod.RecordName(name) && err == nil
 }
 
 // ApprovedBefore reports whether name was approved the way it was before 0.11,
@@ -507,7 +507,7 @@ func (s Store) ApprovedBefore(name string) bool {
 
 // Revoke removes the approval of name; it reports whether there was one.
 func (s Store) Revoke(name string) (bool, error) {
-	if !mod.ValidName(name) {
+	if !mod.RecordName(name) {
 		return false, fmt.Errorf("%q is not a mod name", name)
 	}
 	err := os.Remove(s.recordPath(name))

@@ -137,7 +137,7 @@ func TestARefusedLineMakesNoCommand(t *testing.T) {
 		t.Fatalf("%v %v %q", c, err, seen)
 	}
 	c, err = Command(nil, nil, "true", []string{"A=1"}, "/")
-	if err != nil || c.Dir != "/" || c.Env[0] != "A=1" || c.Args[0] != "sh" || c.Args[2] != "true" {
+	if err != nil || c.Dir != "/" || c.Env[0] != "A=1" || c.Args[0] != "/usr/bin/sh" || c.Args[2] != "true" {
 		t.Fatalf("%v %v", c, err)
 	}
 }

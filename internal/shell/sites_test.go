@@ -31,7 +31,11 @@ var started = map[string]int{
 	"internal/action/system/system.go": 1,
 	"internal/ui/command.go":           1, // wl-copy
 	"internal/ui/manager_terminal.go":  1, // xdg-terminal-exec with spot itself, to approve (#61)
+	"internal/shell/shell.go":          2, // /usr/bin/sh -c, the one place a shell starts
 }
+
+// shellAt is the one file that may start a shell: it does so by its full path.
+const shellAt = "internal/shell/shell.go"
 
 // onPath are the programs of the list above still found on PATH, by a bare
 // name: whatever is first there runs. A program is named by its full path
@@ -64,7 +68,7 @@ func TestEveryCommandGoesThroughTheCheck(t *testing.T) {
 		}
 		rel, _ := filepath.Rel(root, path)
 		if d.IsDir() {
-			if strings.HasPrefix(d.Name(), ".") && rel != "." || rel == "internal/shell" || d.Name() == "testdata" {
+			if strings.HasPrefix(d.Name(), ".") && rel != "." || d.Name() == "testdata" {
 				return filepath.SkipDir
 			}
 			return nil
@@ -81,6 +85,9 @@ func TestEveryCommandGoesThroughTheCheck(t *testing.T) {
 		}
 		for _, p := range problems {
 			if name, ok := strings.CutPrefix(p, "finds "); ok && slices.Contains(onPath[rel], strings.TrimSuffix(name, " on PATH")) {
+				continue
+			}
+			if rel == shellAt && strings.HasPrefix(p, "starts a shell itself") {
 				continue
 			}
 			t.Errorf("%s %s", rel, p)
@@ -156,7 +163,7 @@ func startsIn(path string, src any) (n int, problems []string, err error) {
 			i := map[string]int{"os/exec.Command": 0, "os/exec.CommandContext": 1}
 			if at, ok := i[what(node.Fun)]; ok && at < len(node.Args) {
 				if lit, ok := node.Args[at].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-					if s, _ := strconv.Unquote(lit.Value); !shells[s] && !strings.ContainsRune(s, '/') {
+					if s, _ := strconv.Unquote(lit.Value); !strings.ContainsRune(s, '/') {
 						problems = append(problems, "finds "+s+" on PATH")
 					}
 				}
@@ -173,7 +180,7 @@ func TestStartsAreFoundHoweverWritten(t *testing.T) {
 		`package p; import x "os/exec"; func f() { x.Command("/bin/sh", "-c", "y") }`:     {1, 2},
 		`package p; import "os/exec"; var f = exec.CommandContext`:                        {1, 0},
 		`package p; import "os/exec"; var c = &exec.Cmd{Path: "/bin/zsh"}`:                {0, 1},
-		`package p; import "os/exec"; func f() { exec.Command("fish") }`:                  {1, 1},
+		`package p; import "os/exec"; func f() { exec.Command("fish") }`:                  {1, 2},
 		`package p; import "os"; func f() { os.StartProcess("dash", nil, nil) }`:          {1, 1},
 		`package p; import u "golang.org/x/sys/unix"; func f() { u.Exec("x", nil, nil) }`: {1, 0},
 		`package p; import "strings"; func f() { strings.Count("sh", "-c") }`:             {0, 0},

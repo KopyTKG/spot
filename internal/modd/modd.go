@@ -136,10 +136,7 @@ func New(store approval.Store, host, runtime string) (*Manager, error) {
 		return nil, err
 	}
 	m := &Manager{store: store, host: host, empty: empty, mods: map[string]*provider{}, done: make(chan struct{})}
-	// What any approved mod may write: the actions that start something
-	// outside the sandbox refuse what one mod could have planted for another
-	// (#36 review).
-	system.Writable = func() ([]string, error) { return Writable(store) }
+	SetActions(store)
 	m.Notify = func(title, body string) {
 		conf, err := config.ModsConfig(store.Config)
 		if err != nil {
@@ -957,6 +954,20 @@ func before011(name string) error {
 	return fmt.Errorf("%s was approved before 0.11, and approvals only root can write have replaced those: spot mods allow %s", name, name)
 }
 
+// SetActions tells the built-in actions what any approved mod may write, and
+// what paths mean, as the sandbox reads them: the actions that start
+// something outside the sandbox refuse what one mod could have planted for
+// another (#36). Called when the daemon or a one-shot dialog starts.
+func SetActions(store approval.Store) {
+	system.Getenv = store.Getenv
+	system.Writable = func() ([]string, error) { return Writable(store) }
+}
+
+// Unknown makes those actions refuse: what mods may write cannot be told.
+func Unknown(err error) {
+	system.Writable = func() ([]string, error) { return nil, err }
+}
+
 // Writable is every folder a mod with an approval record may write, expanded
 // as its sandbox would: whether the mod is as approved or not, a record says
 // it was let write there.
@@ -968,11 +979,11 @@ func Writable(store approval.Store) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	vars := modperm.Vars(os.Getenv)
+	vars := modperm.Vars(store.Getenv) // as its sandbox does
 	var out []string
 	for _, e := range entries {
 		name, ok := strings.CutSuffix(e.Name(), ".json")
-		if !ok || e.IsDir() || !mod.ValidName(name) {
+		if !ok || e.IsDir() || !mod.RecordName(name) {
 			continue
 		}
 		r, err := store.Record(name)

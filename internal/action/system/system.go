@@ -32,6 +32,7 @@ var binDir = sandbox.SystemPath
 const (
 	systemctl      = "systemctl"
 	systemdAnalyze = "systemd-analyze"
+	busctl         = "busctl"
 	wlCopy         = "wl-copy"
 	wlPaste        = "wl-paste"
 	xdgOpen        = "xdg-open"
@@ -68,10 +69,25 @@ func who(a action.Asker) string {
 // Writable is set by the daemon: every folder that any approved mod may
 // write, its [permissions.write] expanded as modperm.Expand does (full,
 // clean paths). Not the asking mod's alone: mod B could plant what mod A's
-// action runs, or what a menu entry's does. Unset, a mod's action that runs
-// something is refused; a config's is checked against its asker's grants
-// only, which are none.
+// action runs, or what a menu entry's does. Unset, an action that starts
+// something outside the sandbox is refused, a config's too.
+//
+// These checks are defence in depth, not the line: a mod that may write where
+// something runs later is out of its sandbox anyway, and the approval review
+// says so of such a grant. They refuse what can be seen to be planted.
 var Writable func() ([]string, error)
+
+// Getenv is what paths in permissions mean, as the sandbox reads them: the
+// daemon sets the approval store's. The folders programs read their
+// configuration from are taken from both it and the daemon's environment.
+var Getenv = os.Getenv
+
+// both are the variables paths may name, as the approvals and as the
+// daemon's environment say: what a started program reads is in one or the
+// other.
+func both() []map[string]string {
+	return []map[string]string{modperm.Vars(Getenv), modperm.Vars(os.Getenv)}
+}
 
 // writable are the folders mods may write: all that Writable says, and the
 // asker's own, each as named and with its links followed. A grant that cannot
@@ -85,10 +101,10 @@ func writable(a action.Asker) ([]string, error) {
 			return nil, fmt.Errorf("what mods may write cannot be told: %w", err)
 		}
 		all = append(all, w...)
-	case !a.Config:
-		return nil, errors.New("what mods may write cannot be told, so what this would run cannot be checked: refused")
+	default:
+		return nil, errors.New("what approved mods may write cannot be told, so what this would run cannot be checked: refused")
 	}
-	vars := modperm.Vars(os.Getenv)
+	vars := modperm.Vars(Getenv)
 	for asked := range a.Grants["write"] {
 		p, err := modperm.Expand(asked, vars)
 		if err != nil {
@@ -110,13 +126,25 @@ func writable(a action.Asker) ([]string, error) {
 }
 
 // resolved is path with the links of the longest part of it that is there
-// followed: a file not made yet lies where its folder's links lead.
-func resolved(path string) string {
+// followed: a file not made yet lies where its folder's links lead, and a
+// link to a file not made yet where it points.
+func resolved(path string) string { return resolve(path, 40) }
+
+func resolve(path string, hops int) string {
 	path = filepath.Clean(path)
 	rest := ""
 	for p := path; ; p = filepath.Dir(p) {
 		if r, err := filepath.EvalSymlinks(p); err == nil {
 			return filepath.Join(r, rest)
+		}
+		// A link whose target is not there yet: where it would be.
+		if st, err := os.Lstat(p); err == nil && st.Mode()&os.ModeSymlink != 0 && hops > 0 {
+			if to, err := os.Readlink(p); err == nil {
+				if !filepath.IsAbs(to) {
+					to = filepath.Join(filepath.Dir(p), to)
+				}
+				return resolve(filepath.Join(to, rest), hops-1)
+			}
 		}
 		if p == filepath.Dir(p) {
 			return path

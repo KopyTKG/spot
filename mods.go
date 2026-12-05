@@ -60,6 +60,11 @@ func modsCommand(args []string) int {
 			return fail("%v", err)
 		}
 		name := strings.TrimSuffix(args[0], "/")
+		if verb == "revoke" && !mod.ValidName(name) && mod.RecordName(name) {
+			// spot, spot-… and spot_… are spot's own now; an approval of
+			// one from before is only taken back.
+			return revokeMod(s, name)
+		}
 		if !mod.ValidName(name) {
 			return fail("%q is not a mod's name: give the name of a folder in %s, not a path", args[0], s.Mods)
 		}

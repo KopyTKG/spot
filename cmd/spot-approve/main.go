@@ -60,8 +60,10 @@ func validArgs(args []string) bool {
 	}
 	verb, arg := args[0], args[1]
 	switch verb {
-	case "mod", "revoke":
+	case "mod":
 		return len(args) == 2 && mod.ValidName(arg)
+	case "revoke": // a record of a name spot now keeps for itself too
+		return len(args) == 2 && mod.RecordName(arg)
 	case "setup", "revoke-setup", "stop-editing":
 		return len(args) == 2 && setupPath(arg)
 	case "edit-setup":

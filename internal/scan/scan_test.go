@@ -205,6 +205,33 @@ end`
 	}
 }
 
+// Writing where something runs later is the line, and the review says so:
+// in or above such a folder, by any name of it, or a folder of PATH (#36).
+func TestWritingWhereThingsRunLaterIsDangerous(t *testing.T) {
+	t.Setenv("HOME", "/home/u")
+	t.Setenv("PATH", "/home/u/.npm/bin:/usr/bin")
+	for _, p := range []string{
+		"~/.local/bin", "~/bin", "~/go/bin", "$HOME/go", "~/.cargo/bin", "/home/u/.local/bin/x",
+		"~/.config", "$XDG_CONFIG_HOME", "~/.config/systemd", "~/.config/systemd/user", "$XDG_CONFIG_HOME/autostart",
+		"~/.config/environment.d", "~/.config/fish", "~/.config/fish/conf.d", "~/.config/hypr", "~/.config/uwsm",
+		"~/.config/kitty", "~/.local/share/applications", "$XDG_DATA_HOME/systemd/user", "~/.local/share", "~/.local",
+		"~", "/home/u", "~/.npm/bin", "~/.npm", "/usr", "/usr/bin",
+	} {
+		if why := PlaceRisk(p, true); !strings.Contains(why, "runs later") {
+			t.Errorf("write %s: %q", p, why)
+		}
+	}
+	for _, p := range []string{"~/.config/myapp", "~/.cache/x", "$XDG_RUNTIME_DIR/x", "~/Pictures/wallpapers", "~/.local/share/myapp"} {
+		if why := PlaceRisk(p, true); strings.Contains(why, "runs later") {
+			t.Errorf("write %s: %q", p, why)
+		}
+	}
+	// Reading there is no matter of this.
+	if why := PlaceRisk("~/.local/bin", false); why != "" {
+		t.Errorf("read: %q", why)
+	}
+}
+
 func TestLaunchHistoryIsPrivate(t *testing.T) {
 	for _, p := range []string{"~/.local/state/spot", "~/.local/state/spot/frecency.json", "/home/x/.local/state/spot/approvals"} {
 		if PlaceRisk(p, false) == "" {

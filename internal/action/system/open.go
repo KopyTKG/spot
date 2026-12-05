@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/sandbox"
 )
 
 // open: a page in the browser, of a host listed in [permissions.open]. The
@@ -90,11 +91,13 @@ func pageURL(scheme, host, path string) (string, error) {
 // start starts a program that stays as long as it likes, out of spot's
 // session, and does not wait for it. It runs in /, where no word of a command
 // names a file a mod may have put there; and xdg-terminal-exec without its
-// cache, a file in ~/.cache that holds a whole command line.
+// cache, a file in ~/.cache that holds a whole command line. Both are scripts
+// that find their helpers, the browser and the terminal by name: on a PATH of
+// system folders only, never the user's (sandbox.SystemPATH).
 func start(name, pkg string, args ...string) error {
 	c := command(context.Background(), name, args...)
 	c.Dir = "/"
-	c.Env = append(os.Environ(), "XTE_CACHE_ENABLED=false")
+	c.Env = sandbox.SystemEnv(append(os.Environ(), "XTE_CACHE_ENABLED=false"))
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := c.Start(); err != nil {
 		return fmt.Errorf("%s: %w", name, notInstalled(err, name, pkg))

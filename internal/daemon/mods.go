@@ -26,6 +26,18 @@ var mods struct {
 // ModStore finds the user's mods. A variable so that a test build can point it elsewhere.
 var ModStore = approval.Default
 
+// knowWhatModsWrite tells the built-in actions what approved mods may write,
+// from the start: a menu entry's action may come before any mod is. Without a
+// store, every action that starts something outside the sandbox is refused.
+func knowWhatModsWrite() {
+	store, err := ModStore()
+	if err != nil {
+		modd.Unknown(err)
+		return
+	}
+	modd.SetActions(store)
+}
+
 func manager() (*modd.Manager, error) {
 	mods.Lock()
 	defer mods.Unlock()
