@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -175,7 +176,7 @@ func firstWord(line string) (word string, ok bool) {
 		}
 		if q == "'" {
 			// Nothing in single quotes is expanded: a variable is its name.
-			if strings.ContainsAny(inner, "$`\\\n") || strings.HasPrefix(inner, "~") {
+			if strings.HasPrefix(inner, "~") || strings.ContainsFunc(inner, func(r rune) bool { return !plainRune(r) && r != ' ' }) {
 				return inner, false
 			}
 			return inner, true
@@ -204,6 +205,11 @@ func firstWord(line string) (word string, ok bool) {
 		return word, false
 	}
 	return word, true
+}
+
+// plainRune is what a program's name or path is made of.
+func plainRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("_-./+,:@%", r)
 }
 
 // Setup is what Classify knows of the setup.

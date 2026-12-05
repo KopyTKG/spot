@@ -14,7 +14,6 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"gitlab.com/KopyTKG/spot/internal/match"
-	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
 type Config struct {
@@ -42,9 +41,14 @@ type Config struct {
 	Actions      map[string][]Action // named sets, for actions = "name"
 	Files        []string            `toml:"-"` // the files that were included
 	Digests      map[string]string   `toml:"-"` // of each of them: the SHA-256 of what was parsed
-	Check        shell.Check         `toml:"-"` // what lets a command of it start (#56); nil checks nothing
-	Apps         *AppsConfig         // [apps]: the application index and how apps are launched (type = "apps")
-	Sources      []SourceConfig      // [[sources]]: prefixes that hand the launcher's search to a command (see package launcher)
+	// What lets a command of it start (#56); nil checks nothing. shell.Check,
+	// written out: config is read by the root writer, which starts nothing
+	// and so must not link the package that does.
+	Check interface {
+		Command(line string, env []string, dir string) error
+	} `toml:"-"`
+	Apps    *AppsConfig    // [apps]: the application index and how apps are launched (type = "apps")
+	Sources []SourceConfig // [[sources]]: prefixes that hand the launcher's search to a command (see package launcher)
 
 	// From SPOT_BACK: the caller wants a Back control, and what to run on it.
 	backEnv bool

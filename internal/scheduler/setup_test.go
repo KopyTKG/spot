@@ -77,7 +77,7 @@ func TestAChangedFileKeepsTheConfigShut(t *testing.T) {
 		f.WriteString("\n# changed\n")
 		f.Close()
 		_, err := openMenu(dir)
-		if err == nil || !strings.Contains(err.Error(), rel+" has changed") || !strings.Contains(err.Error(), "spot configs diff setup") {
+		if err == nil || !strings.Contains(err.Error(), rel+" has changed") || !strings.Contains(err.Error(), "spot configs diff /") {
 			t.Errorf("%s changed: %v", rel, err)
 		}
 	}

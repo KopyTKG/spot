@@ -414,7 +414,9 @@ func SetupReview(w io.Writer, x *Setup, old *SetupRecord) {
 			}
 		}
 	}
-	fmt.Fprintln(w, "\nCovered folders: every file in them is checked before spot runs a config of this setup.")
+	fmt.Fprintln(w, "\nCovered folders: a config of this setup opens only while its own files, includes,")
+	fmt.Fprintln(w, "styles and setup.toml are as approved; before a command, the program it names is")
+	fmt.Fprintln(w, "checked when it is in one of these.")
 	for _, c := range x.Covers {
 		n := 0
 		for f := range x.Files {

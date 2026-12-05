@@ -48,7 +48,8 @@ type Refused struct {
 }
 
 func (e *Refused) Error() string {
-	return fmt.Sprintf("%s; `spot configs diff %s` shows why", e.Why, e.Word)
+	// spot configs takes the setup's folder, or anything in it.
+	return fmt.Sprintf("%s; `spot configs diff %s` shows why", e.Why, approval.Line(e.Folder))
 }
 
 // Sum is the digest a setup record keeps of b.

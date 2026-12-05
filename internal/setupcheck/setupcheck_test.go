@@ -74,7 +74,7 @@ func refusedFor(t *testing.T, err error, want string) {
 	if !errors.As(err, &r) {
 		t.Fatalf("not refused: %v", err)
 	}
-	if !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "spot configs diff setup") {
+	if !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "spot configs diff /") {
 		t.Errorf("%q does not say %q, and how to see why", err, want)
 	}
 }
