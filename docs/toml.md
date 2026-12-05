@@ -376,7 +376,9 @@ spot configs                     # says "editing until 15:30" while it is on
   are checked as always. Links in covered folders, files outside them and a removed `setup.toml` are
   refused as ever.
 - Every dialog and menu of the setup says that editing mode is on, and until when, in a
-  `.spot-editing` line at the top. `spot manage` says it in the setup's state.
+  `.spot-editing` line at the top; so does any other that loads a changed file of it, such as an
+  include. No stylesheet changes or hides that line. A dialog already open when editing mode is
+  turned on does not get the line. `spot manage` says it in the setup's state.
 - When it ends, files that changed stop loading, in dialogs already open too, until you approve them
   with `spot configs allow`, which shows everything that changed since you last approved the setup,
   not only what changed while editing.

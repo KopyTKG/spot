@@ -122,3 +122,23 @@ func TestEditingModeOfAnUnapprovedSetupDoesNothing(t *testing.T) {
 	_, err := h.CheckSetup(dir + "/spot-config/menu.toml")
 	refusedFor(t, err, "has not been approved")
 }
+
+// A dialog that loads a changed file of another setup in editing mode, an
+// include, says so too, though it lies elsewhere.
+func TestAnIncludeLetThroughByEditingIsSaid(t *testing.T) {
+	h, dir := approvedSetup(t)
+	h.write("plain/menu.toml", "title = 'x'\n")
+	h.write("setup/spot-config/menu.toml", "title = 'Changed'\n")
+	until := time.Now().Add(time.Hour)
+	h.StartEditing(dir, time.Now(), time.Hour)
+	c := h.check(h.Home + "/plain/menu.toml")
+	if _, on := c.Editing(h.Home + "/plain/menu.toml"); on {
+		t.Fatal("said before anything was let through")
+	}
+	if err := c.File(dir+"/spot-config/menu.toml", sumOf(t, dir+"/spot-config/menu.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if at, on := c.Editing(h.Home + "/plain/menu.toml"); !on || at.Sub(until) > time.Minute || until.Sub(at) > time.Minute {
+		t.Errorf("not said: %v %v", at, on)
+	}
+}

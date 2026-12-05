@@ -89,6 +89,7 @@ type setup struct {
 	err    error
 	toml   string // the digest of its setup.toml when it was found
 	store  approval.Store
+	check  *Check
 }
 
 // editing reports whether editing mode of the setup is on now: asked of the
@@ -97,7 +98,10 @@ func (x *setup) editing() bool {
 	if x.rec == nil {
 		return false
 	}
-	_, on := x.store.Editing(x.folder, Now())
+	until, on := x.store.Editing(x.folder, Now())
+	if on {
+		x.check.edited(until)
+	}
 	return on
 }
 
@@ -114,6 +118,8 @@ func (x *setup) refuse(format string, args ...any) error {
 // long as it lives: the check of each command is then one file.
 type Check struct {
 	store  approval.Store
+	emu    sync.Mutex
+	until  time.Time // the latest end of an editing mode a file was let through by
 	mu     sync.Mutex
 	in     map[string]string // folder: the setup it lies in, "" none
 	setups map[string]*setup // by folder
@@ -181,7 +187,7 @@ func (c *Check) found(dir string) *setup {
 	}
 	conf := filepath.Join(dir, approval.SetupFile)
 	st, err := os.Lstat(conf)
-	x := &setup{folder: dir, store: c.store}
+	x := &setup{folder: dir, store: c.store, check: c}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		// Taking setup.toml away does not take the check away (F12).
@@ -292,18 +298,30 @@ func (c *Check) usable(p string) (*setup, error) {
 	return x, x.folders()
 }
 
-// Editing is when editing mode ends of the setup the config at path lies in,
-// and whether it is on now: a dialog of that setup says so (#58).
+func (c *Check) edited(until time.Time) {
+	c.emu.Lock()
+	defer c.emu.Unlock()
+	if until.After(c.until) {
+		c.until = until
+	}
+}
+
+// Editing is when editing mode ends, and whether it is on, for the config at
+// path: on when the config lies in a setup in editing mode, or when any file
+// checked so far, of whatever setup, was let through only by an editing mode
+// (an include of another setup, its stylesheet). A dialog says so (#58).
 func (c *Check) Editing(path string) (time.Time, bool) {
-	real, err := c.locate(path)
-	if err != nil || real == "" {
-		return time.Time{}, false
+	c.emu.Lock()
+	until := c.until
+	c.emu.Unlock()
+	if real, err := c.locate(path); err == nil && real != "" {
+		if x := c.setupOf(real); x != nil && x.rec != nil {
+			if own, on := c.store.Editing(x.folder, Now()); on && own.After(until) {
+				until = own
+			}
+		}
 	}
-	x := c.setupOf(real)
-	if x == nil || x.rec == nil {
-		return time.Time{}, false
-	}
-	return c.store.Editing(x.folder, Now())
+	return until, !until.IsZero() && Now().Before(until)
 }
 
 // EditingLine is what every dialog and menu of a setup in editing mode says.

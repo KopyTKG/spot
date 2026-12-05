@@ -23,6 +23,7 @@ func editingLine(root *gtk.Box, cfg *config.Config) {
 	if cfg.Editing == "" {
 		return
 	}
+	guardBuiltIn()
 	l := gtk.NewLabel(cfg.Editing)
 	l.AddCSSClass("spot-editing")
 	l.SetXAlign(0)

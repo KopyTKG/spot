@@ -25,6 +25,12 @@ const builtInPriority = gtk.STYLE_PROVIDER_PRIORITY_USER + 100
 
 var builtInStyle sync.Once
 
+// editingCSS is the look of a dialog's editing mode line (#58): while it is on,
+// a setup's stylesheet loads unchecked, so none may hide the line that says so.
+const editingCSS = `
+label.spot-editing { all: initial; color: #1c1c1c; background-color: #ffcf5c; font-family: sans-serif; font-size: 10pt; font-weight: bold; padding: 4px 8px; opacity: 1; }
+`
+
 // guardBuiltIn puts the stylesheet of spot's own windows on the display, once.
 // It is one stylesheet: rules of two at one priority would be weighed by the
 // order they were added in, not by what they select. The text view's comes
@@ -32,7 +38,7 @@ var builtInStyle sync.Once
 func guardBuiltIn() {
 	builtInStyle.Do(func() {
 		p := gtk.NewCSSProvider()
-		p.LoadFromString(managerCSS + textViewCSS)
+		p.LoadFromString(editingCSS + managerCSS + textViewCSS)
 		gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), p, uint(builtInPriority))
 	})
 }

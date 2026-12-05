@@ -148,7 +148,7 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-item-error` | An item's `error` message |
 | `.spot-error` | Failed `exec` message (`on_error = "show"`) |
 | `.spot-footer` | Footer text |
-| `.spot-editing` | That the config's setup is in editing mode, and until when ([editing mode](toml.md#editing-mode)) |
+| `.spot-editing` | That the config's setup is in editing mode, and until when ([editing mode](toml.md#editing-mode)). Its look is spot's own: no stylesheet changes or hides it |
 
 ## States and inner nodes
 

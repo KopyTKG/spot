@@ -46,3 +46,25 @@ func TestADialogInEditingModeSaysSo(t *testing.T) {
 		}
 	}
 }
+
+// No stylesheet hides the line: while editing is on, a setup's loads unchecked.
+func TestNoStylesheetHidesTheEditingLine(t *testing.T) {
+	gtk.Init()
+	if gdk.DisplayGetDefault() == nil {
+		t.Skip("no display")
+	}
+	cfg, err := config.ParseConfig([]byte(listCfg), func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Editing = "Editing mode is on until 15:30"
+	l := widgetByClass(newDialog(cfg, os.Environ(), t.TempDir(), nil, nil).root, "spot-editing").(*gtk.Label)
+	_, plain, _, _ := l.Measure(gtk.OrientationVertical, -1)
+	p := gtk.NewCSSProvider()
+	p.LoadFromString("label.spot-editing, .spot-editing { font-size: 0; padding: 0; min-height: 0; color: transparent; }")
+	gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), p, gtk.STYLE_PROVIDER_PRIORITY_USER)
+	t.Cleanup(func() { gtk.StyleContextRemoveProviderForDisplay(gdk.DisplayGetDefault(), p) })
+	if _, hidden, _, _ := l.Measure(gtk.OrientationVertical, -1); hidden < plain || plain < 10 {
+		t.Errorf("height %d, was %d", hidden, plain)
+	}
+}
