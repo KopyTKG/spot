@@ -5,15 +5,18 @@ package modhost
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"gitlab.com/KopyTKG/spot/internal/action"
 	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
 	"gitlab.com/KopyTKG/spot/internal/sandbox"
 )
@@ -41,6 +45,14 @@ type Config struct {
 	Tasks     int       // 0 is DefaultTasks
 	Stderr    io.Writer // where the host complains
 	NoScope   bool      // as without a systemd user session; for tests
+
+	// Asker is who the mod is when its host asks for a built-in action: the
+	// daemon's, from the mod's approval, never anything the host says (F1). A
+	// parser's host has Parser set (F7); the zero Asker may do nothing.
+	Asker action.Asker
+	// Audit is told of every action the host asks for: done, failed or
+	// refused (F9). It holds names, targets and numbers, never text.
+	Audit func(channel.Event)
 }
 
 // Host is a running mod host.
@@ -55,6 +67,9 @@ type Host struct {
 	cgroup string // of the scope; "" when not Limited
 
 	abandoned bool
+
+	asker action.Asker
+	audit func(channel.Event)
 
 	talking  sync.Mutex // one question and its answer at a time
 	stopping sync.Mutex
@@ -141,30 +156,139 @@ func Start(c Config) (*Host, error) {
 		h.Stop()
 		return nil, fmt.Errorf("mod %s: %w", c.Name, err)
 	}
+	// Only from now: before it is ready, the host may ask for nothing.
+	h.asker, h.audit = c.Asker, c.Audit
 	return h, nil
 }
 
-// exchange sends v and waits for an answer from a host that is still fine.
+// exchange sends v and waits for an answer from a host that is still fine,
+// answering every action it asks for on the way. Asking takes from wait.
 func (h *Host) exchange(v any, wait time.Duration) (channel.Reply, error) {
 	var r channel.Reply
 	h.talking.Lock()
 	defer h.talking.Unlock()
-	h.conn.SetDeadline(time.Now().Add(wait))
+	deadline := time.Now().Add(wait)
+	h.conn.SetDeadline(deadline)
 	defer h.conn.SetDeadline(time.Time{})
-	if err := json.NewEncoder(h.conn).Encode(v); err != nil {
+	enc := json.NewEncoder(h.conn)
+	if err := enc.Encode(v); err != nil {
 		return r, fmt.Errorf("the host does not take messages: %w", err)
 	}
-	line, err := channel.ReadLine(h.in)
-	if err != nil {
-		return r, fmt.Errorf("the host did not answer: %w", err)
-	}
-	if err := json.Unmarshal(line, &r); err != nil {
-		return r, fmt.Errorf("the host answered nonsense: %w", err)
+	for asks := 1; ; asks++ {
+		r = channel.Reply{}
+		line, err := channel.ReadLine(h.in)
+		if err != nil {
+			return r, fmt.Errorf("the host did not answer: %w", err)
+		}
+		if err := json.Unmarshal(line, &r); err != nil {
+			return r, fmt.Errorf("the host answered nonsense: %w", err)
+		}
+		if r.Ask == nil {
+			break
+		}
+		a := h.act(*r.Ask, asks, deadline)
+		if err := enc.Encode(channel.Message{Op: channel.OpAnswer, Answer: &a}); err != nil {
+			return channel.Reply{}, fmt.Errorf("the host does not take messages: %w", err)
+		}
 	}
 	if !r.Ready {
 		return r, errors.New(r.Error)
 	}
 	return r, nil
+}
+
+// askTime is the most one action may take; the message's own time bounds it
+// too.
+const askTime = 5 * time.Second
+
+// act does one action the host asked for, as the Asker the daemon gave it:
+// checked at each request (F1), a parser's refused (F7), each one audited
+// (F9). Nothing the host sends here stops it: what is wrong is refused.
+func (h *Host) act(a channel.Ask, n int, deadline time.Time) channel.Answer {
+	out := channel.Answer{ID: a.ID}
+	name := shown(a.Do)
+	refuse := func(err error) channel.Answer {
+		h.event("refused", "action "+name+": "+err.Error())
+		out.Error = err.Error()
+		return out
+	}
+	if n > channel.MaxAsks {
+		return refuse(fmt.Errorf("more than %d actions while answering one message", channel.MaxAsks))
+	}
+	req := action.Request{Do: a.Do}
+	if len(a.Args) > 0 && string(a.Args) != "null" {
+		if err := json.Unmarshal(a.Args, &req.Args); err != nil {
+			return refuse(errors.New("its arguments are not a table of named values"))
+		}
+	}
+	c, err := action.Check(req, h.asker)
+	if err != nil {
+		return refuse(err)
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	defer cancel()
+	ctx, cancelAsk := context.WithTimeout(ctx, askTime)
+	defer cancelAsk()
+	result, err := do(ctx, req, h.asker) // checked again, as it is done
+	if err != nil {
+		h.event("failed", "action "+name+details(c))
+		out.Error = err.Error()
+		return out
+	}
+	h.event("action", "action "+name+details(c))
+	if result != nil {
+		b, err := json.Marshal(result)
+		if err != nil || len(b) > channel.MaxMessage-1<<20 {
+			out.Error = c.Spec.Do + ": its result cannot be passed on"
+			return out
+		}
+		out.Result = b
+	}
+	return out
+}
+
+// do is action.Do, where an action that panics fails its request rather than
+// taking the daemon with it.
+func do(ctx context.Context, req action.Request, from action.Asker) (result any, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("action %s: %v\n%s", req.Do, p, debug.Stack())
+			result, err = nil, fmt.Errorf("%s: failed", req.Do)
+		}
+	}()
+	return action.Do(ctx, req, from)
+}
+
+func (h *Host) event(kind, what string) {
+	if h.audit != nil {
+		h.audit(channel.Event{Kind: kind, What: what})
+	}
+}
+
+// shown is an action's name as the host sent it, short enough for a log.
+func shown(do string) string {
+	if len(do) > 64 {
+		do = do[:64] + "..."
+	}
+	return do
+}
+
+// details are what of a checked action the audit log may hold: its target,
+// and numbers, switches and choices. Never text, nor another name: a
+// notification's words, a window's title are the user's (F9).
+func details(c action.Checked) string {
+	var b strings.Builder
+	for _, p := range c.Spec.Params {
+		v, ok := c.Values[p.Name]
+		if !ok {
+			continue
+		}
+		switch {
+		case p.Name == c.Spec.Target, p.Type == action.Int, p.Type == action.Number, p.Type == action.Bool, p.Type == action.Choice:
+			fmt.Fprintf(&b, " %s=%v", p.Name, v)
+		}
+	}
+	return b.String()
 }
 
 // Ping reports whether the host answers in time.

@@ -48,6 +48,14 @@ var published = luaenv.Limits{Depth: 32, Values: 1 << 19, Bytes: 8 << 20, String
 // arguments bounds what a mod passes to spot.
 var arguments = luaenv.Limits{Depth: 8, Values: 1 << 16, Bytes: maxFile + 1<<20}
 
+// actArguments bounds the arguments of a built-in action: a few typed values.
+var actArguments = luaenv.Limits{Depth: 8, Values: 1024, Bytes: 64 << 10}
+
+// Act asks the daemon for a built-in action (#36) and waits for its answer:
+// the result as JSON, or why it was refused or failed. The daemon decides,
+// from the mod's approval, at each one.
+type Act func(ctx context.Context, do string, args json.RawMessage) (json.RawMessage, error)
+
 type value struct {
 	fn     *lua.LFunction // nil for a published one
 	ttl    time.Duration
@@ -68,6 +76,7 @@ type Runtime struct {
 	uses     []string
 	emptyDir string
 	approved map[string]string // digests of your own programs
+	act      Act               // nil: no actions here
 
 	values   map[string]*value
 	requests map[string]*lua.LFunction
@@ -152,9 +161,10 @@ func (r *Runtime) within5(f func() error) error {
 	return err
 }
 
-// Open runs the provider's init.lua, which says what it publishes.
-func Open(l channel.Load) (*Runtime, channel.Reply) {
-	r := &Runtime{L: luaenv.New(false), name: l.Mod.Name, grants: l.Grants, files: l.Files,
+// Open runs the provider's init.lua, which says what it publishes. act is how
+// it asks the daemon for built-in actions.
+func Open(l channel.Load, act Act) (*Runtime, channel.Reply) {
+	r := &Runtime{L: luaenv.New(false), name: l.Mod.Name, grants: l.Grants, files: l.Files, act: act,
 		parsers: parser.Call{Mods: l.Parsers}, uses: l.Mod.Manifest.Uses, emptyDir: l.EmptyDir, approved: l.Approved,
 		values: map[string]*value{}, requests: map[string]*lua.LFunction{},
 		required: map[string]lua.LValue{}, loading: map[string]bool{}, ctx: context.Background(),
@@ -358,6 +368,33 @@ func (r *Runtime) failed(L *lua.LState, what, path string, err error) int {
 	return 2
 }
 
+// actArgs are the arguments of spot.act as JSON: a table of named values,
+// copied once, raw (S42). Numbers come out as numbers, a table with keys 1 to
+// n as a list, any other as a record; functions, userdata, tables in
+// themselves, nesting past 8 and too much are refused. nil or {} is none.
+func actArgs(v lua.LValue) (json.RawMessage, error) {
+	if v == lua.LNil {
+		return nil, nil
+	}
+	if _, ok := v.(*lua.LTable); !ok {
+		return nil, fmt.Errorf("the arguments are a table of named values, not a %s", v.Type())
+	}
+	out, err := luaenv.ToGo(v, actArguments)
+	if err != nil {
+		return nil, fmt.Errorf("the arguments: %v", err)
+	}
+	switch out := out.(type) {
+	case []any:
+		if len(out) > 0 {
+			return nil, errors.New("the arguments are named: { set = { 5, 10 } }")
+		}
+		return nil, nil
+	case map[string]any:
+		return json.Marshal(out)
+	}
+	return nil, errors.New("the arguments are a table of named values")
+}
+
 var itemName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 var fileName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_/-]*(\.lua)?$`)
 
@@ -559,6 +596,32 @@ func (r *Runtime) install(config json.RawMessage) error {
 		}
 		r.audit("refused", "env "+name)
 		return raise(L, "env %q: no permission", name)
+	})
+	add("act", func(L *lua.LState) int {
+		do := L.CheckString(1)
+		if len(do) > 128 {
+			return raise(L, "spot.act: no action has so long a name")
+		}
+		args, err := actArgs(L.Get(2))
+		if err != nil {
+			return raise(L, "spot.act(%q): %v", do, err)
+		}
+		if r.act == nil {
+			return raise(L, "spot.act(%q): no action can be asked for here", do)
+		}
+		res, err := r.act(r.ctx, do, args)
+		if err != nil {
+			return raise(L, "%v", err)
+		}
+		if len(res) == 0 {
+			L.Push(lua.LNil)
+			return 1
+		}
+		var v any
+		if err := json.Unmarshal(res, &v); err != nil {
+			return raise(L, "spot.act(%q): an answer that is not JSON", do)
+		}
+		return push(L, v)
 	})
 	add("time", func(L *lua.LState) int {
 		L.Push(lua.LNumber(float64(time.Now().UnixMilli()) / 1000))

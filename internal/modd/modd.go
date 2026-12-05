@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,6 +22,7 @@ import (
 	"syscall"
 	"time"
 
+	"gitlab.com/KopyTKG/spot/internal/action"
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/mod"
@@ -402,6 +404,8 @@ func (m *Manager) ready(p *provider) error {
 	}
 	c.Stderr = &complaints{mod: name, left: 3}
 	c.Memory = memory
+	c.Asker = Asker(name, record)
+	c.Audit = m.auditor(name)
 	h, err := modhost.Start(c)
 	if err != nil {
 		return m.failed(p, err)
@@ -794,6 +798,34 @@ func (m *Manager) record(name string, r channel.Reply) {
 	keep(AuditPath(m.store, name), did)
 }
 
+// actionTables are the permissions tables that grant built-in actions (#36).
+var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal"}
+
+// Asker is who a provider is when it asks for a built-in action: what its
+// approval record grants, read by the daemon (F1). Nothing its host says
+// counts.
+func Asker(name string, record *approval.Record) action.Asker {
+	a := action.Asker{Mod: name, Grants: map[string]map[string]string{}}
+	if record == nil || record.Permissions == nil {
+		return a
+	}
+	kinds := record.Permissions.Kinds()
+	for _, t := range actionTables {
+		if len(kinds[t]) > 0 {
+			a.Grants[t] = maps.Clone(kinds[t])
+		}
+	}
+	return a
+}
+
+// auditor writes each action a mod's host asks for to its audit log, as it is
+// answered: the daemon's own record, not what the host reports (F9).
+func (m *Manager) auditor(name string) func(channel.Event) {
+	return func(e channel.Event) {
+		keep(AuditPath(m.store, name), []string{fmt.Sprintf("%-8s %s", e.Kind, strconv.Quote(e.What))})
+	}
+}
+
 // complaints passes on the first lines a host writes to its error output. A
 // host that runs out of memory prints a long report, and may be started again
 // and again: the daemon's log keeps the lines that say what happened.
@@ -851,7 +883,9 @@ func (m *Manager) Parse(name string, input []byte) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	h, err := modhost.Start(modhost.Config{Name: name, Policy: sandbox.Policy{Self: m.host}, Stderr: &complaints{mod: name, left: 3}})
+	// A parser can do no action (F7), whatever its host asks.
+	h, err := modhost.Start(modhost.Config{Name: name, Policy: sandbox.Policy{Self: m.host}, Stderr: &complaints{mod: name, left: 3},
+		Asker: action.Asker{Mod: name, Parser: true}, Audit: m.auditor(name)})
 	if err != nil {
 		return nil, err
 	}
