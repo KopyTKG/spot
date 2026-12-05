@@ -2,8 +2,10 @@ package ui
 
 import (
 	"errors"
+	"gitlab.com/KopyTKG/spot/internal/sandbox"
 	"log"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"gitlab.com/KopyTKG/spot/internal/capture"
@@ -14,7 +16,7 @@ import (
 // with no shell between; it stays to serve it after we are gone, which a dialog
 // shown by its own process could not do itself.
 func copyText(text string, env []string, dir string) error {
-	c := exec.Command("wl-copy")
+	c := exec.Command(filepath.Join(sandbox.SystemPath, "wl-copy"))
 	c.Env, c.Dir = env, dir
 	c.Stdin = strings.NewReader(text)
 	err := c.Run()

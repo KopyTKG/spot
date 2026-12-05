@@ -74,3 +74,16 @@ func TestTheAskerIsTheApprovalsActionTables(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// What any approved mod may write is what the actions that start something
+// outside the sandbox refuse, whichever mod asks (#36 review).
+func TestWritableIsEveryApprovedMods(t *testing.T) {
+	f := newFixture(t)
+	f.write("mods/m/mod.toml", "[permissions.write]\n'~/.local/bin' = 'to put its tool there'\n")
+	f.write("mods/m/init.lua", "\n")
+	f.approve()
+	got, err := Writable(f.store)
+	if err != nil || len(got) != 1 || got[0] != os.Getenv("HOME")+"/.local/bin" {
+		t.Errorf("%q %v", got, err)
+	}
+}

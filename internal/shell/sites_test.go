@@ -35,12 +35,8 @@ var started = map[string]int{
 
 // onPath are the programs of the list above still found on PATH, by a bare
 // name: whatever is first there runs. A program is named by its full path
-// (notify-send and the built-in actions are, in /usr/bin); these are to
-// follow, and no other may be added.
-var onPath = map[string][]string{
-	"internal/ui/command.go":          {"wl-copy"},
-	"internal/ui/manager_terminal.go": {"xdg-terminal-exec"},
-}
+// (in /usr/bin); none is left, and none may be added.
+var onPath = map[string][]string{}
 
 // starts are what starts a program, by import path and name: used in any way,
 // called or passed on.

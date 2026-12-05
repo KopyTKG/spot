@@ -6,9 +6,10 @@
 //
 // A new kind adds its package here, as a blank import:
 //
-//	import _ "gitlab.com/KopyTKG/spot/internal/action/hyprland"
+//	import _ "gitlab.com/KopyTKG/spot/internal/action/<kind>"
 package all
 
 import (
 	_ "gitlab.com/KopyTKG/spot/internal/action/hyprland"
+	_ "gitlab.com/KopyTKG/spot/internal/action/system"
 )

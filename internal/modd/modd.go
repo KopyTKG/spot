@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"maps"
 	"os"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
+	"gitlab.com/KopyTKG/spot/internal/action/system"
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/mod"
@@ -134,6 +136,10 @@ func New(store approval.Store, host, runtime string) (*Manager, error) {
 		return nil, err
 	}
 	m := &Manager{store: store, host: host, empty: empty, mods: map[string]*provider{}, done: make(chan struct{})}
+	// What any approved mod may write: the actions that start something
+	// outside the sandbox refuse what one mod could have planted for another
+	// (#36 review).
+	system.Writable = func() ([]string, error) { return Writable(store) }
 	m.Notify = func(title, body string) {
 		conf, err := config.ModsConfig(store.Config)
 		if err != nil {
@@ -949,4 +955,40 @@ func approvedParser(store approval.Store, name string) (map[string]mod.Mod, erro
 
 func before011(name string) error {
 	return fmt.Errorf("%s was approved before 0.11, and approvals only root can write have replaced those: spot mods allow %s", name, name)
+}
+
+// Writable is every folder a mod with an approval record may write, expanded
+// as its sandbox would: whether the mod is as approved or not, a record says
+// it was let write there.
+func Writable(store approval.Store) ([]string, error) {
+	entries, err := os.ReadDir(store.Records)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	vars := modperm.Vars(os.Getenv)
+	var out []string
+	for _, e := range entries {
+		name, ok := strings.CutSuffix(e.Name(), ".json")
+		if !ok || e.IsDir() || !mod.ValidName(name) {
+			continue
+		}
+		r, err := store.Record(name)
+		if err != nil {
+			return nil, fmt.Errorf("the approval of %s cannot be read, so what it may write is not known: %w", name, err)
+		}
+		if r == nil || r.Permissions == nil {
+			continue
+		}
+		for path := range r.Permissions.Write {
+			p, err := modperm.Expand(path, vars)
+			if err != nil {
+				return nil, fmt.Errorf("mod %s, write %q: %w", name, path, err)
+			}
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }

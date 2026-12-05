@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"gitlab.com/KopyTKG/spot/internal/sandbox"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -19,7 +21,7 @@ func TerminalOpener() func(args ...string) error {
 		if err != nil {
 			return fmt.Errorf("cannot tell where spot is: %w", err)
 		}
-		c := exec.Command("xdg-terminal-exec", append([]string{self, "manage"}, args...)...)
+		c := exec.Command(filepath.Join(sandbox.SystemPath, "xdg-terminal-exec"), append([]string{self, "manage"}, args...)...)
 		// Not from its cache: a file in ~/.cache that holds a whole command
 		// line, which anything able to write there could have written (#36).
 		c.Env = append(os.Environ(), "XTE_CACHE_ENABLED=false")
