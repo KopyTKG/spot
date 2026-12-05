@@ -447,6 +447,7 @@ what it means. There is no redirection of any kind: to keep output, use `spot.wr
 | Memory of the whole mod, programs included | 256 MB, no swap | by its [scope](#processes); `memory` in `[mod.<name>]` changes it |
 | Tasks of the whole mod | 128 | threads count: the host alone needs about 8, `java` used 16 |
 | Output kept from a command (`stdout`, `stderr`) | 8 MB | the program is killed beyond it |
+| Output of a [root command](#root-commands) (`output = true`) | 1 MiB, 8 per mod, 5 minutes | cut after the last whole line; read once; dropped when the mod is reloaded, changed or revoked |
 | Size of a file read | 8 MB | |
 | Timers per mod | 64 | |
 | Notifications per mod | a few per hour | so that failing and recovering in turn cannot flood |
@@ -495,6 +496,10 @@ values as words of their own. A menu entry of a config may name them too, withou
 | `clipboard.read` (**dangerous**) | `[permissions.clipboard]` `read = "why"` | none | the text on the clipboard |
 | `open.url` (**dangerous**) | `[permissions.open]` the host: `"github.com" = "why"` | `host`: as listed; `path`: from the `/` after the host, may be left out; `scheme`: `"https"` (the default) or `"http"` | nothing |
 | `terminal.open` (**dangerous**) | `[permissions.terminal]` the command in full: `"htop -d 10" = "why"` | `program`: the file name of the entry's program, `"htop"` | nothing |
+
+`audio.output.default` and `brightness.set` are not marked dangerous: they can send sound to
+another output or turn a screen dark, which you see or hear at once, but they read nothing and send
+nothing anywhere. Two outputs of the same name are told apart by id only: `name` takes the lowest.
 
 A name (a unit, a process, a host, a program, a mode, an output, a device) is plain: letters, digits and `_ . - @ :`, not starting
 with `-`, at most 128 long. A line of text is printable, at most 1000 characters, with no new line or

@@ -20,7 +20,12 @@ hypr-setup's scripts can be mods ([modding.md](docs/modding.md#built-in-actions-
 - `hyprland.read.clients`: every window, its title private as `read.window`'s is. `read`.
 - A root command whose entry says `output = true` hands what it prints to the mod, which reads it
   with `root.output` once it has ended: text, at most 1 MiB, read once. The review says so;
-  turning it on or off is approved again.
+  turning it on or off is approved again. What it printed is dropped when the mod is reloaded,
+  changed or revoked.
+- `output` is now a key of a root command, so a hole may no longer be called `{output}`: a mod that
+  had one must rename it, and is approved again.
+- The review's warning "It can read private things AND reach the network" counts window titles
+  (`hyprland` `read`), the clipboard and a root command's output too.
 
 ## 0.12.1 — 2026-12-05
 

@@ -154,4 +154,22 @@ func TestARootCommandsOutputIsHandedToTheMod(t *testing.T) {
 	if _, err := read(a, "sockets", all[len(all)-1]); err != nil {
 		t.Errorf("the newest: %v", err)
 	}
+	// Past Keep it is dropped whoever asks next, not held until the same mod
+	// runs another command; Forget drops a mod's at once.
+	Keep = 50 * time.Millisecond
+	gone := ran(t, a, "sockets", ended)
+	time.Sleep(100 * time.Millisecond)
+	keptMu.Lock()
+	sweep()
+	_, left := outputs["sockets"][gone]
+	keptMu.Unlock()
+	if left {
+		t.Error("an output past Keep is still held")
+	}
+	Keep = time.Minute
+	id = ran(t, a, "sockets", ended)
+	Forget("sockets")
+	if _, err := read(a, "sockets", id); err == nil {
+		t.Error("read after Forget")
+	}
 }

@@ -410,3 +410,21 @@ func TestApprovalsFromBeforeCountForNothing(t *testing.T) {
 		}
 	}
 }
+
+// What reads private things is not only a read grant: window titles, the
+// clipboard and a root command's output count too, beside the network.
+func TestPrivateThingsBesideTheNetwork(t *testing.T) {
+	net := Item{Kind: "net", What: "example.com"}
+	for _, i := range []Item{
+		{Kind: "hyprland", What: "read"},
+		{Kind: "clipboard", What: "read"},
+		{Kind: "root", What: "sockets: /usr/bin/ss -H -tunap  (output to the mod)"},
+	} {
+		if c := Combinations([]Item{i, net}); len(c) != 1 || !strings.Contains(c[0], "private things AND reach the network") {
+			t.Errorf("%v: %q", i, c)
+		}
+	}
+	if c := Combinations([]Item{{Kind: "root", What: "enable: /usr/bin/ufw --force enable"}, net}); len(c) != 0 {
+		t.Errorf("a root command without output: %q", c)
+	}
+}

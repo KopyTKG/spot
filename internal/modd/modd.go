@@ -734,6 +734,7 @@ func (m *Manager) Reload(name string) {
 		}
 		p.mu.Lock()
 		p.stop()
+		root.Forget(p.name) // what its earlier root commands printed is not for what comes next
 		p.failures, p.notBefore = 0, time.Time{}
 		for w := range p.watchers {
 			p.due[w.item] = time.Now()

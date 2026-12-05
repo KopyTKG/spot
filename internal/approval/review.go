@@ -123,7 +123,9 @@ func Combinations(items []Item) []string {
 		switch {
 		case i.Kind == "net" || i.Kind == "socket":
 			out = true
-		case (i.Kind == "read" || i.Kind == "env") && i.Danger != "":
+		case (i.Kind == "read" || i.Kind == "env") && i.Danger != "",
+			(i.Kind == "hyprland" || i.Kind == "clipboard") && i.What == "read",
+			i.Kind == "root" && strings.Contains(i.What, "output to the mod"):
 			private = true
 		case i.Kind == "write" && i.Danger != "":
 			later = true

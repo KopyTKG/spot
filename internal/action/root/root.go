@@ -329,6 +329,8 @@ func run(_ context.Context, c action.Checked) (any, error) {
 		timedOut.Store(true)
 		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	})
+	// Who is told is fixed when it starts, not read again when it ends.
+	audit, ended := Audit, Ended
 	go func() {
 		err := cmd.Wait()
 		timer.Stop()
@@ -344,23 +346,23 @@ func run(_ context.Context, c action.Checked) (any, error) {
 		switch {
 		case timedOut.Load():
 			e.Status, e.How = -1, "timeout"
-			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d): took too long, killed after %v: %s", id, Limit, line))
+			audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d): took too long, killed after %v: %s", id, Limit, line))
 		case e.How == "killed":
-			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d): %v: %s", id, err, line))
+			audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d): %v: %s", id, err, line))
 		case e.Status == 0:
-			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d), status 0: %s", id, line))
+			audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d), status 0: %s", id, line))
 		default:
-			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d), status %d (refused, a wrong password, or the command failed): %s", id, e.Status, line))
+			audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d), status %d (refused, a wrong password, or the command failed): %s", id, e.Status, line))
 		}
 		if k != nil {
-			Audit(c.Asker.Mod, "root", fmt.Sprintf("output (%d): %s, kept for the mod", id, k.said()))
+			audit(c.Asker.Mod, "root", fmt.Sprintf("output (%d): %s", id, k.said()))
 		}
 		if e.Status != 0 && len(said.b) > 0 {
 			log.Printf("mod %s: root %s: %s", c.Asker.Mod, r.Name, strconv.Quote(string(said.b)))
 		}
 		busy.Unlock()
-		if Ended != nil {
-			Ended(c.Asker.Mod, e)
+		if ended != nil {
+			ended(c.Asker.Mod, e)
 		}
 	}()
 	return id, nil
@@ -419,11 +421,11 @@ func (w *first) kept(name string) *kept {
 func (k *kept) said() string {
 	switch {
 	case k.err != nil:
-		return "not text, not"
+		return "not text, not kept"
 	case k.cut:
-		return fmt.Sprintf("%d bytes, cut at %d", len(k.text), MaxOutput)
+		return fmt.Sprintf("%d bytes, cut at %d, kept for the mod", len(k.text), MaxOutput)
 	}
-	return fmt.Sprintf("%d bytes", len(k.text))
+	return fmt.Sprintf("%d bytes, kept for the mod", len(k.text))
 }
 
 var (
@@ -444,11 +446,7 @@ func keep(mod string, id int64, k *kept) {
 		outputs[mod] = m
 	}
 	m[id] = k
-	for i, o := range m {
-		if !o.running && time.Now().After(o.until) {
-			delete(m, i)
-		}
-	}
+	sweep()
 	for len(m) > maxKept {
 		oldest := int64(-1)
 		for i := range m {
@@ -475,6 +473,7 @@ func output(_ context.Context, c action.Checked) (any, error) {
 	id := c.Values["id"].(int64)
 	keptMu.Lock()
 	defer keptMu.Unlock()
+	sweep()
 	k, ok := outputs[c.Asker.Mod][id]
 	if !ok || k.name != r.Name || !k.running && time.Now().After(k.until) {
 		return nil, fmt.Errorf("root.output %s: no output of command %d: not one of this entry's, read already, or kept no longer (%v)", r.Name, id, Keep)
@@ -500,4 +499,28 @@ func (w *bounded) Write(p []byte) (int, error) {
 		w.b = w.b[len(w.b)-maxSaid:]
 	}
 	return len(p), nil
+}
+
+// sweep drops what has been kept past Keep, of every mod, so that it is not
+// held until the same mod runs another command. keptMu is held.
+func sweep() {
+	now := time.Now()
+	for mod, m := range outputs {
+		for i, o := range m {
+			if !o.running && now.After(o.until) {
+				delete(m, i)
+			}
+		}
+		if len(m) == 0 {
+			delete(outputs, mod)
+		}
+	}
+}
+
+// Forget drops every output kept for mod: when it is reloaded, changed or
+// revoked, nothing its earlier commands printed is left for a mod of that name.
+func Forget(mod string) {
+	keptMu.Lock()
+	defer keptMu.Unlock()
+	delete(outputs, mod)
 }
