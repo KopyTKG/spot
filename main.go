@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	_ "gitlab.com/KopyTKG/spot/internal/action/all" // every kind of built-in action (#36)
 	"gitlab.com/KopyTKG/spot/internal/client"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/daemon"

@@ -95,6 +95,7 @@ var descriptions = map[string]string{
 	"Item.labels":                   "segmented: what each option shows.",
 	"Item.exec":                     "button: the command it runs.",
 	"Item.close":                    "button: start the command and close the dialog.",
+	"Item.action":                   "button: a built-in action it does instead of exec or call: { do = \"<kind>.<action>\", <its arguments> }. Written as an action, not as a command line; the actions are in docs/modding.md.",
 	"Item.timeout":                  "Milliseconds a control's command may take. Default 10000.",
 	"Item.format":                   "meter: text beside the bar, with {value}.",
 	"Item.switches":                 "list: rows are \"LABEL<tab>KEY<tab>on|off\"; rows with a state are switches.",
@@ -142,6 +143,7 @@ var descriptions = map[string]string{
 	"Entry.exec":                    "Close the menu and run a command.",
 	"Entry.terminal":                "Close the menu and run a command in a terminal.",
 	"Entry.open":                    "Close the menu and open a file or URL.",
+	"Entry.action":                  "Close the menu and do a built-in action: { do = \"<kind>.<action>\", <its arguments> }. Written as an action, not as a command line; the actions are in docs/modding.md.",
 	"Entry.hold":                    "terminal: wait for Enter before it closes.",
 	"Entry.back":                    "exec: the command's dialog gets a Back to this page.",
 	"AppsConfig.paths":              "Folders scanned for applications.",
@@ -195,6 +197,13 @@ var descriptions = map[string]string{
 	"Permissions.net":               "Network hosts it reaches: what, and why.",
 	"Permissions.netlink":           "Kernel netlink families it uses: what, and why.",
 	"Permissions.socket":            "Sockets it connects to: what, and why.",
+	"Permissions.hyprland":          "Built-in Hyprland actions it asks for (read, window, monitor, look, input), and why.",
+	"Permissions.service":           "User services it may start, stop or restart, by unit, and why.",
+	"Permissions.process":           "Processes it may signal or start again, by name, and why.",
+	"Permissions.notify":            "Notifications it may send (send), and why.",
+	"Permissions.clipboard":         "The clipboard: read, write, and why.",
+	"Permissions.open":              "Hosts whose URLs it may open, and why.",
+	"Permissions.terminal":          "What it may open in a terminal, each in full, and why.",
 }
 
 // values are the keys that take only these.

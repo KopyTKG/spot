@@ -113,15 +113,16 @@ type Item struct {
 	Error        string   // message shown when the item is invalid
 
 	// Live controls: they apply at once and the dialog stays open (see live.go).
-	State    string   `spot:"command"`                  // switch, segmented, scale, list (switches): command printing the current value
-	OnChange string   `toml:"on_change" spot:"command"` // ... and the command that applies a new one
-	Look     string   // switch: "switch" (default) | "button" | "checkbox"
-	Labels   []string // segmented: what each option shows (default: the option)
-	Exec     string   `spot:"command"` // button: the command it runs
-	Close    bool     // button: start the command and close the dialog
-	Timeout  int      // ms a control's command may take (default 10000)
-	Format   string   // meter: the text beside the bar, with {value} (default "{value}")
-	Switches bool     // list: rows are "LABEL<TAB>KEY<TAB>on|off"; rows with a state are switches
+	State    string     `spot:"command"`                  // switch, segmented, scale, list (switches): command printing the current value
+	OnChange string     `toml:"on_change" spot:"command"` // ... and the command that applies a new one
+	Look     string     // switch: "switch" (default) | "button" | "checkbox"
+	Labels   []string   // segmented: what each option shows (default: the option)
+	Exec     string     `spot:"command"` // button: the command it runs
+	Action   ActionCall `spot:"action"`  // button: a built-in action it does instead: { do = "...", <its arguments> }
+	Close    bool       // button: start the command and close the dialog
+	Timeout  int        // ms a control's command may take (default 10000)
+	Format   string     // meter: the text beside the bar, with {value} (default "{value}")
+	Switches bool       // list: rows are "LABEL<TAB>KEY<TAB>on|off"; rows with a state are switches
 
 	// Mods (see mods.go).
 	From             string // list, switch, segmented, scale: <mod>.<value> to show

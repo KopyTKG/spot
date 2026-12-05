@@ -42,6 +42,7 @@ For a single commented file with every key and its default, see
 - [`[apps]`](#apps-1) · [`[[sources]]`](#sources)
 - [`[submit]`](#submit)
 - [Menus](#menus)
+  - [Built-in actions](#built-in-actions)
 - [Environment overrides](#environment-overrides)
 
 ## Mods
@@ -308,7 +309,9 @@ every command the configs run, grouped:
   through a link into the setup), or by a name a covered folder holds a program of. In an include,
   `$SPOT_CONFIG_DIR` is the folder of whichever config opened it: covered only if it is from each.
 
-Every file of the setup that reads as a config is listed, whatever it is called.
+Every file of the setup that reads as a config is listed, whatever it is called. After the commands,
+**ACTIONS** lists the [built-in actions](#built-in-actions) its menus and buttons do, with their
+values: no commands, but approving the setup approves them too.
 
 Type the setup folder's name to approve it. [`spot manage`](modding.md#the-manager) shows the same,
 and opens a terminal to approve one setup or mod at a time.
@@ -827,7 +830,8 @@ A few options side by side, one of them chosen.
 |-----|---------|-------------|
 | `label` | required | Its text |
 | `exec` | required | The command |
-| `close` | `false` | `true`: start the command detached and close the dialog (status 0, nothing printed). `false`: wait for it, keep the dialog and read every state again |
+| `action` | | Instead of `exec` (or `call`): a [built-in action](#built-in-actions), `{ do = "<kind>.<action>", <its arguments> }`. It is waited for; what fails is shown as a failed command is |
+| `close` | `false` | `true`: start the command detached and close the dialog (status 0, nothing printed); with `action`, close once it is done. `false`: wait for it, keep the dialog and read every state again |
 | `timeout` | `10000` | ms, only for `close = false` |
 
 ### `separator`
@@ -1100,6 +1104,9 @@ A page has a `title` (default: its name) and one or more `[[page.<name>.entry]]`
 | `exec` | Closes the menu and runs a shell command |
 | `terminal` | Closes the menu and runs a shell command in a terminal. With `hold = true` the terminal waits for Enter before closing |
 | `open` | Closes the menu and opens a file or URL (`xdg-open`; no shell, `~` is not expanded) |
+| `dialog` | Shows another config in this window, with Back to here |
+| `action` | Does one of spot's [built-in actions](#built-in-actions) |
+| `state` with `on_change` | A [switch](#headings-switches-search-words-confirm) |
 
 With `back = true`, an `exec` entry's command gets `SPOT_BACK`, so a dialog it opens has a Back to
 this page, and the menu's window is kept for it.
@@ -1124,6 +1131,33 @@ is defined once.
 
 **A menu is a program:** its commands run as you, with no check. Open only menus you would run as a
 script.
+
+### Built-in actions
+
+An entry can do one of spot's own actions instead of running a command. It is written as an action,
+not as a command line: `do` names it, the other keys are its arguments. (These are not the
+[actions](#actions) of a right click, which are sets of commands.)
+
+```toml
+[[page.look.entry]]
+label  = "Gaps"
+action = { do = "hyprland.look.gaps", toggle = [[5, 10], [0, 0]] }
+```
+
+Enter does it; the menu waits, then closes, or says in it what refused or failed and stays. The
+actions there are, and the arguments each takes, are listed in
+[modding.md](modding.md#built-in-actions): the same ones a mod asks for, but a config needs no
+permission for them.
+
+- `action` is one of the keys an entry does exactly one of: not beside `exec`, `terminal`, `open`,
+  `page`, `dialog` or a switch. `confirm` goes with it.
+- A config whose action does not exist, or whose arguments are not the action's (an unknown key, a
+  value of the wrong type or out of range), does not open: the error names the page and the entry.
+  It is checked again each time it is done.
+- A [`button`](#button) takes `action` too, instead of `exec` or `call`.
+- An action is not a command: the [review of a setup](#setups-approving-what-your-configs-run) lists
+  it apart, with its values, and approving the setup approves it. Its values are in the config
+  file, so changing one is a change to the setup.
 
 ### Pages fed by mods
 
@@ -1249,7 +1283,7 @@ confirm = "Reboot now?"
   search and the selection. The state is read when the page is shown and again after a flip; one that
   cannot be read shows `…` and is not changed on a guess.
 - **`keywords`** are found by whole words or their beginnings (`unin` finds `uninstall`).
-- **`confirm`** asks before `exec`, `terminal` or `open`. *Cancel* is chosen to begin with, so
+- **`confirm`** asks before `exec`, `terminal`, `open`, `dialog` or `action`. *Cancel* is chosen to begin with, so
   Enter twice does nothing. [Actions](#actions) take `confirm` too.
 - A page fed by a mod can give `"heading": true` rows, and switch rows (`"state": true`) when the
   page has `call`: flipping one calls `<mod>.<request>(key, "true"|"false")` and asks for the rows

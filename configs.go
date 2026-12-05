@@ -284,8 +284,8 @@ func allowSetup(s approval.Store, folder string) int {
 	if old != nil {
 		changed = ", changed since you approved it"
 	}
-	fmt.Printf("%s: %d files in %d covered folders, %d commands (%d not covered, %d not checked)%s.\nRoot's writer now reads the files itself and shows them: read and approve there.\n\n",
-		approval.Line(x.Folder), len(x.Files), len(x.Covers), len(x.Commands), n[commands.NotCovered], n[commands.Unchecked], changed)
+	fmt.Printf("%s: %d files in %d covered folders, %d commands (%d not covered, %d not checked), %d actions%s.\nRoot's writer now reads the files itself and shows them: read and approve there.\n\n",
+		approval.Line(x.Folder), len(x.Files), len(x.Covers), len(x.Commands), n[commands.NotCovered], n[commands.Unchecked], len(x.Actions), changed)
 	if err := escalate("approve the setup "+x.Folder, "setup", x.Folder); err != nil {
 		return modsError("%s was not approved", approval.Line(x.Folder))
 	}

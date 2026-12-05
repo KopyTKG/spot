@@ -5,11 +5,25 @@
     "Permissions": {
       "additionalProperties": false,
       "properties": {
+        "clipboard": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The clipboard: read, write, and why.",
+          "type": "object"
+        },
         "env": {
           "additionalProperties": {
             "type": "string"
           },
           "description": "Environment variables it reads: what, and why.",
+          "type": "object"
+        },
+        "hyprland": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Built-in Hyprland actions it asks for (read, window, monitor, look, input), and why.",
           "type": "object"
         },
         "net": {
@@ -26,6 +40,27 @@
           "description": "Kernel netlink families it uses: what, and why.",
           "type": "object"
         },
+        "notify": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Notifications it may send (send), and why.",
+          "type": "object"
+        },
+        "open": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Hosts whose URLs it may open, and why.",
+          "type": "object"
+        },
+        "process": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Processes it may signal or start again, by name, and why.",
+          "type": "object"
+        },
         "read": {
           "additionalProperties": {
             "type": "string"
@@ -40,6 +75,13 @@
           "description": "Programs it runs: what, and why.",
           "type": "object"
         },
+        "service": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "User services it may start, stop or restart, by unit, and why.",
+          "type": "object"
+        },
         "setenv": {
           "additionalProperties": {
             "type": "string"
@@ -52,6 +94,13 @@
             "type": "string"
           },
           "description": "Sockets it connects to: what, and why.",
+          "type": "object"
+        },
+        "terminal": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "What it may open in a terminal, each in full, and why.",
           "type": "object"
         },
         "write": {

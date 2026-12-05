@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"unicode"
@@ -66,17 +67,19 @@ func (p *Page) leads() []string {
 	return out
 }
 
-// Entry is one row. It does exactly one of Page, Exec, Terminal and Open.
+// Entry is one row. It does exactly one of Page, Exec, Terminal, Open, Dialog,
+// Action, or State with OnChange.
 type Entry struct {
 	Label    string
-	Page     string // go to this page
-	Exec     string `spot:"command"` // close the menu and run a command
-	Terminal string `spot:"command"` // close the menu and run a command in a terminal
-	Open     string // close the menu and open a file or URL
-	Dialog   string // show another config in this window, with Back to here
-	Hold     bool   // terminal only: wait for Enter before the terminal closes
-	Back     bool   // exec only: the command's dialog gets a Back to this page
-	Actions  string // the name of a set in [actions], instead of the page's
+	Page     string     // go to this page
+	Exec     string     `spot:"command"` // close the menu and run a command
+	Terminal string     `spot:"command"` // close the menu and run a command in a terminal
+	Open     string     // close the menu and open a file or URL
+	Dialog   string     // show another config in this window, with Back to here
+	Action   ActionCall `spot:"action"` // close the menu and do a built-in action: { do = "...", <its arguments> }
+	Hold     bool       // terminal only: wait for Enter before the terminal closes
+	Back     bool       // exec only: the command's dialog gets a Back to this page
+	Actions  string     // the name of a set in [actions], instead of the page's
 
 	Heading  string // the title of a section; the entry is nothing else
 	Keywords string // words a search finds the entry by, not shown
@@ -279,7 +282,7 @@ func (c *Config) checkMenu() error {
 			where := fmt.Sprintf("page %q, entry %d", name, i+1)
 			if e.Heading != "" {
 				switch {
-				case e != (Entry{Heading: e.Heading}):
+				case !reflect.DeepEqual(e, Entry{Heading: e.Heading}):
 					return fmt.Errorf("%s: a heading takes no other keys", where)
 				case strings.ContainsAny(e.Heading, "\n\r"):
 					return fmt.Errorf("%s: a heading is one line", where)
@@ -300,8 +303,16 @@ func (c *Config) checkMenu() error {
 					actions++
 				}
 			}
+			if e.Action != nil {
+				actions++
+			}
 			if actions != 1 {
-				return fmt.Errorf("%s (%q): wants exactly one of page, exec, terminal, open, dialog, or state with on_change", where, WithoutIcon(e.Label))
+				return fmt.Errorf("%s (%q): wants exactly one of page, exec, terminal, open, dialog, action, or state with on_change", where, WithoutIcon(e.Label))
+			}
+			if e.Action != nil {
+				if err := e.Action.check(); err != nil {
+					return fmt.Errorf("%s (%q): %w", where, WithoutIcon(e.Label), err)
+				}
 			}
 			switch {
 			case (e.State == "") != (e.OnChange == ""):
@@ -310,8 +321,8 @@ func (c *Config) checkMenu() error {
 				return fmt.Errorf("%s: look, on and off go with a switch", where)
 			case e.Look != "" && e.Look != "switch" && e.Look != "button" && e.Look != "checkbox":
 				return fmt.Errorf("%s: look: unknown %q (want \"switch\", \"button\" or \"checkbox\")", where, e.Look)
-			case e.Confirm != "" && e.Exec == "" && e.Terminal == "" && e.Open == "" && e.Dialog == "":
-				return fmt.Errorf("%s: confirm goes with exec, terminal, open or dialog", where)
+			case e.Confirm != "" && e.Exec == "" && e.Terminal == "" && e.Open == "" && e.Dialog == "" && e.Action == nil:
+				return fmt.Errorf("%s: confirm goes with exec, terminal, open, dialog or action", where)
 			case strings.HasPrefix(e.Dialog, "-"):
 				return fmt.Errorf("%s: dialog takes a config file", where)
 			}

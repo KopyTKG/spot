@@ -21,7 +21,7 @@ func TestModKeys(t *testing.T) {
 		"from and state":            {item("type='switch'\nid='s'\nfrom='a.b'\nstate='echo'"), "take the place"},
 		"call and on_change":        {item("type='switch'\nid='s'\ncall='a.b'\non_change='echo'"), "takes the place"},
 		"call on a plain list":      {item("type='list'\nid='l'\noptions=['x']\ncall='a.b'"), "call only applies"},
-		"button with neither":       {item("type='button'\nlabel='x'"), "exec or call"},
+		"button with neither":       {item("type='button'\nlabel='x'"), "exactly one of exec, call and action"},
 		"parse without run":         {item("type='list'\nid='l'\nparse='p'"), "say run"},
 		"run and from":              {item("type='list'\nid='l'\nrun='ss'\nfrom='a.b'"), "takes no options"},
 		"run and stdin":             {item("type='list'\nid='l'\nrun='ss'\nstdin=true"), "no options or stdin"},
