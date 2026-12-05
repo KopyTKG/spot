@@ -40,12 +40,26 @@ type Permissions struct {
 	Net     map[string]string `toml:"net" json:"net,omitempty"`
 	Netlink map[string]string `toml:"netlink" json:"netlink,omitempty"`
 	Socket  map[string]string `toml:"socket" json:"socket,omitempty"`
+
+	// Built-in actions (#36): what the daemon does for the mod. An entry is
+	// what is granted (hyprland: read, window, monitor, look, input;
+	// clipboard: read, write; notify: send) or the target itself (a service's
+	// unit, a process's name, an open host, a terminal's command in full).
+	Hyprland  map[string]string `toml:"hyprland" json:"hyprland,omitempty"`
+	Service   map[string]string `toml:"service" json:"service,omitempty"`
+	Process   map[string]string `toml:"process" json:"process,omitempty"`
+	Notify    map[string]string `toml:"notify" json:"notify,omitempty"`
+	Clipboard map[string]string `toml:"clipboard" json:"clipboard,omitempty"`
+	Open      map[string]string `toml:"open" json:"open,omitempty"`
+	Terminal  map[string]string `toml:"terminal" json:"terminal,omitempty"`
 }
 
 // Kinds are the permissions by their table's name.
 func (p *Permissions) Kinds() map[string]map[string]string {
 	return map[string]map[string]string{"run": p.Run, "read": p.Read, "write": p.Write, "env": p.Env,
-		"setenv": p.Setenv, "net": p.Net, "netlink": p.Netlink, "socket": p.Socket}
+		"setenv": p.Setenv, "net": p.Net, "netlink": p.Netlink, "socket": p.Socket,
+		"hyprland": p.Hyprland, "service": p.Service, "process": p.Process, "notify": p.Notify,
+		"clipboard": p.Clipboard, "open": p.Open, "terminal": p.Terminal}
 }
 
 // Manifest is a mod.toml. A parser's needs all of it up to Uses; a provider's

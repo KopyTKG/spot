@@ -52,11 +52,32 @@ func danger(kind, what string) string {
 		if !ordinarySetenv(what) {
 			return "a variable like this can make a program load or run something else"
 		}
+	// Built-in actions (#36): what spot does for it.
+	case "terminal":
+		return "runs this command in your terminal, outside the sandbox"
+	case "open":
+		return "opens pages of this host in your browser: a URL can carry data out"
+	case "clipboard":
+		switch what {
+		case "read":
+			return "reads what you copy: passwords pass through the clipboard"
+		case "write":
+			return "can put a command there that you later paste and run"
+		}
+	case "hyprland":
+		if what == "read" {
+			return "sees your window titles: private data"
+		}
+	case "service":
+		return "starts and stops this unit, which runs what its file says"
+	case "process":
+		return "can signal every process of this name"
 	}
 	return ""
 }
 
-var kinds = []string{"socket", "net", "netlink", "run", "write", "read", "env", "setenv"}
+var kinds = []string{"terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "env", "setenv",
+	"service", "process", "hyprland", "notify"}
 
 // Items are the permissions of m: what is new first, then what is dangerous.
 func Items(m *Mod, old *Record) []Item {

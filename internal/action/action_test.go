@@ -1,0 +1,122 @@
+package action
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+func init() {
+	Register(Spec{Do: "test.look.gaps", Kind: "test", Grant: "look", Params: []Param{
+		{Name: "set", Type: Int, Min: 0, Max: 50, Len: 2, Optional: true},
+		{Name: "toggle", Type: Int, Min: 0, Max: 50, Len: 2, Toggle: true, Optional: true},
+	}}, func(_ context.Context, c Checked) (any, error) { return c.Values, nil })
+	Register(Spec{Do: "testunit.start", Kind: "testunit", Target: "unit", Params: []Param{
+		{Name: "unit", Type: Name},
+		{Name: "mode", Type: Choice, Choices: []string{"replace", "fail"}, Optional: true},
+	}}, func(_ context.Context, c Checked) (any, error) { return c.Values["unit"], nil })
+	Register(Spec{Do: "test.say.it", Kind: "test", Grant: "say", Params: []Param{
+		{Name: "text", Type: Text}, {Name: "level", Type: Number, Min: 0, Max: 1, Optional: true}, {Name: "on", Type: Bool, Optional: true},
+	}}, func(context.Context, Checked) (any, error) { return nil, nil })
+}
+
+var mine = Asker{Mod: "m", Grants: map[string]map[string]string{"test": {"look": "why"}, "testunit": {"hypridle.service": "why"}}}
+
+func TestValuesAreTypedAndBounded(t *testing.T) {
+	for _, c := range []struct {
+		args map[string]any
+		why  string
+	}{
+		{map[string]any{"set": []any{5.0, 10.0}}, ""},
+		{map[string]any{"set": []any{int64(5), 10}}, ""},
+		{map[string]any{"toggle": []any{[]any{5.0, 10.0}, []any{0.0, 0.0}}}, ""},
+		{map[string]any{"set": []any{5.0, 51.0}}, "from 0 to 50"},
+		{map[string]any{"set": []any{5.5, 1.0}}, "whole number"},
+		{map[string]any{"set": []any{5.0}}, "list of 2"},
+		{map[string]any{"set": "5 10"}, "list of 2"},
+		{map[string]any{"set": []any{"5", 1.0}}, "whole number"},
+		{map[string]any{"toggle": []any{[]any{5.0, 10.0}}}, "2 to 8"},
+		{map[string]any{"exec": "rm -rf ~"}, `no parameter "exec"`},
+	} {
+		_, err := Check(Request{Do: "test.look.gaps", Args: c.args}, mine)
+		if c.why == "" && err != nil || c.why != "" && (err == nil || !strings.Contains(err.Error(), c.why)) {
+			t.Errorf("%v: %v, want %q", c.args, err, c.why)
+		}
+	}
+	for _, c := range []struct {
+		args map[string]any
+		ok   bool
+	}{
+		{map[string]any{"text": "Battery low: 5%"}, true},
+		{map[string]any{"text": "two\nlines"}, false},
+		{map[string]any{"text": "\x1b[31m"}, false},
+		{map[string]any{"text": "‮evil"}, false},
+		{map[string]any{"text": strings.Repeat("x", TextMax+1)}, false},
+		{map[string]any{"text": "x", "level": 2.0}, false},
+		{map[string]any{"text": "x", "on": "yes"}, false},
+		{map[string]any{}, false},
+	} {
+		_, err := Check(Request{Do: "test.say.it", Args: c.args}, Asker{Config: true})
+		if (err == nil) != c.ok {
+			t.Errorf("%v: %v", c.args, err)
+		}
+	}
+}
+
+// A mod may do only what its approval grants, a target only by its name; a
+// config needs no grant; the zero asker and a parser nothing (F1, F7).
+func TestOnlyWhatIsGranted(t *testing.T) {
+	gaps := Request{Do: "test.look.gaps", Args: map[string]any{"set": []any{1.0, 1.0}}}
+	unit := func(u string) Request { return Request{Do: "testunit.start", Args: map[string]any{"unit": u}} }
+	for name, c := range map[string]struct {
+		req  Request
+		from Asker
+		ok   bool
+	}{
+		"granted":          {gaps, mine, true},
+		"not granted":      {Request{Do: "test.say.it", Args: map[string]any{"text": "x"}}, mine, false},
+		"its unit":         {unit("hypridle.service"), mine, true},
+		"another unit":     {unit("sshd.service"), mine, false},
+		"a unit not plain": {unit("hypridle.service;x"), mine, false},
+		"a dashed unit":    {unit("--user"), Asker{Config: true}, false},
+		"a config":         {unit("sshd.service"), Asker{Config: true}, true},
+		"nobody":           {gaps, Asker{}, false},
+		"a parser":         {gaps, Asker{Mod: "p", Parser: true, Grants: mine.Grants}, false},
+		"unknown":          {Request{Do: "test.look.eval"}, Asker{Config: true}, false},
+	} {
+		if _, err := Check(c.req, c.from); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if v, err := Do(context.Background(), unit("hypridle.service"), mine); err != nil || v != "hypridle.service" {
+		t.Errorf("%v %v", v, err)
+	}
+}
+
+// No action is named, nor has a parameter, for running, evaluating or
+// sending keys (F3); every Spec is checked when it is registered.
+func TestNoActionRunsEvaluatesOrSendsKeys(t *testing.T) {
+	for _, s := range []Spec{
+		{Do: "hyprland.dispatch", Kind: "hyprland", Grant: "window"},
+		{Do: "x.eval.y", Kind: "x", Grant: "y"},
+		{Do: "x.y", Kind: "x", Grant: "y", Params: []Param{{Name: "command", Type: Text}}},
+		{Do: "x.y", Kind: "x", Grant: "y", Target: "u", Params: []Param{{Name: "u", Type: Name}}},
+		{Do: "x.y", Kind: "x", Target: "u", Params: []Param{{Name: "u", Type: Text}}},
+		{Do: "x.y", Kind: "x", Grant: "y", Params: []Param{{Name: "n", Type: Int, Min: 2, Max: 1}}},
+		{Do: "y.z", Kind: "x", Grant: "y"},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("registered %+v", s)
+				}
+			}()
+			Register(s, nil)
+		}()
+	}
+	for _, s := range All() {
+		if err := s.valid(); err != nil {
+			t.Errorf("%s: %v", s.Do, err)
+		}
+	}
+}
