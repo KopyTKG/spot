@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -141,7 +142,13 @@ func specs() []def {
 				{Name: "index", Type: action.Int, Min: 0, Max: 31, Optional: true, About: "below the number of layouts"}}}, locked(doKeyboardLayout)},
 
 		{action.Spec{Do: "hyprland.reload", Kind: Kind, Grant: "look", About: "reload your Hyprland config: undoes what look, monitor and input changed"},
-			locked(func(ctx context.Context, _ action.Checked) (any, error) { return nil, done(request(ctx, "/reload")) })},
+			locked(func(ctx context.Context, _ action.Checked) (any, error) {
+				err := done(request(ctx, "/reload"))
+				if err == nil {
+					clear(touchpadOff) // the config's input is back
+				}
+				return nil, err
+			})},
 	}
 }
 
@@ -154,10 +161,7 @@ func readMonitors(ctx context.Context) (any, error) {
 	}
 	out := []any{}
 	for _, m := range ms {
-		mirror := m.MirrorOf
-		if mirror == "none" {
-			mirror = ""
-		}
+		mirror := currentMirror(m, ms)
 		modes := []any{}
 		for _, s := range m.modes() {
 			modes = append(modes, s)
@@ -365,7 +369,7 @@ func near(a, b float64, tolerance float64) bool { return math.Abs(a-b) <= tolera
 // and what is asked.
 func monitorRule(m monitor, mode, position string, scale float64, transform int64, vrr *int64, mirror string) string {
 	var b strings.Builder
-	b.WriteString("/eval hl.monitor({ output = " + str(m.Name) + ", mode = " + str(mode) + ", position = " + str(position) +
+	b.WriteString("/eval hl.monitor({ output = " + str(m.Name) + ", mode = " + str(mode) + ", position = " + quotedPosition(position) +
 		", scale = " + num(scale) + ", transform = " + integer(transform))
 	if vrr != nil {
 		b.WriteString(", vrr = " + integer(*vrr))
@@ -375,6 +379,18 @@ func monitorRule(m monitor, mode, position string, scale float64, transform int6
 	}
 	b.WriteString(" })")
 	return b.String()
+}
+
+// positionForm is a position as spot writes it: auto, or two whole numbers.
+var positionForm = regexp.MustCompile(`^(auto|-?[0-9]{1,6}x-?[0-9]{1,6})$`)
+
+// quotedPosition is a position as a Lua string. It is made by spot of whole
+// numbers, and may start with a minus, which a name may not (#36 review).
+func quotedPosition(p string) string {
+	if !positionForm.MatchString(p) {
+		panic("hyprland: unchecked position " + strconv.Quote(p))
+	}
+	return `"` + p + `"`
 }
 
 func position(m monitor) string {
@@ -391,11 +407,15 @@ func currentMode(m monitor) string {
 	return m.mode()
 }
 
-func currentMirror(m monitor) string {
-	if m.MirrorOf == "none" || !action.PlainName(m.MirrorOf) {
-		return ""
+// currentMirror is the name of the monitor m mirrors, or "". Hyprland gives
+// mirrorOf as that monitor's id; a name is taken only if it is one of ms.
+func currentMirror(m monitor, ms []monitor) string {
+	for _, o := range ms {
+		if o.Name != m.Name && (m.MirrorOf == strconv.FormatInt(o.ID, 10) || m.MirrorOf == o.Name) && action.PlainName(o.Name) {
+			return o.Name
+		}
 	}
-	return m.MirrorOf
+	return ""
 }
 
 func doScale(ctx context.Context, c action.Checked) (any, error) {
@@ -416,7 +436,7 @@ func doScale(ctx context.Context, c action.Checked) (any, error) {
 		return nil, err
 	}
 	s := v.(float64)
-	return s, done(request(ctx, monitorRule(m, currentMode(m), position(m), s, m.Transform, nil, currentMirror(m))))
+	return s, done(request(ctx, monitorRule(m, currentMode(m), position(m), s, m.Transform, nil, currentMirror(m, ms))))
 }
 
 func doDPMS(ctx context.Context, c action.Checked) (any, error) {
@@ -482,7 +502,7 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 	if v, ok := c.Values["vrr"].(int64); ok {
 		vrr = &v
 	}
-	mirror := currentMirror(m)
+	mirror := currentMirror(m, ms)
 	if v, ok := c.Values["mirror"].(string); ok {
 		if v == m.Name {
 			return nil, fmt.Errorf("hyprland: %s cannot mirror itself", m.Name)
@@ -587,7 +607,7 @@ func doLayout(ctx context.Context, c action.Checked) (any, error) {
 		return nil, err
 	}
 	if ws.ID < 1 {
-		return nil, errors.New("hyprland: the active workspace is a special one; its layout is not changed")
+		return nil, errors.New("hyprland: the active workspace is a named or special one; only a numbered workspace's layout is changed")
 	}
 	v, err := setOrToggle(c, func(a any) bool { return a.(string) == ws.Layout })
 	if err != nil {

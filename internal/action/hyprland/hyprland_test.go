@@ -492,3 +492,23 @@ func TestLiveReads(t *testing.T) {
 		}
 	}
 }
+
+// A monitor left of the origin, and one that mirrors another (Hyprland gives
+// mirrorOf as an id), keep their place and their mirror (#36 review).
+func TestANegativePositionAndAMirrorById(t *testing.T) {
+	f := newFake(t)
+	f.replies["j/monitors all"] = strings.Replace(strings.Replace(monitorsJSON, `"x":1920`, `"x":-1920`, 1), `"mirrorOf":"none","availableModes":["1920x1080`, `"mirrorOf":"0","availableModes":["1920x1080`, 1)
+	if _, err := do("hyprland.monitor.scale", A{"monitor": "DP-1", "set": 1.5}); err != nil {
+		t.Fatal(err)
+	}
+	want := `/eval hl.monitor({ output = "DP-1", mode = "1920x1080@60.00", position = "-1920x0", scale = 1.5, transform = 0, mirror = "eDP-1" })`
+	if got := changes(f.got()); len(got) != 1 || got[0] != want {
+		t.Errorf("sent %q", got)
+	}
+	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "position": L{-1920.0, -5.0}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := changes(f.got()); len(got) == 0 || !strings.Contains(got[len(got)-1], `position = "-1920x-5"`) {
+		t.Errorf("sent %q", got)
+	}
+}

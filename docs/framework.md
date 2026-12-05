@@ -155,7 +155,7 @@ Where it differs from the above:
 - `nightlight` `0` is off. Names may also hold `@` and `:` (a mode `2560x1600@60.00`, a device
   `06cb0001:00-06cb:ce78-touchpad`), as `action.PlainName` allows.
 - A touchpad toggle moves from what spot last did: Hyprland has no getter for a device's `enabled`.
-- `monitor.set` keeps what is not given as read, except `vrr`, which Hyprland does not report.
+- `monitor.set` and `monitor.scale` keep mode, position, scale, transform and mirror as read; `vrr` is sent only when given. Other monitor settings of your config (bit depth, HDR) may be dropped by the new rule: not checked on 0.57.
 
 ## Approvals only root can write
 

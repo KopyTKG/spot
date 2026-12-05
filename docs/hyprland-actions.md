@@ -37,7 +37,7 @@ table, is refused before anything is sent.
 | `hyprland.window.close` | window | `window`? | |
 | `hyprland.monitor.scale` | monitor | `monitor`?, `set` or `toggle`: 0.5–4 | the scale |
 | `hyprland.monitor.dpms` | monitor | `monitor`?, `state` | `on`/`off` |
-| `hyprland.monitor.set` | monitor | `monitor`?, and any of: `mode` (one of its `modes`, or `preferred`), `position` [x, y] −16384–16384, `scale` 0.5–4, `transform` 0–7, `vrr` 0–2, `mirror` (another monitor that is on), `disabled` (`true` alone; never the last monitor on). What is not given stays as read, but `vrr` (Hyprland does not say it) | |
+| `hyprland.monitor.set` | monitor | `monitor`?, and any of: `mode` (one of its `modes`, or `preferred`), `position` [x, y] −16384–16384, `scale` 0.5–4, `transform` 0–7, `vrr` 0–2, `mirror` (another monitor that is on), `disabled` (`true` alone; never the last monitor on). Mode, position, scale, transform and mirror not given stay as read. `vrr` is sent only when given (Hyprland reports whether it is on, not its mode 0–2). Hyprland takes the request as the monitor's whole rule: what spot does not send, such as bit depth or an HDR colour mode set in your config, may fall back to its default until the config is reloaded (not checked on 0.57) | |
 | `hyprland.look.gaps` | look | `set` or `toggle`: [in 0–50, out 0–100] | the gaps |
 | `hyprland.look.opacity` | look | `set` or `toggle`: [active, inactive], 0.1–1 | the opacity |
 | `hyprland.look.layout` | look | `set` or `toggle`: `dwindle`, `master`, `scrolling`, `monocle`; the active workspace (not a special one) | the layout |
