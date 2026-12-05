@@ -399,7 +399,7 @@ The permissions tables, each entry with its reason like any permission:
 | `clipboard` | `read` (dangerous), `write` | see below |
 | `open` | a host whose pages it may open (dangerous) | see below |
 | `terminal` | a command in full, run in your terminal (dangerous) | see below |
-| `root` (`[[permissions.root]]`, a list) | a command in full with typed holes, run as root after your password (dangerous) | [root commands](#root-commands) |
+| `root` (`[[permissions.root]]`, a list) | a command in full with typed holes, run as root after your password (dangerous); with `output = true`, what it prints is handed to the mod | [root commands](#root-commands) |
 
 ```toml
 [permissions.hyprland]
@@ -567,6 +567,7 @@ end)
 | `name` | What `root.run` names it by: small letters, digits, `-` and `_`, starting with a letter, at most 32 long. One entry per name |
 | `command` | A list of words, **the program first, by its full path** (`/usr/bin/ufw`, never a name looked for on `PATH`). Each word is one argument: printable ASCII, no space, at most 128 long, at most 24 words. **No shell reads it**: `;`, `$(…)`, quotes and `*` are plain characters of a word. A hole is `{name}`, a word of its own or inside one (`{port}/{proto}`, `--port={port}`); never in the program |
 | `reason` | Required: shown at approval and in the password popup. One line of printable ASCII, words split by single spaces, at most 200 long: it may not push the command out of sight |
+| `output` | `true`: what the command prints is **handed to the mod** ([below](#a-root-commands-output)). Left out, or `false`, nothing it prints reaches the mod |
 | one key per hole | Its type: `"port"` (a whole number from 1 to 65535), `"int"` (a whole number from 0 to 2147483647, never negative), `"name"` (letters, digits and `_ . - @ :`, not starting with `-` or `@`, at most 128 long, not `.` or `..`), `"ip"` (an address or a network, below), `"ports"` (ports, below), or a list of the values allowed (each printable ASCII without spaces or `{ } [ ] \| ; ( )`, at most 16). Every hole used must be typed, and every typed hole used. At most 8 |
 
 **`"ip"`** is an IPv4 or IPv6 address (`192.168.1.5`, `2001:db8::1`, `::`) or a network, an address,
@@ -653,8 +654,8 @@ It returns **an id**, a number, once the command has started.
   parent-death signal); sudo, set-uid, drops that signal when it starts, so a command that already runs
   as root runs on.
 - Once it has ended, what it left behind holding its output is waited for 5 seconds, no more.
-- Nothing of its output reaches the mod; what it wrote to its error output on failure is in the daemon's
-  log.
+- Nothing of its output reaches the mod, unless its entry says `output = true` ([below](#a-root-commands-output)).
+  What it wrote to its error output on failure is in the daemon's log, and never reaches the mod.
 - **When it ends, the mod's request `root_ended` is called** with five arguments: the id `root.run`
   returned, the entry's name, the exit status (`-1` when it was killed), `"true"` or `"false"` (status
   0), and how: `ended`, `timeout` or `killed`. A wrong password, Esc in the popup and a failed command all
@@ -668,9 +669,50 @@ It returns **an id**, a number, once the command has started.
 - **A config cannot use it**: a menu entry runs its command itself (`sudo` in its `exec`, with a
   terminal). A config that names `root.run` does not open, and says so.
 
+#### A root command's output
+
+An entry may say `output = true` ([#67](https://github.com/KopyTKG/spot/issues/67)): then what the
+command prints is kept for the mod, which reads it with **`root.output`** (**dangerous**) once the
+command has ended, usually from `root_ended`.
+
+```toml
+[[permissions.root]]
+name    = "sockets"
+command = ["/usr/bin/ss", "-H", "-tunap"]
+output  = true
+reason  = "show every socket's process"
+```
+
+```lua
+spot.on("root_ended", function(args)     -- id, name, status, ok, how
+  if args[2] == "sockets" and args[4] == "true" then
+    local out = spot.act("root.output", { name = "sockets", id = tonumber(args[1]) })
+    rows = out.text                      -- out.cut: true when it was cut
+    spot.refresh("sockets")
+  end
+end)
+```
+
+- `root.output` takes `name`, the entry, and `id`, what `root.run` returned. It returns `text`, what
+  the command wrote to its output, and `cut`, `true` when there was more.
+- **Its output only**: what it writes to its error output, and what sudo and the escalator say there,
+  never reaches the mod. What the escalator writes to its output does: the example writes nothing there.
+- **Text only, at most 1 MiB.** Past 1 MiB it is cut after the last whole line within it (`cut` is
+  `true`). Output that is not UTF-8, or that holds a NUL byte, is not handed on: `root.output` fails
+  with `not text`.
+- **Read once**, by the mod that ran it and by the entry's name, and kept for **5 minutes** after the
+  command ended; at most 8 of one mod at once, the oldest going first. While the command runs,
+  `root.output` fails with `still running`. A command killed at its limit keeps what it printed.
+- An entry without `output = true` keeps nothing: `root.output` of it fails.
+- The audit log says how much was kept: `output (id): 1234 bytes, kept for the mod`, never the text.
+- A config cannot use it, as `root.run`.
+
+The trap, said at approval: **what root can read with the command, the mod can see**. `ss -p` names the
+processes of every user; `cat` of a root-only file hands it over.
+
 **At approval** each entry is shown in full, word for word, with what each hole may be, marked
 dangerous, and `root` is typed to approve. The entry as a whole is what is approved: a changed word, type,
-list or program is a new permission, shown as NEW and typed again, and the old one is listed as no
+list, program or `output` is a new permission, shown as NEW and typed again, and the old one is listed as no
 longer asked for.
 
 ```text
@@ -681,6 +723,10 @@ longer asked for.
                  !! DANGER: runs this command AS ROOT, after your password each time, with any values its holes allow: ...
                  the author says: "delete a rule you chose in the firewall menu"
 ```
+
+An entry with `output = true` says so below the command, `ITS OUTPUT IS HANDED TO THE MOD: what it prints,
+text, at most 1 MiB`, and its danger adds `ALSO: what it prints is handed to the mod: what root can read
+with it, the mod can see`.
 
 The danger says more where the command runs more than it shows: when its program is a shell, an
 interpreter or what runs others (`sh`, `bash`, `zsh`, `fish`, `python…`, `perl…`, `node`, `lua…`, `env`,

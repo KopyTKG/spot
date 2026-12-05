@@ -19,9 +19,10 @@ import (
 //	proto   = ["tcp", "udp"]
 //	reason  = "delete a rule"
 //
-// Its keys are name, command and reason, and one per hole: a type ("port",
-// "int", "name", "ip", "ports") or a list of the values allowed. It is kept as read, so that
-// what the approval record holds is what mod.toml said; Root reads it.
+// Its keys are name, command and reason, output (#67: true hands what the
+// command prints to the mod), and one per hole: a type ("port", "int",
+// "name", "ip", "ports") or a list of the values allowed. It is kept as read,
+// so that what the approval record holds is what mod.toml said; Root reads it.
 type RootEntry map[string]any
 
 // Hole types, as mod.toml names them.
@@ -59,6 +60,9 @@ type Root struct {
 	Command []string // the program first, a full path; holes as {name} within words
 	Reason  string
 	Holes   []Hole // by name
+	// Output: what the command prints is kept for the mod, which reads it
+	// with root.output (#67).
+	Output bool
 }
 
 // Hole is a typed value of a command.
@@ -75,7 +79,10 @@ var (
 )
 
 // rootKeys are the keys of an entry that are no hole.
-var rootKeys = []string{"name", "command", "reason"}
+var rootKeys = []string{"name", "command", "reason", "output"}
+
+// outputMark ends the Key of an entry whose output the mod is handed.
+const outputMark = "(output to the mod)"
 
 // plainWord is what a word of a command, or a value of a list, may hold:
 // printable ASCII and no space. What is shown at approval and in the popup is
@@ -111,6 +118,13 @@ func (e RootEntry) Root() (Root, error) {
 		return fail("reason: one line of printable ASCII, at most %d long, words split by single spaces", maxRootReason)
 	}
 	r.Reason = reason
+	if o, there := e["output"]; there {
+		b, ok := o.(bool)
+		if !ok {
+			return fail("output: true or false: true hands what the command prints to the mod")
+		}
+		r.Output = b
+	}
 	words, ok := strings_(e["command"])
 	switch {
 	case !ok || len(words) == 0:
@@ -234,19 +248,29 @@ func rootEntries(entries []RootEntry) ([]Root, error) {
 	return out, nil
 }
 
-// Key is the entry in one line: its name, its command and its holes. It is
-// how the entry is granted, so that any change to the command is a change of
-// what was approved:
+// Key is the entry in one line: its name, its command, its holes, and
+// whether its output is handed to the mod. It is how the entry is granted,
+// so that any change to the command, or to output, is a change of what was
+// approved:
 //
 //	delete: /usr/bin/ufw delete allow {port}/{proto}  (port: port; proto: [tcp|udp])
+//	sockets: /usr/bin/ss -H -tunap  (output to the mod)
 //
 // No word holds a space, so the two spaces end the command. ParseKey reads it
 // back.
 func (r Root) Key() string {
 	s := r.Name + ": " + strings.Join(r.Command, " ")
-	if len(r.Holes) == 0 {
-		return s
+	if len(r.Holes) > 0 {
+		s += "  (" + r.holes() + ")"
 	}
+	if r.Output {
+		s += "  " + outputMark
+	}
+	return s
+}
+
+// holes are the holes as Key writes them.
+func (r Root) holes() string {
 	var holes []string
 	for _, h := range r.Holes {
 		t := h.Type
@@ -255,7 +279,7 @@ func (r Root) Key() string {
 		}
 		holes = append(holes, h.Name+": "+t)
 	}
-	return s + "  (" + strings.Join(holes, "; ") + ")"
+	return strings.Join(holes, "; ")
 }
 
 // ParseKey reads what Key wrote, and checks it as mod.toml is checked.
@@ -264,8 +288,12 @@ func ParseKey(key string) (Root, error) {
 	if !ok {
 		return Root{}, errors.New("not a root command")
 	}
+	e := RootEntry{"name": name, "reason": "-"}
+	if r, ok := strings.CutSuffix(rest, "  "+outputMark); ok {
+		rest, e["output"] = r, true
+	}
 	command, holes, _ := strings.Cut(rest, "  ")
-	e := RootEntry{"name": name, "reason": "-", "command": toAny(strings.Split(command, " "))}
+	e["command"] = toAny(strings.Split(command, " "))
 	if holes != "" {
 		inner, ok := strings.CutPrefix(holes, "(")
 		if inner, ok = strings.CutSuffix(inner, ")"); !ok {

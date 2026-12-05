@@ -206,7 +206,7 @@ var descriptions = map[string]string{
 	"Permissions.clipboard":         "The clipboard: read (dangerous) or write, and why.",
 	"Permissions.open":              "Hosts whose pages spot opens in your browser for it (dangerous), and why.",
 	"Permissions.terminal":          "Commands spot runs in your terminal for it, in full (dangerous), and why.",
-	"Permissions.root":              "Commands it may ask to run as root (dangerous), each in full with typed holes, run through your escalator after your password each time: [[permissions.root]] with name, command, reason and a type per hole.",
+	"Permissions.root":              "Commands it may ask to run as root (dangerous), each in full with typed holes, run through your escalator after your password each time: [[permissions.root]] with name, command, reason, a type per hole, and output = true to hand what it prints to the mod.",
 }
 
 // values are the keys that take only these.

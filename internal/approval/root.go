@@ -10,8 +10,8 @@ import (
 )
 
 // RootCommand is a root command (#37) as the review shows it: in full, word for
-// word, and below it what each hole may be. Lines after the first are begun
-// with indent.
+// word, below it what each hole may be, and whether what it prints is handed
+// to the mod (#67). Lines after the first are begun with indent.
 //
 //	delete, run as root:
 //	    /usr/bin/ufw delete allow {port}/{proto}
@@ -22,6 +22,9 @@ func RootCommand(r mod.Root, indent string) string {
 	fmt.Fprintf(&b, "%s, run as root:\n%s%s", r.Name, indent, strings.Join(r.Command, " "))
 	for _, h := range r.Holes {
 		fmt.Fprintf(&b, "\n%s{%s}: %s", indent, h.Name, HoleType(h))
+	}
+	if r.Output {
+		fmt.Fprintf(&b, "\n%sITS OUTPUT IS HANDED TO THE MOD: what it prints, text, at most 1 MiB", indent)
 	}
 	return b.String()
 }
@@ -44,6 +47,9 @@ func rootDanger(key string) string {
 	}
 	if slices.ContainsFunc(r.Command[1:], func(w string) bool { return w == "-c" || w == "-e" }) {
 		more = append(more, "a word -c or -e: many programs run the next word as code")
+	}
+	if r.Output {
+		more = append(more, "what it prints is handed to the mod: what root can read with it, the mod can see")
 	}
 	for _, w := range r.Command {
 		if p := userPath(w); p != "" {

@@ -64,7 +64,7 @@ var (
 
 func (g *generator) value(t reflect.Type) object {
 	if t == rootEntry {
-		// name, command and reason; every other key is a hole of the
+		// name, command, reason and output; every other key is a hole of the
 		// command, its type or the values allowed (docs/modding.md).
 		hole := object{"description": "A hole of the command, {name} in a word: \"port\" (1 to 65535), \"int\" (0 and up), \"name\" (a plain name), \"ip\" (an IPv4 or IPv6 address or network: 192.168.1.5, 2001:db8::1, 10.0.0.0/8), \"ports\" (a port, a range first:last, or a list split by commas: 22, 8000:8100, 80,443), or a list of the values allowed.",
 			"oneOf": []any{object{"type": "string", "enum": []any{mod.HolePort, mod.HoleInt, mod.HoleName, mod.HoleIP, mod.HolePorts}}, object{"type": "array", "items": object{"type": "string"}, "minItems": 1}}}
@@ -73,6 +73,7 @@ func (g *generator) value(t reflect.Type) object {
 				"name":    object{"type": "string", "description": "What the mod asks for it by: spot.act(\"root.run\", { name = ... }). Small letters, digits, - and _."},
 				"command": object{"type": "array", "items": object{"type": "string"}, "minItems": 1, "description": "The command, word by word, the program first by its full path: [\"/usr/bin/ufw\", \"delete\", \"allow\", \"{port}/{proto}\"]. No shell reads it."},
 				"reason":  object{"type": "string", "description": "Why it needs root for this: shown at approval and in the password popup."},
+				"output":  object{"type": "boolean", "description": "true: what the command prints (text, at most 1 MiB; never its error output) is handed to the mod, which reads it with spot.act(\"root.output\", { name = ..., id = ... }) once it has ended. Said at approval; changing it is approved again."},
 			}}
 	}
 	if t == actionCall {

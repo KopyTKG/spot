@@ -23,9 +23,16 @@
 //
 // No word may name a file in a folder an approved mod may write (as the #36
 // actions refuse), nor may the program be anything but root's alone.
+//
+// Nothing the command prints reaches the mod, unless its entry says output =
+// true (#67): then what it writes to its output, text, at most MaxOutput of
+// it, is kept once it has ended, until the mod reads it with root.output and
+// the id, or for Keep. What it writes to its error output never reaches the
+// mod.
 package root
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -39,6 +46,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
 	"gitlab.com/KopyTKG/spot/internal/action/system"
@@ -56,6 +64,16 @@ func init() {
 		About:     "run a command the approval lists in full as root, through your escalator, after your password each time",
 		ModsOnly:  "it is for mods: a menu entry runs its command itself",
 	}, run)
+	action.Register(action.Spec{
+		Do: "root.output", Kind: "root", Target: "name", Named: entryName, Read: true,
+		Params: []action.Param{
+			{Name: "name", Type: action.Name, About: "the name of an entry of [[permissions.root]] that says output = true"},
+			{Name: "id", Type: action.Int, Min: 1, Max: 1 << 53, About: "the id root.run returned"},
+		},
+		Dangerous: "hands the mod what a command printed as root",
+		About:     "what a root command whose entry says output = true printed, once it has ended: text, cut and whether it was cut; read once",
+		ModsOnly:  "it is for mods: a menu entry runs its command itself",
+	}, output)
 }
 
 // Audit writes a line to a mod's audit log: kind and what, as the daemon
@@ -202,7 +220,18 @@ var (
 	// waitDelay is how long its output is waited for once it has ended: a
 	// program it left behind may hold it open.
 	waitDelay = 5 * time.Second
+	// Keep is how long the output of a command that has ended is kept for
+	// its mod to read.
+	Keep = 5 * time.Minute
 )
+
+// MaxOutput is the most of a command's output kept for its mod: past it,
+// the output is cut at its last whole line within it.
+const MaxOutput = 1 << 20
+
+// maxKept is how many outputs of one mod are kept at once: past it, the
+// oldest goes.
+const maxKept = 8
 
 // Ended tells the mod how its root command ended (the request root_ended):
 // its id as root.run returned it, the entry's name, its exit status (-1 when
@@ -271,12 +300,18 @@ func run(_ context.Context, c action.Checked) (any, error) {
 		return notRun(err)
 	}
 	// No terminal: the escalator asks in a popup. Nothing of the command's
-	// output goes to the mod; what it says on failure, to the daemon's log.
+	// output goes to the mod, unless its entry says output = true; what it
+	// says on failure goes to the daemon's log, never to the mod.
 	// A group of its own, to be killed whole at Limit; and killed if the
 	// daemon dies first (the escalator script, not sudo: a set-uid program
 	// drops the parent-death signal when it starts).
 	var said bounded
+	var printed *first
 	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = "/", nil, nil, &said
+	if r.Output {
+		printed = &first{max: MaxOutput}
+		cmd.Stdout = printed
+	}
 	cmd.WaitDelay = waitDelay
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
 	if err := cmd.Start(); err != nil {
@@ -286,6 +321,9 @@ func run(_ context.Context, c action.Checked) (any, error) {
 	id := ids.Add(1)
 	line := strings.Join(argv, " ")
 	Audit(c.Asker.Mod, "root", fmt.Sprintf("started (%d): %s", id, line))
+	if printed != nil {
+		keep(c.Asker.Mod, id, &kept{name: r.Name, running: true})
+	}
 	var timedOut atomic.Bool
 	timer := time.AfterFunc(Limit, func() {
 		timedOut.Store(true)
@@ -298,6 +336,11 @@ func run(_ context.Context, c action.Checked) (any, error) {
 		if ws, ok := cmd.ProcessState.Sys().(syscall.WaitStatus); ok && ws.Exited() {
 			e.Status, e.How = ws.ExitStatus(), "ended"
 		}
+		var k *kept
+		if printed != nil {
+			k = printed.kept(r.Name)
+			keep(c.Asker.Mod, id, k)
+		}
 		switch {
 		case timedOut.Load():
 			e.Status, e.How = -1, "timeout"
@@ -309,6 +352,9 @@ func run(_ context.Context, c action.Checked) (any, error) {
 		default:
 			Audit(c.Asker.Mod, "root", fmt.Sprintf("ended (%d), status %d (refused, a wrong password, or the command failed): %s", id, e.Status, line))
 		}
+		if k != nil {
+			Audit(c.Asker.Mod, "root", fmt.Sprintf("output (%d): %s, kept for the mod", id, k.said()))
+		}
 		if e.Status != 0 && len(said.b) > 0 {
 			log.Printf("mod %s: root %s: %s", c.Asker.Mod, r.Name, strconv.Quote(string(said.b)))
 		}
@@ -318,6 +364,129 @@ func run(_ context.Context, c action.Checked) (any, error) {
 		}
 	}()
 	return id, nil
+}
+
+// first keeps the first max bytes written to it, and notes that there were
+// more.
+type first struct {
+	b    []byte
+	max  int
+	over bool
+}
+
+func (w *first) Write(p []byte) (int, error) {
+	n := len(p)
+	if room := w.max - len(w.b); n > room {
+		w.over = true
+		p = p[:max(room, 0)]
+	}
+	w.b = append(w.b, p...)
+	return n, nil
+}
+
+// kept is what a command printed, as its mod reads it.
+type kept struct {
+	name    string // the entry's
+	running bool
+	text    string
+	cut     bool
+	err     error // why there is no text
+	until   time.Time
+}
+
+// kept is what w holds, made text: cut at the last whole line within max
+// when there was more, refused when it is no text.
+func (w *first) kept(name string) *kept {
+	b := w.b
+	if w.over {
+		if i := bytes.LastIndexByte(b, '\n'); i >= 0 {
+			b = b[:i+1]
+		} else {
+			// A line longer than all of it: at its last whole character.
+			for n := 0; n < utf8.UTFMax && len(b) > 0 && !utf8.Valid(b); n++ {
+				b = b[:len(b)-1]
+			}
+		}
+	}
+	k := &kept{name: name, text: string(b), cut: w.over}
+	if !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
+		k.text, k.err = "", errors.New("what it printed is not text: it is not handed to the mod")
+	}
+	return k
+}
+
+// said is how much was kept, for the audit log.
+func (k *kept) said() string {
+	switch {
+	case k.err != nil:
+		return "not text, not"
+	case k.cut:
+		return fmt.Sprintf("%d bytes, cut at %d", len(k.text), MaxOutput)
+	}
+	return fmt.Sprintf("%d bytes", len(k.text))
+}
+
+var (
+	keptMu sync.Mutex
+	// outputs are what commands printed, by mod and id.
+	outputs = map[string]map[int64]*kept{}
+)
+
+// keep keeps k for mod's command id, for Keep once it is no longer running;
+// what has been kept longer goes, and the oldest past maxKept.
+func keep(mod string, id int64, k *kept) {
+	keptMu.Lock()
+	defer keptMu.Unlock()
+	k.until = time.Now().Add(Keep)
+	m := outputs[mod]
+	if m == nil {
+		m = map[int64]*kept{}
+		outputs[mod] = m
+	}
+	m[id] = k
+	for i, o := range m {
+		if !o.running && time.Now().After(o.until) {
+			delete(m, i)
+		}
+	}
+	for len(m) > maxKept {
+		oldest := int64(-1)
+		for i := range m {
+			if oldest < 0 || i < oldest {
+				oldest = i
+			}
+		}
+		delete(m, oldest)
+	}
+}
+
+// output is root.output: what the command printed, read once.
+func output(_ context.Context, c action.Checked) (any, error) {
+	if c.Asker.Config || c.Entry == "" {
+		return nil, errors.New("root.output is for mods")
+	}
+	r, err := mod.ParseKey(c.Entry)
+	if err != nil {
+		return nil, fmt.Errorf("root.output: the approved entry: %w", err)
+	}
+	if !r.Output {
+		return nil, fmt.Errorf("root.output: the entry %s does not say output = true: what it prints is not kept", r.Name)
+	}
+	id := c.Values["id"].(int64)
+	keptMu.Lock()
+	defer keptMu.Unlock()
+	k, ok := outputs[c.Asker.Mod][id]
+	if !ok || k.name != r.Name || !k.running && time.Now().After(k.until) {
+		return nil, fmt.Errorf("root.output %s: no output of command %d: not one of this entry's, read already, or kept no longer (%v)", r.Name, id, Keep)
+	}
+	if k.running {
+		return nil, fmt.Errorf("root.output %s: command %d is still running: read its output once root_ended says it ended", r.Name, id)
+	}
+	delete(outputs[c.Asker.Mod], id)
+	if k.err != nil {
+		return nil, fmt.Errorf("root.output %s: command %d: %w", r.Name, id, k.err)
+	}
+	return map[string]any{"text": k.text, "cut": k.cut}, nil
 }
 
 // bounded keeps the last part of what is written to it.
