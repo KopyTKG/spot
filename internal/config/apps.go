@@ -18,16 +18,16 @@ type AppsConfig struct {
 
 // AppsLaunch says how an application is started.
 type AppsLaunch struct {
-	Command  string            `toml:"command"`  // template, {exec} = the resolved Exec line (default "{exec}")
-	Terminal string            `toml:"terminal"` // wraps Terminal=true apps, {exec} as above (default "xdg-terminal-exec {exec}")
-	Cwd      string            `toml:"cwd"`      // working directory (default: the entry's Path=, else the caller's)
-	Env      map[string]string `toml:"env"`      // extra environment
+	Command  string            `toml:"command" spot:"command"`  // template, {exec} = the resolved Exec line (default "{exec}")
+	Terminal string            `toml:"terminal" spot:"command"` // wraps Terminal=true apps, {exec} as above (default "xdg-terminal-exec {exec}")
+	Cwd      string            `toml:"cwd"`                     // working directory (default: the entry's Path=, else the caller's)
+	Env      map[string]string `toml:"env"`                     // extra environment
 }
 
 // AppOverride replaces the launch command of one application, by desktop id.
 type AppOverride struct {
 	ID      string `toml:"id"`
-	Command string `toml:"command"` // the whole command; {exec} still works
+	Command string `toml:"command" spot:"command"` // the whole command; {exec} still works
 }
 
 func (a *AppsConfig) CommentShown() bool { return a == nil || a.ShowComment == nil || *a.ShowComment }

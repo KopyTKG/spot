@@ -9,15 +9,15 @@ import (
 // SourceConfig is one [[sources]] entry.
 type SourceConfig struct {
 	Name       string `toml:"name"`
-	Prefix     string `toml:"prefix"`      // typed first to select this source ("=", ".", "@", ">"); not used by a default source
-	Default    bool   `toml:"default"`     // the source for everything typed without another source's prefix (at most one); the app list is not shown
-	Exec       string `toml:"exec"`        // run with `sh -c`; the query is in $SPOT_QUERY and as {query}
-	Activate   string `toml:"activate"`    // run on Enter; {value} {label} {query} are shell-quoted; empty = print the value
-	Icon       string `toml:"icon"`        // icon theme name shown on every row (none by default)
-	Delay      *int   `toml:"delay"`       // ms to wait after the last keystroke (default 150)
-	MinChars   int    `toml:"min_chars"`   // shortest query that runs (default 1)
-	MaxResults int    `toml:"max_results"` // rows kept (default 50)
-	Timeout    int    `toml:"timeout"`     // ms before the command is killed (default 5000)
+	Prefix     string `toml:"prefix"`                  // typed first to select this source ("=", ".", "@", ">"); not used by a default source
+	Default    bool   `toml:"default"`                 // the source for everything typed without another source's prefix (at most one); the app list is not shown
+	Exec       string `toml:"exec" spot:"command"`     // run with `sh -c`; the query is in $SPOT_QUERY and as {query}
+	Activate   string `toml:"activate" spot:"command"` // run on Enter; {value} {label} {query} are shell-quoted; empty = print the value
+	Icon       string `toml:"icon"`                    // icon theme name shown on every row (none by default)
+	Delay      *int   `toml:"delay"`                   // ms to wait after the last keystroke (default 150)
+	MinChars   int    `toml:"min_chars"`               // shortest query that runs (default 1)
+	MaxResults int    `toml:"max_results"`             // rows kept (default 50)
+	Timeout    int    `toml:"timeout"`                 // ms before the command is killed (default 5000)
 }
 
 func (s *SourceConfig) Debounce() time.Duration {

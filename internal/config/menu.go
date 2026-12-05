@@ -19,7 +19,7 @@ type MenuConfig struct {
 	Start       string // the first page; default "main"
 	Placeholder string // of the search box
 	Height      int    // of the list, px
-	Terminal    string // the command that opens a terminal; default xdg-terminal-exec
+	Terminal    string `spot:"command"` // the command that opens a terminal; default xdg-terminal-exec
 	Columns     int    // pages as a grid of tiles, this many wide; 0 or 1: a list
 }
 
@@ -33,7 +33,7 @@ type Page struct {
 	Columns int // of this page, instead of [menu] columns
 
 	From  string // <mod>.<value>
-	Run   string // a command whose output Parse reads
+	Run   string `spot:"command"` // a command whose output Parse reads
 	Parse string // a parser mod
 	Group bool   // show only the rows of the group picked on the page before
 
@@ -41,8 +41,8 @@ type Page struct {
 
 	// What picking such a row does: exactly one of these.
 	Then     string // go to this page
-	Exec     string // run, with the row in $SPOT_VALUE and $SPOT_LABEL
-	Terminal string // the same, in a terminal
+	Exec     string `spot:"command"` // run, with the row in $SPOT_VALUE and $SPOT_LABEL
+	Terminal string `spot:"command"` // the same, in a terminal
 	Call     string // <mod>.<request>, with the row's key
 
 	Hold             bool // terminal only
@@ -70,8 +70,8 @@ func (p *Page) leads() []string {
 type Entry struct {
 	Label    string
 	Page     string // go to this page
-	Exec     string // close the menu and run a command
-	Terminal string // close the menu and run a command in a terminal
+	Exec     string `spot:"command"` // close the menu and run a command
+	Terminal string `spot:"command"` // close the menu and run a command in a terminal
 	Open     string // close the menu and open a file or URL
 	Dialog   string // show another config in this window, with Back to here
 	Hold     bool   // terminal only: wait for Enter before the terminal closes
@@ -83,8 +83,8 @@ type Entry struct {
 	Confirm  string // a question asked before exec, terminal or open
 
 	// A switch: Enter flips it and the menu stays.
-	State    string  // command printing on or off
-	OnChange string  `toml:"on_change"` // command that applies {value}
+	State    string  `spot:"command"`                  // command printing on or off
+	OnChange string  `toml:"on_change" spot:"command"` // command that applies {value}
 	Look     string  // "switch" (default) | "button" | "checkbox"
 	On       *string // the value when on (default "true")
 	Off      *string // the value when off (default "false")

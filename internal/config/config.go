@@ -72,7 +72,7 @@ type Item struct {
 	Label        string
 	Placeholder  string
 	Default      any      // string; bool for toggle, number for scale
-	DefaultRun   string   `toml:"default_run"` // a command printing the value to start with
+	DefaultRun   string   `toml:"default_run" spot:"command"` // a command printing the value to start with
 	Options      []string // select, list
 	Stdin        bool     // list: read newline-delimited options from stdin
 	Height       int      // list, text: min content height in px
@@ -84,7 +84,7 @@ type Item struct {
 	Match        string   // list: "contains" (default) | "smart" (see smartScore)
 	Details      bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
 	File         string   // image: the picture to show (or state: a command naming it)
-	Preview      string   // list, apps: a command run for the selected row, shown beside
+	Preview      string   `spot:"command"`       // list, apps: a command run for the selected row, shown beside
 	PreviewType  string   `toml:"preview_type"`  // "text" (default) | "image"
 	PreviewWidth int      `toml:"preview_width"` // px (default 360)
 	Separator    *string  // list (multi): joins the selected options (default newline)
@@ -103,11 +103,11 @@ type Item struct {
 	Error        string   // message shown when the item is invalid
 
 	// Live controls: they apply at once and the dialog stays open (see live.go).
-	State    string   // switch, segmented, scale, list (switches): command printing the current value
-	OnChange string   `toml:"on_change"` // ... and the command that applies a new one
+	State    string   `spot:"command"`                  // switch, segmented, scale, list (switches): command printing the current value
+	OnChange string   `toml:"on_change" spot:"command"` // ... and the command that applies a new one
 	Look     string   // switch: "switch" (default) | "button" | "checkbox"
 	Labels   []string // segmented: what each option shows (default: the option)
-	Exec     string   // button: the command it runs
+	Exec     string   `spot:"command"` // button: the command it runs
 	Close    bool     // button: start the command and close the dialog
 	Timeout  int      // ms a control's command may take (default 10000)
 	Format   string   // meter: the text beside the bar, with {value} (default "{value}")
@@ -116,7 +116,7 @@ type Item struct {
 	// Mods (see mods.go).
 	From             string // list, switch, segmented, scale: <mod>.<value> to show
 	Call             string // the same and button: <mod>.<request> a change makes
-	Run              string // list: a command whose output goes through parse
+	Run              string `spot:"command"` // list: a command whose output goes through parse
 	Parse            string // list: the parser for what run prints
 	AllowLeadingDash bool   `toml:"allow_leading_dash"`
 	Actions          string // the name of a set in [actions]
@@ -138,8 +138,8 @@ type Tile struct {
 
 	// A tile with a state shows whether something is on. With on_change (or
 	// call) picking it flips that, and the dialog stays open.
-	State    string // command printing on or off
-	OnChange string `toml:"on_change"` // command that applies {value}
+	State    string `spot:"command"`                  // command printing on or off
+	OnChange string `toml:"on_change" spot:"command"` // command that applies {value}
 	From     string // or a mod's value, and
 	Call     string // the request a flip makes
 }
@@ -149,7 +149,7 @@ func (t *Tile) Live() bool  { return t.State != "" || t.From != "" }
 func (t *Tile) Flips() bool { return t.OnChange != "" || t.Call != "" }
 
 type Submit struct {
-	Exec   string // command template; {id} substituted from field values
+	Exec   string `spot:"command"` // command template; {id} substituted from field values
 	Stdout string // print template to stdout on submit (exit 1 on cancel)
 	Format string // "json": print every item's value as a JSON object
 	Spawn  bool   // (exec only) fire-and-forget then close

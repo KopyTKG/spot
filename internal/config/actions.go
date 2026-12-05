@@ -15,8 +15,8 @@ import (
 // Action does exactly one of Exec, Terminal and Open.
 type Action struct {
 	Label    string
-	Exec     string // run a command
-	Terminal string // run a command in a terminal
+	Exec     string `spot:"command"` // run a command
+	Terminal string `spot:"command"` // run a command in a terminal
 	Open     string // open a file or URL
 	Hold     bool   // terminal only: wait for Enter before the terminal closes
 	Stay     bool   // exec only: the dialog stays open and reads its states again
