@@ -80,13 +80,28 @@ func dialDaemon(start bool) (net.Conn, error) {
 		}
 		return conn, err
 	}
+	// The installed spot starts its daemon as spot.service where there is
+	// one: in its own cgroup, not the caller's (a bar's watch, whose service
+	// stopping would kill the daemon with it). Without the unit, or when it
+	// does not bring a daemon up, this process starts one.
+	if startUnit() {
+		if conn, err = waitDaemon(sock); err == nil {
+			return conn, nil
+		}
+	}
 	if err := spawnDaemon(); err != nil {
 		return nil, err
 	}
-	// The first start has to bring up GTK; give it a moment.
+	return waitDaemon(sock)
+}
+
+// waitDaemon dials the socket until a starting daemon answers. The first
+// start has to bring up GTK; give it a moment.
+func waitDaemon(sock string) (net.Conn, error) {
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		if conn, err = dialOwn(sock); err == nil {
+		conn, err := dialOwn(sock)
+		if err == nil {
 			return conn, nil
 		}
 		if time.Now().After(deadline) {
@@ -131,6 +146,25 @@ func openLog(path string) (*os.File, error) {
 		_ = f.Chmod(0o600)
 	}
 	return f, nil
+}
+
+// installed is where the packages put spot, and its unit runs.
+const installed = "/usr/bin/spot"
+
+// startUnit starts spot.service when this is the installed spot (the unit
+// runs that one: a build elsewhere would get another version's daemon), and
+// says whether systemd took the job. A test swaps it.
+var startUnit = func() bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	if exe, err = filepath.EvalSymlinks(exe); err != nil || exe != installed {
+		return false
+	}
+	c := exec.Command("/usr/bin/systemctl", "--user", "--quiet", "--no-ask-password", "start", "spot.service")
+	c.Stdout, c.Stderr = nil, nil
+	return c.Run() == nil
 }
 
 // spawnDaemon starts `spot daemon` detached from this process and terminal.

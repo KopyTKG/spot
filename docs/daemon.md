@@ -73,12 +73,18 @@ systemctl --user restart spot     # after editing daemon.toml
 
 Notes:
 
-- `Restart=on-failure`: a crash brings it back; `spot --quit` stops it for good
-  (until the next `spot` call starts one on demand, outside systemd).
+- `Restart=on-failure`: a crash brings it back; `spot --quit` stops it until
+  the next `spot` call starts one on demand.
+- **On demand, through the unit.** The installed spot (`/usr/bin/spot`) starts
+  a missing daemon with `systemctl --user start spot.service` when the unit is
+  there, so it runs under systemd and not in the cgroup of whatever called
+  first (a bar's `spot watch`: stopping the bar's service would kill the
+  daemon with it). It needs no `enable` for that. Without the unit, a build
+  elsewhere, or a unit that does not bring a daemon up within 3 seconds, the
+  caller starts one itself, logging to the [log file](#daemontoml).
 - **Upgrades.** After a package upgrade the first `spot` call sees a daemon
-  from the old build, stops it and starts the new one. That one runs outside
-  the unit, logging to the [log file](#daemontoml). `systemctl --user restart
-  spot` after upgrading keeps it under systemd.
+  from the old build, stops it and starts the new one, through the unit as
+  above.
 - **What spot starts outlives it.** The unit has `KillMode=process`: stopping
   or restarting it ends only the daemon, not the apps and terminals started
   from it. Those still count towards the unit's memory and tasks, and

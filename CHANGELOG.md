@@ -7,6 +7,8 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 - `hyprland.look.nightlight` works: hyprsunset answers and keeps its connection open, and every night light
   action waited for it to close, then failed as "not answering".
+- The installed spot starts a missing daemon through `spot.service` when the unit is there, not as a child of
+  whatever called first: a daemon started by a bar's `spot watch` was killed when the bar's service stopped.
 - `hyprland.read.look` says the night light too: hyprsunset's temperature, 0 when it is off, left out when it is not running.
 
 ## 0.12.0 — 2026-12-05
