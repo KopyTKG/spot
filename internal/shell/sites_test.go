@@ -21,7 +21,7 @@ var started = map[string]int{
 	"internal/escalate/escalate.go":  1,
 	"cmd/spot-mod-host/supervise.go": 1, // itself
 	"cmd/spot-mod-host/main.go":      1, // itself, once more
-	"internal/client/client.go":      1, // spot daemon
+	"internal/client/client.go":      2, // spot daemon; /usr/bin/systemctl start spot.service
 	"internal/modd/stale.go":         2, // /usr/bin/systemctl
 	"internal/provider/run.go":       2, // a mod's program, checked against its own approval
 	"internal/modhost/modhost.go":    1, // the mod host
