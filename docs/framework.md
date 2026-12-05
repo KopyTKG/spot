@@ -1,7 +1,7 @@
 # spot as a framework: menus and mod levels
 
-> **Draft.** Menus are released (0.10); root-owned approvals are released (0.11); **the
-> rest is not built.** What was decided on 2026-11-28 is
+> **Draft.** Menus are released (0.10); root-owned approvals are released (0.11); setups, the
+> manager, built-in actions and root commands are released (0.12); **the rest is not built.** What was decided on 2026-11-28 is
 > marked **decided**; the rest is open.
 > It builds on [`modding.md`](modding.md) and covers [0.10, menus](https://github.com/KopyTKG/spot/issues/25).
 

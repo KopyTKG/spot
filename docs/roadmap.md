@@ -153,6 +153,7 @@ Not tied to a release above:
 | 0.10.13 | Tiles: `current = "default"` badges the starting tile |
 | 0.11.0 | Approvals only root can write, through your own escalator; earlier approvals count for nothing |
 | 0.11.1 | The writer shows an approval full screen, a page for the review and each file |
+| 0.12.0 | Setups approved like mods, `spot manage`, built-in actions for mods and menus, root commands with a password popup |
 
 ## Not planned
 

@@ -3,6 +3,63 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.12.0 — 2026-12-05
+
+Actions ([#36](https://github.com/KopyTKG/spot/issues/36), [#37](https://github.com/KopyTKG/spot/issues/37)),
+setups and the manager ([#55](https://github.com/KopyTKG/spot/issues/55) to
+[#61](https://github.com/KopyTKG/spot/issues/61)).
+
+**After upgrading:** mods and configs keep working; nothing has to be approved again. To use root
+commands, install the new example escalator over your old one, since it has the password popup:
+`sudo install -D -m 755 -o root -g root /usr/share/spot/escalate.example /etc/spot/escalate`. A mod
+that newly asks for more (a root command, an action) is approved again as any changed mod is.
+
+**Built-in actions** ([modding.md](docs/modding.md#built-in-actions), [hyprland-actions.md](docs/hyprland-actions.md))
+
+- Mods and menus can do things without a command line: Hyprland (gaps, opacity, layout,
+  nightlight, monitors, windows, touchpad, keyboard layout, reload, and reading their state), user
+  services, signals to your own processes, notifications, the clipboard, opening a URL on a listed
+  host, a listed command in a terminal. A mod asks with `spot.act`; a menu entry or button with
+  `action = { do = "…", … }`.
+- Every value is typed and bounded, checked as a config opens and as a mod asks, and again when it
+  is done; a mod gets only what its approval grants, and every action is in its audit log.
+- Actions that start something outside the sandbox (a service, the browser, a terminal) refuse while
+  an approved mod could change what would run; the approval review marks write grants to where things
+  run later (your PATH, autostart, systemd, applications) as dangerous.
+- A Hyprland action takes at most 2 s; a monitor change Hyprland did not apply is an error that says
+  so. Esc while a menu's action runs gives it up.
+
+**Root commands** ([modding.md](docs/modding.md#root-commands))
+
+- A mod lists each command it may run as root in `[[permissions.root]]`, word for word, with typed
+  holes (`port`, `ports`, `ip`, `int`, `name`, or a list of values). The approval shows them in full,
+  marked dangerous. `root.run` builds the words from the approval and the checked values and hands
+  them to your escalator; no shell, nothing a value can turn into an option.
+- Without a terminal the example escalator asks in a popup in the middle of the screen
+  (`/usr/lib/spot/spot-askpass`), showing the exact command first; the password goes to sudo alone.
+- One root command at a time, at most 5 minutes; when it ends the mod's `root_ended` is called with
+  its status. Every one is in the audit log, with its words.
+- Configs cannot use it: a menu entry runs its own command.
+
+**Setups and the manager**
+
+- A folder with a `setup.toml` is a setup: its configs do not open until you approve it
+  (`spot configs allow`), nor after a file changed (`spot configs diff`, `revoke`). `spot configs
+  edit` lets you change your own setup for up to two hours. Configs in no setup are unchanged.
+- The commands a setup's configs run are checked against the approval, also behind `uwsm-app --`,
+  `setsid` and `systemd-run`.
+- `spot manage` shows every mod and setup, what they ask for, and what changed; approving opens a
+  terminal.
+- Approval records are readable by you alone (an ACL), not your whole group.
+
+**Fixes**
+
+- `spot.service` no longer kills apps started from spot when it restarts.
+- A dialog is not shown again when the daemon stopped after taking it; spot says what may have
+  happened instead.
+- At the writer's prompt, an arrow key interrupted by one of Go's own signals no longer reads as Esc.
+- No program spot starts is looked for on your PATH.
+
 ## 0.11.1 — 2026-12-01
 
 The writer's screen, for [#33](https://github.com/KopyTKG/spot/issues/33). Nothing to approve again.
