@@ -20,6 +20,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	"gitlab.com/KopyTKG/spot/internal/commands"
 	"gitlab.com/KopyTKG/spot/internal/mod"
 )
 
@@ -41,6 +42,17 @@ type Setup struct {
 	Covers []string          // the covered folders, as setup.toml names them
 	Files  map[string][]byte // setup.toml and every covered file, by path inside Folder
 	Hash   string
+
+	// What its configs run, and where each leads; and the configs that could
+	// not be read for it. Found from the files above, not part of the hash.
+	Commands []Found
+	Unread   map[string]string
+}
+
+// Found is one command of a setup's configs and where it leads.
+type Found struct {
+	commands.Command
+	commands.Target
 }
 
 // setupToml is all that setup.toml may say. A key spot does not know is an
@@ -89,7 +101,7 @@ func covered(list []string) ([]string, error) {
 }
 
 // FindSetup is the folder of the setup that file belongs to: the nearest
-// setup.toml above it. "" when there is none.
+// setup.toml above it, or in it when it is a folder. "" when there is none.
 func FindSetup(file string) (string, error) {
 	abs, err := filepath.Abs(file)
 	if err != nil {
@@ -99,7 +111,11 @@ func FindSetup(file string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for dir := filepath.Dir(real); ; dir = filepath.Dir(dir) {
+	start := filepath.Dir(real)
+	if st, err := os.Stat(real); err == nil && st.IsDir() {
+		start = real
+	}
+	for dir := start; ; dir = filepath.Dir(dir) {
 		st, err := os.Lstat(filepath.Join(dir, SetupFile))
 		switch {
 		case err == nil && st.Mode().IsRegular():
@@ -217,7 +233,33 @@ func (s Store) ReadSetup(folder string) (*Setup, error) {
 		}
 	}
 	out.Hash = out.hash()
+	out.findCommands(s.Home)
 	return out, nil
+}
+
+// findCommands reads every TOML file of the setup as a config and notes what
+// it runs. Links on the way to a program are followed with the rights of
+// whoever reads the setup: for the writer, the user's.
+func (x *Setup) findCommands(home string) {
+	x.Unread = map[string]string{}
+	at := commands.Setup{Folder: x.Folder, Covers: x.Covers, Home: home, Has: func(rel string) bool { _, ok := x.Files[rel]; return ok }}
+	for _, f := range keys(x.Files) {
+		switch filepath.Base(f) {
+		case SetupFile, "mod.toml", "mods.toml":
+			continue
+		}
+		if filepath.Ext(f) != ".toml" {
+			continue
+		}
+		cs, err := commands.FromFile(f, x.Files[f])
+		if err != nil {
+			x.Unread[f] = err.Error()
+			continue
+		}
+		for _, c := range cs {
+			x.Commands = append(x.Commands, Found{c, at.Classify(f, c.Line)})
+		}
+	}
 }
 
 // hash covers where the setup is, what it covers and every byte of every file,
@@ -378,7 +420,9 @@ func SetupReview(w io.Writer, x *Setup, old *SetupRecord) {
 		fmt.Fprintf(w, "  %s  (%d files)\n", Line(c), n)
 	}
 	fmt.Fprintln(w, "\nIt guards only what spot runs: a keybinding, a bar or a shell that starts a")
-	fmt.Fprintln(w, "covered script runs it whether it changed or not.")
+	fmt.Fprintln(w, "covered script runs it whether it changed or not. Of a command, only the")
+	fmt.Fprintln(w, "program it names is checked when it starts; what that calls later is not.")
+	writeCommands(w, x)
 	fmt.Fprintf(w, "\nFiles (%d):\n", len(x.Files))
 	for _, f := range keys(x.Files) {
 		mark := ""
@@ -412,3 +456,57 @@ func WriteSetupFiles(w io.Writer, x *Setup) { writeTexts(w, x.Texts()) }
 
 // SetupPages are the files of x, one page each.
 func SetupPages(x *Setup) []Page { return textPages(x.Texts()) }
+
+// writeCommands lists what the configs run, grouped by how far the approval
+// reaches into it: what it does not cover first.
+func writeCommands(w io.Writer, x *Setup) {
+	fmt.Fprintf(w, "\nCommands its configs run (%d):\n", len(x.Commands))
+	for _, k := range []commands.Kind{commands.Unchecked, commands.NotCovered, commands.Covered, commands.ByName} {
+		var rows []Found
+		for _, c := range x.Commands {
+			if c.Kind == k {
+				rows = append(rows, c)
+			}
+		}
+		if len(rows) == 0 {
+			continue
+		}
+		switch k {
+		case commands.Unchecked:
+			fmt.Fprintf(w, "\n  NOT CHECKED (%d): not a plain program first, so spot cannot tell what starts\n", len(rows))
+		case commands.NotCovered:
+			fmt.Fprintf(w, "\n  NOT COVERED (%d): programs outside the covered folders; system programs are\n  the package manager's business\n", len(rows))
+		case commands.Covered:
+			fmt.Fprintf(w, "\n  Covered (%d): a file in a covered folder, by its path\n", len(rows))
+		case commands.ByName:
+			fmt.Fprintf(w, "\n  Covered where PATH finds them in the setup (%d): by name, and a covered\n  folder holds a program of that name\n", len(rows))
+		}
+		for _, c := range rows {
+			target := ""
+			if c.Path != "" {
+				target = "  -> " + Line(c.Path)
+			}
+			fmt.Fprintf(w, "    %s  %s%s\n      %s\n", Line(c.File), Line(c.Where), target, Line(c.Line))
+		}
+	}
+	for _, f := range keys(x.Unread) {
+		fmt.Fprintf(w, "\n  !! %s could not be read as a config, its commands are not listed: %s\n", Line(f), Oneline(x.Unread[f]))
+	}
+}
+
+// RevokeSetup removes the approval of the setup in folder; it reports whether
+// there was one.
+func (s Store) RevokeSetup(folder string) (bool, error) {
+	err := os.Remove(s.setupRecordPath(folder))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// SetupRecorded reports whether there is a record of the setup in folder,
+// whatever it is worth.
+func (s Store) SetupRecorded(folder string) bool {
+	_, err := os.Lstat(s.setupRecordPath(folder))
+	return err == nil
+}

@@ -26,6 +26,8 @@ import (
 const usage = `usage: spot-approve mod <name>       approve a mod, as shown here
        spot-approve revoke <name>    take the approval back
        spot-approve setup <folder>   approve a setup, as shown here: its full path
+       spot-approve revoke-setup <folder>
+                                     take a setup's approval back
 
 It is started by spot, through /etc/spot/escalate: use spot mods allow <name>.
 `
@@ -49,7 +51,7 @@ func validArgs(verb, arg string) bool {
 	switch verb {
 	case "mod", "revoke":
 		return mod.ValidName(arg)
-	case "setup":
+	case "setup", "revoke-setup":
 		return len(arg) <= 4096 && filepath.IsAbs(arg) && filepath.Clean(arg) == arg && approval.Line(arg) == arg
 	}
 	return false
@@ -130,8 +132,11 @@ func as(p person, f func() error) (err error) {
 
 func run(verb, name string) error {
 	if syscall.Getuid() != 0 || syscall.Geteuid() != 0 {
-		if verb == "setup" {
+		switch verb {
+		case "setup":
 			return fmt.Errorf("it writes what only root may: use spot configs allow %s", approval.Line(name))
+		case "revoke-setup":
+			return fmt.Errorf("it writes what only root may: use spot configs revoke %s", approval.Line(name))
 		}
 		return fmt.Errorf("it writes what only root may: use spot mods %s %s", map[string]string{"mod": "allow", "revoke": "revoke"}[verb], name)
 	}
@@ -159,8 +164,19 @@ func run(verb, name string) error {
 	}
 	store.Group = p.gid
 
-	if verb == "setup" {
+	switch verb {
+	case "setup":
 		return approveSetup(tty, p, store, name)
+	case "revoke-setup":
+		had, err := store.RevokeSetup(name)
+		if err != nil {
+			return err
+		}
+		if !had {
+			return fmt.Errorf("the setup %s was not approved", approval.Line(name))
+		}
+		fmt.Fprintf(tty, "the setup %s is no longer approved: its configs will not open\n", approval.Line(name))
+		return nil
 	}
 
 	if verb == "revoke" {

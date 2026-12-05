@@ -102,6 +102,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "manage" {
 		os.Exit(manageCommand(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "configs" {
+		os.Exit(configsCommand(os.Args[2:]))
+	}
 
 	var (
 		arg                             string

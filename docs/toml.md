@@ -30,6 +30,7 @@ For a single commented file with every key and its default, see
 - [`[back]`](#back)
 - [Actions](#actions)
 - [The config's folder](#the-configs-folder)
+- [Setups: approving what your configs run](#setups-approving-what-your-configs-run)
 - [Opening another dialog](#opening-another-dialog)
 - [Parts in files of their own](#parts-in-files-of-their-own)
 - [Items](#items)
@@ -267,6 +268,49 @@ exec  = 'spot "$SPOT_CONFIG_DIR/other.toml"'
 
 Every command of a dialog or menu has it, terminal entries too. A config that is not a file
 (`spot <(generate)`) has none.
+
+## Setups: approving what your configs run
+
+A config runs commands as you, with no sandbox: a cloned setup's configs can do anything a shell
+script can. A **setup** is a folder with a `setup.toml` naming the folders that hold its configs,
+styles and scripts:
+
+```toml
+# setup.toml, at the root of the setup
+covers = ["spot-config", "bin", "lib"]
+```
+
+Every file in them, and `setup.toml`, gets a SHA-256 when you approve the setup. A config in a
+setup does not open until the setup is approved, nor after any of its files changed, until you
+approve it again. No folder is exempt, your own included, and nothing in a setup can turn this off.
+
+```sh
+spot configs                # the setup your spot config is in: approved or not, what it runs
+spot configs allow          # read it, and approve it: asks for your password
+spot configs diff           # what changed since you approved it
+spot configs revoke         # take the approval back
+```
+
+Give a setup's folder, or any file or folder in it, to name another one. `~/.config/spot` may be a
+link into the setup; links are followed. A config with no `setup.toml` above it is in no setup.
+
+Approving goes through the same escalator and root writer as mods ([approving](modding.md#approving)):
+the writer reads the files itself and shows the covered folders, every file, what changed, and
+every command the configs run, grouped:
+
+- **not checked:** the line does not start with a plain program (`[ … ] && x`, `VAR=1 x`,
+  `{exec}`), so spot cannot tell what it starts;
+- **not covered:** a program outside the covered folders; system programs are the package
+  manager's business;
+- **covered:** a file in a covered folder, by its path (`"$SPOT_CONFIG_DIR/quick.sh"`, `~/…`
+  through a link into the setup), or by a name a covered folder holds a program of.
+
+Type the setup folder's name to approve it.
+
+**What it does not do.** It guards only what `spot` runs. A keybinding, a bar or a shell that starts
+a covered script runs it, changed or not. Of a command, only the program it names is checked when
+it starts: what that program calls or sources later is not, nor is the moment between the check and
+the start. A program run through a wrapper (`uwsm-app -- x`) is the wrapper's.
 
 ## Opening another dialog
 

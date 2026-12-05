@@ -25,7 +25,7 @@ func TestTheWriterLinksNoMoreThanItNeeds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	allowed := map[string]bool{"approval": true, "mod": true, "modperm": true, "modsconf": true, "rootonly": true, "sandbox": true, "scan": true, "visible": true}
+	allowed := map[string]bool{"commands": true, "config": true, "match": true, "approval": true, "mod": true, "modperm": true, "modsconf": true, "rootonly": true, "sandbox": true, "scan": true, "visible": true}
 	for _, p := range strings.Fields(string(out)) {
 		if rest, ok := strings.CutPrefix(p, "gitlab.com/KopyTKG/spot/internal/"); ok && !allowed[rest] {
 			t.Errorf("the writer links %s", rest)
@@ -51,7 +51,9 @@ func TestWhatTheWriterIsGiven(t *testing.T) {
 		{"setup", "/home/u/setup/", false},
 		{"setup", "/home/u/a\nApproved.", false},
 		{"setup", "/home/u/\u202esetup", false},
-		{"revoke-setup", "/home/u/x", false},
+		{"revoke-setup", "/home/u/x", true},
+		{"revoke-setup", "x", false},
+		{"approve", "/home/u/x", false},
 	} {
 		if validArgs(c.verb, c.arg) != c.ok {
 			t.Errorf("%s %q: want %v", c.verb, c.arg, c.ok)
