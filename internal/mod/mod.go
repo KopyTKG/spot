@@ -162,6 +162,11 @@ func parseManifest(data []byte) (Manifest, error) {
 					if strings.TrimSpace(why) == "" {
 						return m, fmt.Errorf("permissions.%s %q: needs the reason for it", kind, what)
 					}
+					// spot's own processes are never signalled nor counted:
+					// such an entry could never match (#36).
+					if kind == "process" && (what == "spot" || strings.HasPrefix(what, "spot-") || strings.HasPrefix(what, "spot_")) {
+						return m, fmt.Errorf("permissions.process %q: spot's own processes (spot, spot-…, spot_…) are never signalled nor looked for: this entry could never match", what)
+					}
 				}
 			}
 		}

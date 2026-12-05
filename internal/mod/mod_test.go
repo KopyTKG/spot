@@ -16,6 +16,17 @@ func TestSpotsNamesAreReserved(t *testing.T) {
 	}
 }
 
+// A process grant of one of spot's names could never match: it is refused
+// as the manifest is read, saying why (#36).
+func TestAProcessGrantOfSpotsOwnIsRefused(t *testing.T) {
+	for name, ok := range map[string]bool{"spot": false, "spot-mod-host": false, "spot_x": false, "spotify": true, "hyprsunset": true} {
+		_, err := parseManifest([]byte("[permissions.process]\n\"" + name + "\" = \"why\"\n"))
+		if ok && err != nil || !ok && (err == nil || !strings.Contains(err.Error(), "could never match")) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // What someone gets wrong must be named in their words, not in Go's.
 func TestManifestMistakes(t *testing.T) {
 	ok := "type='parser'\napi=1\nversion='1'\ndescription='d'\ninput='i'\n[returns]\na='string'\n"
