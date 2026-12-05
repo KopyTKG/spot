@@ -4,6 +4,7 @@ package ui
 
 import (
 	"bytes"
+	"context"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
@@ -51,6 +52,11 @@ type dialog struct {
 
 	done bool
 	busy bool // submit.exec is running
+
+	// actions is what the dialog's built-in actions run in, cancelled by
+	// stopActions when it ends; see actionContext.
+	actions     context.Context
+	stopActions context.CancelFunc
 
 	hooks []func() // undo every callback registered on the widgets; see release
 }
@@ -187,6 +193,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 			return
 		}
 		d.done = true
+		d.endActions()
 		d.finish(r)
 	}
 	d.cancel = func() { end(result{}) }

@@ -202,6 +202,7 @@ func (s *Shell) Retire(j *scheduler.Job) {
 		return
 	}
 	d.done = true
+	d.endActions() // --dismiss, a client gone: what its actions still wait on is given up
 	if d != s.shown {
 		d.release() // covered by a --sub dialog: nothing will replace it on screen
 		return

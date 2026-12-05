@@ -206,6 +206,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		d.done = true
+		d.endActions()
 		d.finish(r)
 	}
 	d.cancel = func() { end(result{}) }
@@ -496,8 +497,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				// waits, and what refuses or fails is said in it.
 				d.busy = true
 				root.SetSensitive(false)
+				ctx := d.actionContext()
 				go func(a config.ActionCall) {
-					err := doAction(a)
+					err := doAction(ctx, a)
 					coreglib.IdleAdd(func() {
 						d.busy = false
 						root.SetSensitive(true)
@@ -619,6 +621,12 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}))
 	d.onKey = func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool {
 		if d.busy {
+			// Esc while an action runs gives it up, and closes the menu as
+			// Esc does: what the action did so far stays done.
+			if keyval == gdk.KEY_Escape {
+				end(result{})
+				return true
+			}
 			return false
 		}
 		if acts.key(keyval, state, focus) {
