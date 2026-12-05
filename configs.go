@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/commands"
@@ -49,6 +50,12 @@ func configsCommand(args []string) int {
 		where = args[0]
 	}
 	folder, err := approval.FindSetup(where)
+	if verb == "revoke" && len(args) == 1 && (err != nil || folder == "") {
+		// A setup that is gone can still have its approval taken back.
+		if abs, aerr := filepath.Abs(where); aerr == nil && s.SetupRecorded(abs) {
+			folder, err = abs, nil
+		}
+	}
 	switch {
 	case err != nil:
 		return modsError("%v", err)
@@ -101,24 +108,13 @@ func diffSetup(s approval.Store, folder string) int {
 		fmt.Printf("%s has not changed since you approved it\n", approval.Line(x.Folder))
 		return 0
 	}
-	for _, c := range r.Covers {
-		if !contains(x.Covers, c) {
-			fmt.Printf("!! %s IS NO LONGER COVERED\n", approval.Line(c))
-		}
+	for _, c := range approval.Uncovered(x, r) {
+		fmt.Printf("!! %s IS NO LONGER COVERED\n", approval.Line(c))
 	}
 	if !approval.WriteSetupDiff(os.Stdout, x, r) {
 		fmt.Println("No file differs.")
 	}
 	return 0
-}
-
-func contains(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // allowSetup says in a line what is there to read, and starts the writer, which

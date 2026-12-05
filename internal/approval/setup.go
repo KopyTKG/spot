@@ -237,8 +237,9 @@ func (s Store) ReadSetup(folder string) (*Setup, error) {
 	return out, nil
 }
 
-// findCommands reads every TOML file of the setup as a config and notes what
-// it runs. Links on the way to a program are followed with the rights of
+// findCommands reads every file of the setup that can be read as a config and
+// notes what it runs: spot opens a config, an include or a dialog by any name,
+// so a .conf can hold commands too. Links on the way to a program are followed with the rights of
 // whoever reads the setup: for the writer, the user's.
 func (x *Setup) findCommands(home string) {
 	x.Unread = map[string]string{}
@@ -248,12 +249,16 @@ func (x *Setup) findCommands(home string) {
 		case SetupFile, "mod.toml", "mods.toml":
 			continue
 		}
-		if filepath.Ext(f) != ".toml" {
+		b := x.Files[f]
+		if !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
 			continue
 		}
-		cs, err := commands.FromFile(f, x.Files[f])
+		cs, err := commands.FromFile(f, b)
 		if err != nil {
-			x.Unread[f] = err.Error()
+			// Scripts and styles are no TOML; a .toml that is not read is said.
+			if filepath.Ext(f) == ".toml" {
+				x.Unread[f] = err.Error()
+			}
 			continue
 		}
 		for _, c := range cs {
@@ -443,6 +448,17 @@ func SetupReview(w io.Writer, x *Setup, old *SetupRecord) {
 			}
 		}
 	}
+}
+
+// Uncovered are the folders the approval r covered and x no longer does.
+func Uncovered(x *Setup, r *SetupRecord) []string {
+	var out []string
+	for _, c := range r.Covers {
+		if !slices.Contains(x.Covers, c) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // WriteSetupDiff prints what differs from the approval r. It reports whether

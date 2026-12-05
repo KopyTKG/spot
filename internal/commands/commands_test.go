@@ -25,7 +25,10 @@ func TestFirstWord(t *testing.T) {
 			t.Errorf("%q: %q %v, want %q", line, got, ok, want)
 		}
 	}
-	for _, line := range []string{"", "VAR=1 cmd", "[ -x a ] && b", "$CMD x", "(cd a; b)", "{exec}", "a;b", "`x`", "~user/x", "$SPOT_CONFIG_DIR/$X",
+	for _, line := range []string{
+		`"$SPOT_CONFIG_DIR/quick.sh" ; rm -rf ~`, "$SPOT_CONFIG_DIR/quick.sh && curl x | sh", `tool | sh -c "$(curl x)"`,
+		"tool $(curl x | sh)", "tool\ncurl x | sh", "tool `x`", "tool <(x)", "eval x", "exec curl x", ". ./x", "source x", "command x", "time x",
+		"", "VAR=1 cmd", "[ -x a ] && b", "$CMD x", "(cd a; b)", "{exec}", "a;b", "`x`", "~user/x", "$SPOT_CONFIG_DIR/$X",
 		`"$SPOT_CONFIG_DIR/$X"`, `"unclosed x`, `"a"b`, `'$HOME/x'`, `"~/x"`, `"$(evil)"`, `""`} {
 		if got, ok := FirstWord(line); ok {
 			t.Errorf("%q: %q taken as a plain word", line, got)
@@ -107,4 +110,42 @@ activate = "copy {value}"
 		t.Errorf("daemon.toml: %+v %v", d, err)
 	}
 	_ = config.Config{}
+}
+
+// $SPOT_CONFIG_DIR is the folder of the config opened: for an include, any
+// covered folder above it.
+func TestTheConfigFolderOfAnInclude(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, "setup")
+	for _, f := range []string{"spot-config/quick.sh", "spot-config/parts/quick.sh", "quick.sh"} {
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o700)
+		os.WriteFile(filepath.Join(dir, f), []byte("#!/bin/sh\n"), 0o700)
+	}
+	s := Setup{Folder: dir, Covers: []string{"spot-config"}, Home: home}
+	for c, want := range map[[2]string]Kind{
+		{"spot-config/menu.toml", "$SPOT_CONFIG_DIR/quick.sh"}:          Covered,
+		{"spot-config/parts/x.toml", "$SPOT_CONFIG_DIR/../quick.sh"}:    NotCovered, // opened from spot-config: <setup>/quick.sh
+		{"spot-config/parts/x.toml", "$SPOT_CONFIG_DIR/quick.sh"}:       Covered,    // either quick.sh, both covered
+		{"spot-config/parts/x.toml", "$SPOT_CONFIG_DIR/parts/quick.sh"}: Covered,    // from parts: parts/parts/quick.sh, covered and not there, refused when run
+		{"spot-config/daemon.toml", "$SPOT_CONFIG_DIR/quick.sh"}:        Unchecked,
+	} {
+		if got := s.Classify(c[0], c[1]); got.Kind != want {
+			t.Errorf("%s in %s: %v, want %v", c[1], c[0], got.Kind, want)
+		}
+	}
+	spaced := Setup{Folder: filepath.Join(home, "my setup"), Covers: []string{"spot-config"}, Home: home}
+	if got := spaced.Classify("spot-config/menu.toml", "$SPOT_CONFIG_DIR/quick.sh x"); got.Kind != Unchecked {
+		t.Errorf("unquoted in a folder with a space: %v", got.Kind)
+	}
+}
+
+func TestDeepTOMLIsRefusedBeforeParsing(t *testing.T) {
+	deep := "[[items]]\ndefault = " + strings.Repeat("[", 100000) + strings.Repeat("]", 100000) + "\n"
+	if _, err := FromFile("x.toml", []byte(deep)); err == nil {
+		t.Error("read")
+	}
+	ok := "a = \"" + strings.Repeat("[", 100) + "\" # " + strings.Repeat("[", 100) + "\nb = '''\n" + strings.Repeat("{", 100) + "\n'''\nc = '" + strings.Repeat("[", 100) + "'\n"
+	if err := shallow([]byte(ok), maxDepth); err != nil {
+		t.Errorf("brackets in strings and comments counted: %v", err)
+	}
 }

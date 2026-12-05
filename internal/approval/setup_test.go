@@ -308,3 +308,28 @@ func TestAGitFolderInsideIsCovered(t *testing.T) {
 		t.Error("bin/.git left out")
 	}
 }
+
+// spot opens a config by any name, so its commands are listed whatever it is
+// called; a .toml that cannot be read is said, a script is not taken for one.
+func TestEveryConfigOfASetupIsListedWhateverItsName(t *testing.T) {
+	h, dir := newSetup(t)
+	h.write("setup/spot-config/menu.conf", "[submit]\nexec = \"hidden-here\"\n")
+	h.write("setup/spot-config/broken.toml", "[[[\n")
+	x, err := h.ReadSetup(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, c := range x.Commands {
+		found = found || c.File == "spot-config/menu.conf" && c.Line == "hidden-here"
+		if c.File == "bin/hello" || c.File == "spot-config/spot.css" {
+			t.Errorf("read as a config: %s", c.File)
+		}
+	}
+	if !found {
+		t.Errorf("menu.conf not listed: %+v", x.Commands)
+	}
+	if _, ok := x.Unread["spot-config/broken.toml"]; !ok || len(x.Unread) != 1 {
+		t.Errorf("unread: %v", x.Unread)
+	}
+}

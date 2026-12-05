@@ -293,6 +293,12 @@ func approveSetup(tty *os.File, p person, store approval.Store, folder string) e
 		fmt.Fprintf(&review, "The earlier approval is not used: %s\n\n", approval.Visible(bad.Error()))
 		old = nil
 	}
+	if old != nil {
+		// Said first, and loudest.
+		for _, c := range approval.Uncovered(x, old) {
+			fmt.Fprintf(&changes, "!! %s IS NO LONGER COVERED: what is in it now runs unchecked\n\n", approval.Line(c))
+		}
+	}
 	if old != nil && !approval.WriteSetupDiff(&changes, x, old) {
 		changes.WriteString("No file differs: only what is covered has changed.\n")
 	}

@@ -298,12 +298,16 @@ Approving goes through the same escalator and root writer as mods ([approving](m
 the writer reads the files itself and shows the covered folders, every file, what changed, and
 every command the configs run, grouped:
 
-- **not checked:** the line does not start with a plain program (`[ … ] && x`, `VAR=1 x`,
-  `{exec}`), so spot cannot tell what it starts;
+- **not checked:** the line does not start with a plain program (`VAR=1 x`, `{exec}`, a shell
+  word such as `eval`, `exec` or `[`), or starts more than one (`;`, `&&`, `|`, a newline,
+  `$( )`), so spot cannot tell what it runs;
 - **not covered:** a program outside the covered folders; system programs are the package
   manager's business;
 - **covered:** a file in a covered folder, by its path (`"$SPOT_CONFIG_DIR/quick.sh"`, `~/…`
-  through a link into the setup), or by a name a covered folder holds a program of.
+  through a link into the setup), or by a name a covered folder holds a program of. In an include,
+  `$SPOT_CONFIG_DIR` is the folder of whichever config opened it: covered only if it is from each.
+
+Every file of the setup that reads as a config is listed, whatever it is called.
 
 Type the setup folder's name to approve it.
 

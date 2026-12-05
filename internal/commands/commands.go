@@ -93,6 +93,9 @@ func walk(v reflect.Value, at string, out *[]Command) {
 // FromFile is every command of one TOML file of a setup, read as what its name
 // says: daemon.toml is the daemon's, any other a dialog, menu or include.
 func FromFile(rel string, b []byte) ([]Command, error) {
+	if err := shallow(b, maxDepth); err != nil {
+		return nil, err
+	}
 	var v any = &config.Config{}
 	if filepath.Base(rel) == "daemon.toml" {
 		v = &config.DaemonConfig{}
@@ -132,6 +135,36 @@ type Target struct {
 // plain word: no assignment before it, nothing the shell would expand or
 // group. ok is false otherwise.
 func FirstWord(line string) (word string, ok bool) {
+	word, ok = firstWord(line)
+	if !ok {
+		return word, false
+	}
+	// A line that starts more than its first program is not that program's:
+	// what follows ; && | or a newline, or what $( ) and backticks run, are
+	// not checked, so the line is not either.
+	if strings.ContainsAny(line, ";&|`\n\r") || strings.Contains(line, "$(") || strings.Contains(line, "<(") || strings.Contains(line, ">(") {
+		return word, false
+	}
+	// The shell's own words run what follows them, or change what runs.
+	if shellWords[word] {
+		return word, false
+	}
+	return word, true
+}
+
+// shellWords are the shell's reserved words and builtins: never a program
+// from a covered folder, whatever a folder holds of that name.
+var shellWords = map[string]bool{}
+
+func init() {
+	for _, w := range strings.Fields(`! { } [[ ]] case do done elif else esac fi for function if in select then time until while
+		. : alias bg break builtin cd command continue declare echo eval exec exit export false fc fg getopts hash jobs kill let
+		local printf pwd read readonly return set shift source test [ times trap true type typeset ulimit umask unalias unset wait`) {
+		shellWords[w] = true
+	}
+}
+
+func firstWord(line string) (word string, ok bool) {
 	line = strings.TrimLeft(line, " \t")
 	// "$SPOT_CONFIG_DIR/quick.sh" state, as the docs write it: a quoted
 	// first word, ended by its quote, holding nothing else to expand.
@@ -147,7 +180,7 @@ func FirstWord(line string) (word string, ok bool) {
 			}
 			return inner, true
 		}
-		word, ok := FirstWord(strings.ReplaceAll(inner, " ", "\x00"))
+		word, ok := firstWord(strings.ReplaceAll(inner, " ", "\x00"))
 		return strings.ReplaceAll(word, "\x00", " "), ok && !strings.ContainsAny(inner, "\t\n~")
 	}
 	end := strings.IndexAny(line, " \t\n")
@@ -181,6 +214,17 @@ type Setup struct {
 	Has    func(rel string) bool
 }
 
+// coveredDir reports whether rel, a folder inside the setup, is a covered
+// folder or inside one.
+func (s Setup) coveredDir(rel string) bool {
+	for _, c := range s.Covers {
+		if rel == c || strings.HasPrefix(rel, c+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // inside is rel of path within the covered folders, or "".
 func (s Setup) inside(path string) string {
 	rel, err := filepath.Rel(s.Folder, path)
@@ -202,12 +246,40 @@ func (s Setup) Classify(configRel, line string) Target {
 	if !ok {
 		return Target{Kind: Unchecked, Word: word}
 	}
+	quoted := strings.HasPrefix(strings.TrimLeft(line, " \t"), `"`)
+	// Unquoted, a variable holding a space, tab or pattern is split or
+	// expanded by the shell into something else.
+	odd := func(v string) bool { return !quoted && strings.ContainsAny(v, " \t\n*?[") }
 	var path string
 	switch {
 	case strings.HasPrefix(word, "$SPOT_CONFIG_DIR/"), strings.HasPrefix(word, "${SPOT_CONFIG_DIR}/"):
+		// It is the folder of the config that was opened, which for an
+		// include is any covered folder above it, and for daemon.toml
+		// none. Covered only where it is covered from each of them.
+		if filepath.Base(configRel) == "daemon.toml" || odd(s.Folder) {
+			return Target{Kind: Unchecked, Word: word}
+		}
 		_, rest, _ := strings.Cut(word, "/")
-		path = filepath.Join(s.Folder, filepath.Dir(configRel), rest)
+		var first Target
+		for dir := filepath.Dir(configRel); ; dir = filepath.Dir(dir) {
+			t := s.at(word, filepath.Join(s.Folder, dir, rest))
+			if t.Kind != Covered {
+				return Target{Kind: NotCovered, Word: word}
+			}
+			if first.Path == "" {
+				first = t
+			}
+			// The config opened is approved only inside a covered folder,
+			// so its folder is no higher than one.
+			if up := filepath.Dir(dir); dir == "." || !s.coveredDir(up) {
+				break
+			}
+		}
+		return first
 	case strings.HasPrefix(word, "~/"), strings.HasPrefix(word, "$HOME/"), strings.HasPrefix(word, "${HOME}/"):
+		if odd(s.Home) && !strings.HasPrefix(word, "~/") {
+			return Target{Kind: Unchecked, Word: word}
+		}
 		_, rest, _ := strings.Cut(word, "/")
 		path = filepath.Join(s.Home, rest)
 	case filepath.IsAbs(word):
@@ -223,6 +295,11 @@ func (s Setup) Classify(configRel, line string) Target {
 		}
 		return Target{Kind: NotCovered, Word: word}
 	}
+	return s.at(word, path)
+}
+
+// at is where the program at path is, links followed.
+func (s Setup) at(word, path string) Target {
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -232,4 +309,50 @@ func (s Setup) Classify(configRel, line string) Target {
 		return Target{Kind: Covered, Word: word, Path: rel}
 	}
 	return Target{Kind: NotCovered, Word: word}
+}
+
+// maxDepth is how deeply arrays and inline tables may nest in a file read here:
+// far more than any config needs, and far less than would exhaust the parser.
+const maxDepth = 64
+
+// shallow refuses TOML nested deeper than max, counting brackets and braces
+// outside strings and comments.
+func shallow(b []byte, max int) error {
+	depth := 0
+	for i := 0; i < len(b); i++ {
+		switch c := b[i]; c {
+		case '#':
+			for i < len(b) && b[i] != '\n' {
+				i++
+			}
+		case '"', '\'':
+			q := c
+			multi := i+2 < len(b) && b[i+1] == q && b[i+2] == q
+			if multi {
+				i += 3
+				for i+2 < len(b) && !(b[i] == q && b[i+1] == q && b[i+2] == q) {
+					if q == '"' && b[i] == '\\' {
+						i++
+					}
+					i++
+				}
+				i += 2
+				continue
+			}
+			for i++; i < len(b) && b[i] != q && b[i] != '\n'; i++ {
+				if q == '"' && b[i] == '\\' {
+					i++
+				}
+			}
+		case '[', '{':
+			if depth++; depth > max {
+				return fmt.Errorf("nested more than %d deep", max)
+			}
+		case ']', '}':
+			if depth > 0 {
+				depth--
+			}
+		}
+	}
+	return nil
 }
