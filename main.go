@@ -85,10 +85,15 @@ func failDialog(cfgPath, format string, args ...any) {
 // report notifies of a dialog that did not open, only where stderr is not
 // seen: at a terminal, what is on stderr already says it.
 func report(cfgPath, msg string) {
+	reportAs("spot: "+filepath.Base(cfgPath)+" did not open", msg)
+}
+
+// reportAs notifies with this title, only where stderr is not seen.
+func reportAs(title, msg string) {
 	if stderrSeen() {
 		return
 	}
-	notifyFailure(notify.Daemon(), "spot: "+filepath.Base(cfgPath)+" did not open", msg)
+	notifyFailure(notify.Daemon(), title, strings.TrimPrefix(strings.TrimSpace(msg), "spot: "))
 }
 
 // stderrSeen and notifyFailure are replaced by a test.
@@ -254,8 +259,17 @@ func main() {
 
 	os.Stdout.WriteString(resp.Stdout)
 	os.Stderr.WriteString(resp.Stderr)
-	if resp.Fault {
-		report(cfgPath, strings.TrimPrefix(strings.TrimSpace(resp.Stderr), "spot: "))
-	}
+	reportResponse(cfgPath, resp)
 	os.Exit(resp.Code)
+}
+
+// reportResponse notifies of a dialog spot could not show, or whose daemon
+// stopped while it was open, each said as what it is.
+func reportResponse(cfgPath string, resp protocol.Response) {
+	switch {
+	case resp.DaemonStopped:
+		reportAs("spot: the daemon stopped while "+filepath.Base(cfgPath)+" was open", resp.Stderr)
+	case resp.Fault:
+		report(cfgPath, resp.Stderr)
+	}
 }

@@ -61,6 +61,10 @@ type Request struct {
 	Last  bool `json:"last,omitempty"`  // nothing follows: release the window at once
 	Sub   bool `json:"sub,omitempty"`   // open on top of the current dialog, which returns when this one closes
 	Back  bool `json:"back,omitempty"`  // show the Back control (SPOT_BACK in Env asks for it too)
+	// Accept: the client reads a Response with Accepted before the
+	// dialog's own. Only then is one sent: a client that does not ask would
+	// take it for the dialog's answer (two builds of one version string).
+	Accept bool `json:"accept,omitempty"`
 
 	// opGet, opCall
 	Name string   `json:"name,omitempty"` // mod.value or mod.request
@@ -73,7 +77,8 @@ type Response struct {
 	Stderr  string `json:"stderr,omitempty"`
 	Version string `json:"version,omitempty"` // the daemon's build
 	Stale   bool   `json:"stale,omitempty"`   // daemon and client builds differ: restart the daemon
-	// Accepted: the daemon took a dialog and is about to show it. It comes
+	// Accepted: the daemon took a dialog and is about to show it; sent only
+	// when the request asks for it (Request.Accept). It comes
 	// before the dialog's own response; from here on what the dialog does
 	// may have happened, so a caller that loses the daemon must not show the
 	// dialog again itself.
@@ -81,6 +86,10 @@ type Response struct {
 	// Fault: spot itself could not show the dialog (as opposed to a command of
 	// the dialog failing). The client tells the user when stderr goes unseen.
 	Fault bool `json:"fault,omitempty"`
+	// DaemonStopped: the client's own, never sent: the daemon went away
+	// after it took the dialog. Said as that, not as a dialog that did not
+	// open.
+	DaemonStopped bool `json:"-"`
 	// Result of opGet and opCall, as the mod gave it.
 	Result json.RawMessage `json:"result,omitempty"`
 }
@@ -101,6 +110,7 @@ func RoundTrip(conn net.Conn, req Request) (Response, error) {
 // is whether the daemon said it took the dialog: an error after that is the
 // daemon gone while the dialog was up, not a daemon that never had it.
 func Show(conn net.Conn, req Request) (resp Response, accepted bool, err error) {
+	req.Accept = true
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
 		return resp, false, fmt.Errorf("send: %w", err)
 	}

@@ -191,6 +191,15 @@ func handle(conn net.Conn, sh *ui.Shell) {
 	}
 }
 
+// sayAccepted tells a client that asks that its dialog was taken. One that
+// does not ask (a build of the same version from before) would read it as the
+// dialog's answer.
+func sayAccepted(req protocol.Request, reply func(protocol.Response)) {
+	if req.Accept {
+		reply(protocol.Response{Accepted: true})
+	}
+}
+
 func show(conn net.Conn, sh *ui.Shell, req protocol.Request, reply func(protocol.Response)) {
 	// A daemon left over from before an upgrade would run old code on new configs.
 	if req.Version != protocol.Version {
@@ -219,7 +228,7 @@ func show(conn net.Conn, sh *ui.Shell, req protocol.Request, reply func(protocol
 
 	// Said before anything of the dialog runs: a client that loses the
 	// daemon after this must not show the dialog again (#36).
-	reply(protocol.Response{Accepted: true})
+	sayAccepted(req, reply)
 	onMain(func() { sh.Sched.Enqueue(j) })
 	select {
 	case r := <-j.Reply:

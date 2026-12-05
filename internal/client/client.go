@@ -62,7 +62,7 @@ func stopped(req protocol.Request, err error) protocol.Response {
 		Code: protocol.ExitError,
 		Stderr: fmt.Sprintf("spot: the daemon stopped while %s was up (%v): what it was doing may have happened; "+
 			"it is not shown again\n", filepath.Base(req.Config), err),
-		Fault: true,
+		DaemonStopped: true,
 	}
 }
 

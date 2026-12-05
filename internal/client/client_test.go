@@ -32,8 +32,8 @@ func TestLogIsPrivate(t *testing.T) {
 }
 
 // fakeDaemon listens where the client looks for the daemon and answers each
-// request with serve.
-func fakeDaemon(t *testing.T, serve func(net.Conn)) {
+// request with serve, as the daemon does: Accepted only to a client that asks.
+func fakeDaemon(t *testing.T, serve func(c net.Conn, req protocol.Request)) {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "spc") // short: a socket path is at most 108 bytes
 	if err != nil {
@@ -57,7 +57,7 @@ func fakeDaemon(t *testing.T, serve func(net.Conn)) {
 				defer c.Close()
 				var req protocol.Request
 				if json.NewDecoder(c).Decode(&req) == nil {
-					serve(c)
+					serve(c, req)
 				}
 			}()
 		}
@@ -67,7 +67,11 @@ func fakeDaemon(t *testing.T, serve func(net.Conn)) {
 // A daemon that stops after it took a dialog leaves an error, never the
 // dialog shown a second time: what it was doing may have happened (#36).
 func TestADaemonThatStopsMidDialogIsNotFallenBackFrom(t *testing.T) {
-	fakeDaemon(t, func(c net.Conn) {
+	fakeDaemon(t, func(c net.Conn, req protocol.Request) {
+		if !req.Accept {
+			t.Error("the client did not ask to be told the dialog was taken")
+			return
+		}
 		json.NewEncoder(c).Encode(protocol.Response{Accepted: true})
 		// and the daemon is gone: the connection closes
 	})
@@ -75,7 +79,7 @@ func TestADaemonThatStopsMidDialogIsNotFallenBackFrom(t *testing.T) {
 	if !ok {
 		t.Fatal("fell back to showing the dialog again")
 	}
-	if resp.Code != protocol.ExitError || !resp.Fault || !strings.Contains(resp.Stderr, "the daemon stopped while menu.toml was up") ||
+	if resp.Code != protocol.ExitError || !resp.DaemonStopped || !strings.Contains(resp.Stderr, "the daemon stopped while menu.toml was up") ||
 		!strings.Contains(resp.Stderr, "may have happened") {
 		t.Errorf("%+v", resp)
 	}
@@ -83,7 +87,7 @@ func TestADaemonThatStopsMidDialogIsNotFallenBackFrom(t *testing.T) {
 
 // One that closes before it took the dialog is fallen back from.
 func TestADaemonThatNeverTookTheDialog(t *testing.T) {
-	fakeDaemon(t, func(net.Conn) {})
+	fakeDaemon(t, func(net.Conn, protocol.Request) {})
 	if _, ok := ViaDaemon(protocol.Request{Op: protocol.OpShow, Version: protocol.Version}); ok {
 		t.Error("no fallback")
 	}
@@ -91,13 +95,27 @@ func TestADaemonThatNeverTookTheDialog(t *testing.T) {
 
 // One that answers is used, its Accepted passed over.
 func TestADaemonThatAnswers(t *testing.T) {
-	fakeDaemon(t, func(c net.Conn) {
+	fakeDaemon(t, func(c net.Conn, req protocol.Request) {
 		e := json.NewEncoder(c)
-		e.Encode(protocol.Response{Accepted: true})
+		if req.Accept {
+			e.Encode(protocol.Response{Accepted: true})
+		}
 		e.Encode(protocol.Response{Stdout: "picked\n"})
 	})
 	resp, ok := ViaDaemon(protocol.Request{Op: protocol.OpShow, Version: protocol.Version})
 	if !ok || resp.Code != 0 || resp.Stdout != "picked\n" || resp.Accepted {
 		t.Errorf("%+v %v", resp, ok)
+	}
+}
+
+// The daemon stopping mid-dialog is said as what it is, not as a dialog that
+// did not open.
+func TestTheDaemonStoppingIsSaidAsSuch(t *testing.T) {
+	fakeDaemon(t, func(c net.Conn, req protocol.Request) {
+		json.NewEncoder(c).Encode(protocol.Response{Accepted: true})
+	})
+	resp, _ := ViaDaemon(protocol.Request{Op: protocol.OpShow, Version: protocol.Version, Config: "/x/menu.toml"})
+	if !resp.DaemonStopped || resp.Fault {
+		t.Errorf("%+v", resp)
 	}
 }
