@@ -5,6 +5,20 @@
     "Permissions": {
       "additionalProperties": false,
       "properties": {
+        "audio": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Audio outputs: read them (read), choose the default one (output), and why.",
+          "type": "object"
+        },
+        "brightness": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Brightness: read every backlight and LED (read), and each device it may set, by its name or the function at the end of an LED's name (kbd_backlight), and why.",
+          "type": "object"
+        },
         "clipboard": {
           "additionalProperties": {
             "type": "string"
@@ -44,7 +58,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Notifications spot sends for it (send), and why.",
+          "description": "Notifications spot sends for it (send), mako's modes it reads and changes (mode, which can hide notifications), and why.",
           "type": "object"
         },
         "open": {

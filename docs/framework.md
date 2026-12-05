@@ -358,6 +358,9 @@ window = "focus, close and pop windows"
 | `service` | start, stop, restart, state of listed user units | A unit runs what its file says: only units a mod cannot write (its file, drop-ins, programs, nor where systemd reads user units) |
 | `process` | is it running, signal it, by listed name | Any process of that name |
 | `notify` | a notification | Always prefixed with the mod's name |
+| `notify.mode` | mako's modes (do-not-disturb) | A mode can hide every notification, spot's own too: said at approval |
+| `audio` | the outputs, and which is the default | Through PipeWire's own tools; an output named only as PipeWire said it |
+| `brightness` | read backlights and LEDs; set a listed one | Through logind, as the session's user, never root nor a write to sysfs |
 | `clipboard.write` | set it | Can plant a command you later paste |
 | `clipboard.read` | read it | Passwords pass through it: **dangerous**, typed |
 | `open` | a URL in the browser | A URL can carry data out: **dangerous**, listed hosts only |

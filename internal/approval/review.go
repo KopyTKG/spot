@@ -70,6 +70,10 @@ func danger(kind, what string) string {
 		if what == "read" {
 			return "sees your window titles: private data"
 		}
+	case "notify":
+		if what == "mode" {
+			return "can turn on a mode that hides your notifications, spot's own among them"
+		}
 	case "service":
 		return "starts and stops this unit, which runs what its file says"
 	case "process":
@@ -79,7 +83,7 @@ func danger(kind, what string) string {
 }
 
 var kinds = []string{"root", "terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "env", "setenv",
-	"service", "process", "hyprland", "notify"}
+	"service", "process", "hyprland", "notify", "audio", "brightness"}
 
 // Items are the permissions of m: what is new first, then what is dangerous.
 func Items(m *Mod, old *Record) []Item {
