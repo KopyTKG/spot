@@ -51,6 +51,27 @@ func TestDiffLinesAreMarkedNotOnlyColoured(t *testing.T) {
 	if got := diffLines("", ""); len(got) != 0 {
 		t.Errorf("nothing: %q", shownText(got))
 	}
+	// Against nothing, every line is a change, blank ones first, between and
+	// last too.
+	for _, c := range []struct{ old, new, want string }{
+		{"", "a\n\nb\n", "+   1  a\n+   2  \n+   3  b\n"},
+		{"a\n\nb\n", "", "- 1    a\n- 2    \n- 3    b\n"},
+		{"\nx", "", "- 1    \n- 2    x\n"},
+		{"", "\nx", "+   1  \n+   2  x\n"},
+		{"", "x\n\n", "+   1  x\n+   2  \n"},
+		{"\n", "", "- 1    \n"},
+	} {
+		if got := shownText(diffLines(c.old, c.new)); got != c.want {
+			t.Errorf("%q to %q:\n%s\nwant\n%s", c.old, c.new, got, c.want)
+		}
+	}
+	// A last newline only one text has is a change, as the writer says.
+	if got := shownText(diffLines("a\n", "a")); got != "  1 1  a\n- 2    \n" {
+		t.Errorf("newline at the end:\n%s", got)
+	}
+	if got := shownText(diffLines("a\n", "a\n")); got != "  1 1  a\n" {
+		t.Errorf("same:\n%s", got)
+	}
 	// Every gutter is as wide, the widest number counting.
 	var long []string
 	for i := range 1000 {
@@ -69,24 +90,38 @@ func TestDiffLinesAreMarkedNotOnlyColoured(t *testing.T) {
 
 func TestFindAllIgnoresCaseAndFindsWhatWasWrittenOut(t *testing.T) {
 	ls := textLines("Hello hello\nnothing\nHELLO\nrlo\u202Ehere\n\u00C9t\u00E9 \u00E9T\u00C9")
-	got := fmt.Sprint(findAll(ls, "hello"))
+	find := func(q string) []found {
+		out, more := findAll(lineTexts(ls), q, 100)
+		if more {
+			t.Errorf("%q: more than 100", q)
+		}
+		return out
+	}
+	got := fmt.Sprint(find("hello"))
 	if want := "[{0 0 5} {0 6 5} {2 0 5}]"; got != want {
 		t.Errorf("%s, want %s", got, want)
 	}
-	if got := fmt.Sprint(findAll(ls, `\u{202E}`)); got != "[{3 3 8}]" {
+	if got := fmt.Sprint(find(`\u{202E}`)); got != "[{3 3 8}]" {
 		t.Errorf("override: %s", got)
 	}
-	if got := fmt.Sprint(findAll(ls, "\u00E9t\u00E9")); got != "[{4 0 3} {4 4 3}]" {
+	if got := fmt.Sprint(find("\u00E9t\u00E9")); got != "[{4 0 3} {4 4 3}]" {
 		t.Errorf("folded: %s", got)
 	}
-	if findAll(ls, "") != nil || findAll(ls, "absent") != nil {
+	if find("") != nil || find("absent") != nil {
 		t.Error("found nothing")
 	}
 	// Matches do not overlap.
-	if got := fmt.Sprint(findAll(textLines("aaaa"), "aa")); got != "[{0 0 2} {0 2 2}]" {
+	if got, _ := findAll(lineTexts(textLines("aaaa")), "aa", 10); fmt.Sprint(got) != "[{0 0 2} {0 2 2}]" {
 		t.Error(got)
 	}
-	ms := findAll(ls, "hello")
+	// Past most, the rest are only said to be there.
+	if got, more := findAll(lineTexts(textLines("aaaaaa\naa")), "a", 7); len(got) != 7 || !more || got[6] != (found{1, 0, 1}) {
+		t.Error(got, more)
+	}
+	if got, more := findAll(lineTexts(textLines("aa")), "a", 2); len(got) != 2 || more {
+		t.Error(got, more)
+	}
+	ms := find("hello")
 	for line, want := range map[int]int{0: 0, 1: 2, 2: 2, 3: 0} {
 		if got := firstMatch(ms, line); got != want {
 			t.Errorf("from line %d: %d, want %d", line, got, want)

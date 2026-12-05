@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -118,6 +119,19 @@ func TestTextViewSearch(t *testing.T) {
 	if got := tv.status.Text(); !tv.bar.Visible() || got != "1 of 11" {
 		t.Errorf("n after closing: %q", got)
 	}
+	// One match is the current one, however it was got to.
+	current := 0
+	for l := range tv.lines {
+		for at := range len(tv.texts[l]) {
+			it := tv.lineIter(l, tv.gutter+at)
+			if it.StartsTag(tv.buf.TagTable().Lookup("current")) {
+				current++
+			}
+		}
+	}
+	if current != 1 {
+		t.Errorf("%d current matches", current)
+	}
 	tv.entry.SetText("absent")
 	if got := tv.status.Text(); got != "not found" {
 		t.Errorf("%q", got)
@@ -180,5 +194,29 @@ textview, textview text, entry, label, scrolledwindow, box, .spot-textview, .spo
 	}
 	if h := tv.view.Height(); h >= 900 || tv.lineHeight() < 8 {
 		t.Errorf("view %d high, a line %v", h, tv.lineHeight())
+	}
+}
+
+func TestTextViewSearchesALongTextQuickly(t *testing.T) {
+	tv := openTextView(t)
+	var b strings.Builder
+	for i := range 100000 {
+		fmt.Fprintf(&b, "line %d of many\n", i)
+	}
+	tv.SetText(b.String())
+	tv.key(gdk.KEY_slash, 0)
+	began := time.Now()
+	tv.entry.SetText("e")
+	if got := tv.status.Text(); got != "1 of 10000+" {
+		t.Errorf("status %q", got)
+	}
+	for range 50 {
+		tv.step(false)
+	}
+	if got := tv.status.Text(); got != "51 of 10000+" {
+		t.Errorf("status %q", got)
+	}
+	if took := time.Since(began); took > 2*time.Second {
+		t.Errorf("took %v", took)
 	}
 }

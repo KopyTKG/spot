@@ -50,6 +50,12 @@ const textViewCSS = `
 .spot-textview entry { color: #e8e8e8; background-color: #111111; border: 1px solid #808080; padding: 2px 6px; min-width: 240px; caret-color: #e8e8e8; }
 .spot-textview entry:focus-within { border-color: #8fb4ff; }
 .spot-textview .spot-textview-status { padding: 0 8px; }
+.spot-textview popover > contents { color: #e8e8e8; background-color: #262626; border: 1px solid #808080; border-radius: 6px; padding: 4px; }
+.spot-textview popover > arrow { background-color: #262626; border: 1px solid #808080; }
+.spot-textview popover modelbutton { padding: 4px 12px; border-radius: 4px; }
+.spot-textview popover modelbutton:hover, .spot-textview popover modelbutton:focus { color: #ffffff; background-color: #3b5b8f; }
+.spot-textview popover modelbutton:disabled { color: #808080; }
+.spot-textview popover separator { min-height: 1px; margin: 4px 0; background-color: #555555; }
 `
 
 var textViewStyle sync.Once
@@ -91,9 +97,12 @@ type TextView struct {
 	status *gtk.Label
 
 	lines  []shownLine
-	gutter int // runes before each line's text
+	gutter int      // runes before each line's text
+	texts  [][]rune // each line's text, for searching
 	found  []found
-	at     int // the current match, -1 for none
+	more   bool // matches past mostFound
+	marked bool // every match is marked in the text
+	at     int  // the current match, -1 for none
 }
 
 // NewTextView makes an empty view. Call on the GTK main thread, as every
@@ -123,6 +132,7 @@ func NewTextView() *TextView {
 	// always where it is.
 	t.view.SetDirection(gtk.TextDirLTR)
 	t.view.SetFocusable(true)
+	t.view.SetInputHints(gtk.InputHintNoEmoji)
 
 	t.scroll = gtk.NewScrolledWindow()
 	t.scroll.SetPolicy(gtk.PolicyAutomatic, gtk.PolicyAutomatic)
@@ -134,6 +144,9 @@ func NewTextView() *TextView {
 	t.root.Append(t.scroll)
 
 	t.entry = gtk.NewEntry()
+	// The emoji chooser is a window of widgets the stylesheet does not dress;
+	// a search has no use for it.
+	t.entry.SetInputHints(gtk.InputHintNoEmoji)
 	t.entry.SetHExpand(true)
 	t.entry.ConnectChanged(t.search)
 	t.status = gtk.NewLabel("")
@@ -169,6 +182,7 @@ func (t *TextView) SetDiff(old, new string) { t.show(diffLines(old, new)) }
 
 func (t *TextView) show(lines []shownLine) {
 	t.lines = lines
+	t.texts = lineTexts(lines)
 	t.gutter = 0
 	if len(lines) > 0 {
 		t.gutter = len([]rune(lines[0].gutter))
@@ -336,6 +350,7 @@ func (t *TextView) mark0() {
 	start, end := t.buf.Bounds()
 	t.buf.RemoveTagByName("found", start, end)
 	t.buf.RemoveTagByName("current", start, end)
+	t.marked = false
 }
 
 // ---- scrolling ----------------------------------------------------------------
@@ -404,43 +419,56 @@ func (t *TextView) topLine() int {
 
 // ---- search ---------------------------------------------------------------------
 
+// mostFound is as many matches as a search marks; past it, the status says
+// there are more, and marking every keystroke stays quick on a long text.
+const mostFound = 10000
+
 // search finds what is typed, everywhere, and goes to the first match from
 // the top of what is in sight.
 func (t *TextView) search() {
-	t.found = findAll(t.lines, t.entry.Text())
+	t.found, t.more = findAll(t.texts, t.entry.Text(), mostFound)
 	t.at = firstMatch(t.found, t.topLine())
 	t.markFound()
 }
 
 // step goes to the next match, or the one before, round the ends, showing
-// the search again if it was closed.
+// the search again if it was closed. Only the current mark moves.
 func (t *TextView) step(back bool) {
-	t.bar.SetVisible(true)
-	if len(t.found) == 0 {
+	if !t.bar.Visible() || !t.marked {
+		t.bar.SetVisible(true)
 		t.markFound()
+	}
+	if len(t.found) == 0 {
 		return
 	}
+	t.tagFound(t.at, "found")
 	if back {
 		t.at = (t.at - 1 + len(t.found)) % len(t.found)
 	} else {
 		t.at = (t.at + 1) % len(t.found)
 	}
-	t.markFound()
+	t.tagFound(t.at, "current")
+	t.showAt()
+}
+
+// tagFound marks match i as name, taking the other mark off it.
+func (t *TextView) tagFound(i int, name string) {
+	f := t.found[i]
+	from, to := t.gutter+f.at, t.gutter+f.at+f.n
+	other := "found"
+	if name == other {
+		other = "current"
+	}
+	t.buf.RemoveTagByName(other, t.lineIter(f.line, from), t.lineIter(f.line, to))
+	t.tag(name, f.line, from, to)
 }
 
 // markFound marks every match, the current one apart, says where it is, and
 // scrolls it into sight.
 func (t *TextView) markFound() {
 	t.mark0()
-	switch {
-	case t.entry.Text() == "":
-		t.status.SetText("")
-	case len(t.found) == 0:
-		t.status.SetText("not found")
-	default:
-		t.status.SetText(strconv.Itoa(t.at+1) + " of " + strconv.Itoa(len(t.found)))
-	}
 	if !t.bar.Visible() {
+		t.showAt()
 		return
 	}
 	for i, f := range t.found {
@@ -450,7 +478,25 @@ func (t *TextView) markFound() {
 		}
 		t.tag(name, f.line, t.gutter+f.at, t.gutter+f.at+f.n)
 	}
-	if t.at >= 0 {
+	t.marked = true
+	t.showAt()
+}
+
+// showAt says which match is the current one and scrolls it into sight.
+func (t *TextView) showAt() {
+	of := strconv.Itoa(len(t.found))
+	if t.more {
+		of += "+"
+	}
+	switch {
+	case t.entry.Text() == "":
+		t.status.SetText("")
+	case len(t.found) == 0:
+		t.status.SetText("not found")
+	default:
+		t.status.SetText(strconv.Itoa(t.at+1) + " of " + of)
+	}
+	if t.at >= 0 && t.bar.Visible() {
 		f := t.found[t.at]
 		t.reveal(f.line, t.gutter+f.at, t.gutter+f.at+f.n)
 	}
