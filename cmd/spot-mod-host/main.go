@@ -149,6 +149,9 @@ func run() {
 	}()
 	var asked int64
 	act := func(ctx context.Context, do string, args json.RawMessage) (json.RawMessage, error) {
+		if ctx.Err() != nil {
+			return nil, errors.New("took too long") // asked for nothing nobody waits for
+		}
 		asked++
 		if err := out.Encode(channel.Reply{Ask: &channel.Ask{ID: asked, Do: do, Args: args}}); err != nil {
 			return nil, errors.New("the daemon is gone")

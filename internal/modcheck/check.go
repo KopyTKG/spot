@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"gitlab.com/KopyTKG/spot/internal/action"
 	"io"
 	"os"
 	"path/filepath"
@@ -98,7 +99,7 @@ func (c *checker) hint(args []any) {
 // call runs the parser once, in a new host if the last one died.
 func (c *checker) call(input []byte, load bool) ([]map[string]any, []string, error) {
 	if c.h == nil {
-		h, err := modhost.Start(modhost.Config{Name: c.name, Policy: sandbox.Policy{Self: c.host}, Stderr: nil})
+		h, err := modhost.Start(modhost.Config{Name: c.name, Policy: sandbox.Policy{Self: c.host}, Stderr: nil, Asker: action.Asker{Mod: c.name, Parser: true}})
 		if err != nil {
 			return nil, nil, err
 		}

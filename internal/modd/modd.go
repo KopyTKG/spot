@@ -784,6 +784,10 @@ func keep(path string, lines []string) {
 	}
 }
 
+// maxEvents is how many events of one reply are kept: what a mod reports
+// cannot push out of the audit log what it did.
+const maxEvents = 256
+
 // record keeps what a mod said, in its log, and what it did, in the audit log.
 // Everything of the mod's is quoted: it cannot make a line of its own.
 func (m *Manager) record(name string, r channel.Reply) {
@@ -791,7 +795,11 @@ func (m *Manager) record(name string, r channel.Reply) {
 	for _, l := range r.Log {
 		said = append(said, "says  "+strconv.Quote(l))
 	}
-	for _, e := range r.Events {
+	for i, e := range r.Events {
+		if i == maxEvents {
+			did = append(did, fmt.Sprintf("%-8s %s", "refused", strconv.Quote(fmt.Sprintf("%d more events of one reply, not kept", len(r.Events)-maxEvents))))
+			break
+		}
 		did = append(did, fmt.Sprintf("%-8s %s", e.Kind, strconv.Quote(e.What)))
 	}
 	keep(LogPath(m.store, name), said)
@@ -814,6 +822,11 @@ func Asker(name string, record *approval.Record) action.Asker {
 		if len(kinds[t]) > 0 {
 			a.Grants[t] = maps.Clone(kinds[t])
 		}
+	}
+	// What it may write grants no action: service and terminal read it, to
+	// refuse a unit or program the mod could have changed.
+	if len(kinds["write"]) > 0 {
+		a.Grants["write"] = maps.Clone(kinds["write"])
 	}
 	return a
 }

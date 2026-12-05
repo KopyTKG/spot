@@ -186,6 +186,13 @@ func (h *Host) exchange(v any, wait time.Duration) (channel.Reply, error) {
 		if r.Ask == nil {
 			break
 		}
+		if asks > channel.MaxAsks {
+			// Past the bound the host is breaking its contract: one line
+			// says so, and it is stopped, rather than refusals filling the
+			// audit log over what it did (#36 review).
+			h.event("refused", fmt.Sprintf("action %s: more than %d actions while answering one message: the host is stopped", shown(r.Ask.Do), channel.MaxAsks))
+			return channel.Reply{}, fmt.Errorf("the host asked for more than %d actions while answering one message", channel.MaxAsks)
+		}
 		a := h.act(*r.Ask, asks, deadline)
 		if err := enc.Encode(channel.Message{Op: channel.OpAnswer, Answer: &a}); err != nil {
 			return channel.Reply{}, fmt.Errorf("the host does not take messages: %w", err)
@@ -201,6 +208,9 @@ func (h *Host) exchange(v any, wait time.Duration) (channel.Reply, error) {
 // too.
 const askTime = 5 * time.Second
 
+// askMargin is left of a message's time to send an action's answer.
+const askMargin = 250 * time.Millisecond
+
 // act does one action the host asked for, as the Asker the daemon gave it:
 // checked at each request (F1), a parser's refused (F7), each one audited
 // (F9). Nothing the host sends here stops it: what is wrong is refused.
@@ -212,9 +222,6 @@ func (h *Host) act(a channel.Ask, n int, deadline time.Time) channel.Answer {
 		out.Error = err.Error()
 		return out
 	}
-	if n > channel.MaxAsks {
-		return refuse(fmt.Errorf("more than %d actions while answering one message", channel.MaxAsks))
-	}
 	req := action.Request{Do: a.Do}
 	if len(a.Args) > 0 && string(a.Args) != "null" {
 		if err := json.Unmarshal(a.Args, &req.Args); err != nil {
@@ -225,7 +232,9 @@ func (h *Host) act(a channel.Ask, n int, deadline time.Time) channel.Answer {
 	if err != nil {
 		return refuse(err)
 	}
-	ctx, cancel := context.WithDeadline(context.Background(), deadline)
+	// Done a little before the message's end, so that the answer still
+	// reaches a host that waited for it.
+	ctx, cancel := context.WithDeadline(context.Background(), deadline.Add(-askMargin))
 	defer cancel()
 	ctx, cancelAsk := context.WithTimeout(ctx, askTime)
 	defer cancelAsk()

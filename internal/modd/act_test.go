@@ -47,16 +47,19 @@ end)
 	if got, err := f.Call("m.other", nil); err != nil || !strings.Contains(string(got), "has no permissions.notify fakeother") {
 		t.Errorf("not granted: %s %v", got, err)
 	}
-	if got, err := f.Call("m.many", nil); err != nil || string(got) != "6" {
-		t.Errorf("past the bound: %s %v", got, err)
-	}
+	// The bound is per message: a call under it after others is fine.
 	if got, err := f.Call("m.echo", nil); err != nil || string(got) != "43" {
 		t.Errorf("the bound is per message: %s %v", got, err)
+	}
+	// Past it the host is stopped, as any mod that breaks its contract, and
+	// tried again later.
+	if got, err := f.Call("m.many", nil); err == nil || !strings.Contains(err.Error(), "more than 64 actions") {
+		t.Errorf("past the bound: %s %v", got, err)
 	}
 	b, _ := os.ReadFile(AuditPath(f.store, "m"))
 	log := string(b)
 	if !strings.Contains(log, `action   "action notify.fake.echo n=3"`) || !strings.Contains(log, `refused  "action notify.fake.other: notify.fake.other: mod m has no permissions.notify fakeother"`) ||
-		!strings.Contains(log, "more than 64 actions") || strings.Contains(log, "private") {
+		strings.Count(log, "more than 64 actions") != 1 || strings.Contains(log, "private") {
 		t.Errorf("audit log:\n%s", log)
 	}
 }

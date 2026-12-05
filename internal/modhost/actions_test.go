@@ -95,6 +95,7 @@ func fakeHost(t *testing.T, asker action.Asker, lines ...string) (channel.Reply,
 		theirs.Write([]byte(`{"ready":true,"result":"done"}` + "\n"))
 	}()
 	r, err := h.exchange(channel.Message{Op: channel.OpGet, Name: "x"}, 5*time.Second)
+	ours.Close() // a host the daemon stopped may be in the middle of a line
 	<-done
 	return r, answers, ev, err
 }
@@ -174,20 +175,19 @@ func TestAMalformedAskIsRefusedNotFatal(t *testing.T) {
 	}
 }
 
-// Asks are bounded per message: past MaxAsks each is refused.
+// Asks are bounded per message: past MaxAsks the host is stopped, with one
+// line in the audit log, not one per refusal (#36 review).
 func TestAsksAreBounded(t *testing.T) {
 	var lines []string
-	for i := range channel.MaxAsks + 2 {
+	for i := range channel.MaxAsks + 50 {
 		lines = append(lines, ask(i+1, "fakehost.say", `{"text":"x"}`))
 	}
-	r, answers, _, err := fakeHost(t, granted, lines...)
-	if err != nil || !r.Ready || len(answers) != channel.MaxAsks+2 {
+	_, answers, ev, err := fakeHost(t, granted, lines...)
+	if err == nil || !strings.Contains(err.Error(), "more than") || len(answers) != channel.MaxAsks {
 		t.Fatalf("%v, %d answers", err, len(answers))
 	}
-	for i, a := range answers {
-		if over := i >= channel.MaxAsks; over != strings.Contains(a.Error, "more than") {
-			t.Errorf("ask %d: %+v", i+1, a)
-		}
+	if got := ev.all(); strings.Count(got, "more than") != 1 {
+		t.Errorf("audit:\n%s", got)
 	}
 }
 
