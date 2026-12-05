@@ -76,6 +76,11 @@ type Spec struct {
 	// Target, when set, is the parameter whose value must itself be an entry
 	// of the Kind's table: a service's unit, a process's name, a URL's host.
 	Target string
+	// Named, when set, is the name an entry of the Kind's table is asked
+	// for by, where the entry is no plain name itself (a terminal's command
+	// in full): Target names the one entry Named gives that name. "" names
+	// nothing. Without it, Target is the entry.
+	Named  func(entry string) string
 	Params []Param
 	About  string
 	// Dangerous: approving it is typed in full, and the review says why.
@@ -109,6 +114,9 @@ type Checked struct {
 	Spec   *Spec
 	Values map[string]any
 	Asker  Asker
+	// Entry is the entry of the asker's table that granted it: the Grant,
+	// or the one Target named. "" for a config, which needs none.
+	Entry string
 }
 
 // Doer does a checked action. It builds what it does from c.Values only.
@@ -181,6 +189,9 @@ func (s Spec) valid() error {
 	if s.Target != "" && !target {
 		return fmt.Errorf("target %s is no parameter", s.Target)
 	}
+	if s.Named != nil && s.Target == "" {
+		return errors.New("Named names a target: it needs one")
+	}
 	return nil
 }
 
@@ -250,21 +261,35 @@ func Check(req Request, from Asker) (Checked, error) {
 		}
 		values[p.Name] = v
 	}
+	entry := ""
 	if !from.Config {
 		table := from.Grants[s.Kind]
+		t, _ := values[s.Target].(string)
 		switch {
 		case s.Grant != "":
 			if _, ok := table[s.Grant]; !ok {
 				return Checked{}, fmt.Errorf("%s: mod %s has no permissions.%s %s", s.Do, from.Mod, s.Kind, s.Grant)
 			}
+			entry = s.Grant
+		case s.Named != nil:
+			var named []string
+			for e := range table {
+				if t != "" && s.Named(e) == t {
+					named = append(named, e)
+				}
+			}
+			if len(named) != 1 {
+				return Checked{}, fmt.Errorf("%s: mod %s has %d permissions.%s entries named %q: one is needed", s.Do, from.Mod, len(named), s.Kind, t)
+			}
+			entry = named[0]
 		default:
-			t, _ := values[s.Target].(string)
 			if _, ok := table[t]; !ok {
 				return Checked{}, fmt.Errorf("%s: mod %s has no permissions.%s %q", s.Do, from.Mod, s.Kind, t)
 			}
+			entry = t
 		}
 	}
-	return Checked{Spec: s, Values: values, Asker: from}, nil
+	return Checked{Spec: s, Values: values, Asker: from, Entry: entry}, nil
 }
 
 // Do checks req and does it.

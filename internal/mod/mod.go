@@ -87,7 +87,11 @@ type Mod struct {
 var name = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 
 // ValidName reports whether s can name a mod. Checked before it becomes a path.
-func ValidName(s string) bool { return len(s) <= 64 && name.MatchString(s) }
+// spot, and spot- or spot_ first, are spot's own: a notification of a mod is
+// begun with its name, and must not read as spot's (#36).
+func ValidName(s string) bool {
+	return len(s) <= 64 && name.MatchString(s) && s != "spot" && !strings.HasPrefix(s, "spot-") && !strings.HasPrefix(s, "spot_")
+}
 
 var fieldTypes = []string{"string", "number", "boolean", "list", "map"}
 
@@ -238,7 +242,7 @@ func ReadProgram(path string, limit int64) ([]byte, error) {
 func FromAll(dir string, all map[string][]byte) (Mod, map[string][]byte, error) {
 	m := Mod{Name: filepath.Base(filepath.Clean(dir))}
 	if !ValidName(m.Name) {
-		return m, nil, fmt.Errorf("the folder is the mod's name, and %q will not do: small letters, digits, - and _, starting with a letter", m.Name)
+		return m, nil, fmt.Errorf("the folder is the mod's name, and %q will not do: small letters, digits, - and _, starting with a letter, and not spot nor spot- or spot_ first", m.Name)
 	}
 	text := func(rel string, limit int) ([]byte, bool, error) {
 		b, ok := all[rel]
@@ -292,7 +296,7 @@ func readFile(path string, limit int64) ([]byte, error) {
 func Load(dir string) (Mod, error) {
 	m := Mod{Name: filepath.Base(filepath.Clean(dir))}
 	if !ValidName(m.Name) {
-		return m, fmt.Errorf("the folder is the mod's name, and %q will not do: small letters, digits, - and _, starting with a letter", m.Name)
+		return m, fmt.Errorf("the folder is the mod's name, and %q will not do: small letters, digits, - and _, starting with a letter, and not spot nor spot- or spot_ first", m.Name)
 	}
 	data, err := readFile(filepath.Join(dir, "mod.toml"), maxManifest)
 	if errors.Is(err, fs.ErrNotExist) { // a provider may do without

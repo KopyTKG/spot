@@ -17,7 +17,7 @@ func TestAReviewOffersTheManager(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "notify-send"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	useFake(t, dir)
 	opened := 0
 	was := openManager
 	openManager = func() { opened++ }
@@ -61,7 +61,7 @@ func TestAReviewWithoutActionsIsStillShown(t *testing.T) {
 	args := filepath.Join(dir, "args")
 	script := "#!/bin/sh\ncase \"$*\" in *--action*) echo 'unknown option --action' >&2; exit 1;; esac\nfor a in \"$@\"; do echo \"$a\"; done > " + args + "\n"
 	os.WriteFile(filepath.Join(dir, "notify-send"), []byte(script), 0o755)
-	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	useFake(t, dir)
 	Review(Command{}, "spot: a command was not run", "why")
 	if got := read(args); !strings.Contains(got, "spot: a command was not run\nwhy\n\nspot manage shows what changed.\n") {
 		t.Errorf("notify-send got %q", got)

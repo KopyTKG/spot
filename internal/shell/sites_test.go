@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,16 +16,30 @@ import (
 // or fixed ones that no config names. Each by file, as many as there are. A new
 // one is to be looked at before it is added here (#56).
 var started = map[string]int{
-	"escalate.go":                     1, // /etc/spot/escalate, root's (F15)
-	"cmd/spot-mod-host/supervise.go":  1, // itself
-	"cmd/spot-mod-host/main.go":       1, // itself, once more
-	"internal/client/client.go":       1, // spot daemon
-	"internal/modd/stale.go":          2, // /usr/bin/systemctl
-	"internal/provider/run.go":        2, // a mod's program, checked against its own approval
-	"internal/modhost/modhost.go":     1, // the mod host
-	"internal/notify/notify.go":       3, // notify-send, the same with an action, and spot manage (#61)
-	"internal/ui/command.go":          1, // wl-copy
-	"internal/ui/manager_terminal.go": 1, // xdg-terminal-exec with spot itself, to approve (#61)
+	"escalate.go":                    1, // /etc/spot/escalate, root's (F15)
+	"cmd/spot-mod-host/supervise.go": 1, // itself
+	"cmd/spot-mod-host/main.go":      1, // itself, once more
+	"internal/client/client.go":      1, // spot daemon
+	"internal/modd/stale.go":         2, // /usr/bin/systemctl
+	"internal/provider/run.go":       2, // a mod's program, checked against its own approval
+	"internal/modhost/modhost.go":    1, // the mod host
+	"internal/notify/notify.go":      4, // notify-send, the same with an action, spot manage (#61), notify-send for a notify.send action (#36)
+	// Built-in actions (#36): systemctl, wl-copy, wl-paste, xdg-open and
+	// xdg-terminal-exec, each a constant in /usr/bin, its arguments checked
+	// values as words of their own; terminal.open's command is the one its
+	// approval lists in full, run with no shell.
+	"internal/action/system/system.go": 1,
+	"internal/ui/command.go":           1, // wl-copy
+	"internal/ui/manager_terminal.go":  1, // xdg-terminal-exec with spot itself, to approve (#61)
+}
+
+// onPath are the programs of the list above still found on PATH, by a bare
+// name: whatever is first there runs. A program is named by its full path
+// (notify-send and the built-in actions are, in /usr/bin); these are to
+// follow, and no other may be added.
+var onPath = map[string][]string{
+	"internal/ui/command.go":          {"wl-copy"},
+	"internal/ui/manager_terminal.go": {"xdg-terminal-exec"},
 }
 
 // starts are what starts a program, by import path and name: used in any way,
@@ -69,6 +84,9 @@ func TestEveryCommandGoesThroughTheCheck(t *testing.T) {
 			found[rel] = n
 		}
 		for _, p := range problems {
+			if name, ok := strings.CutPrefix(p, "finds "); ok && slices.Contains(onPath[rel], strings.TrimSuffix(name, " on PATH")) {
+				continue
+			}
 			t.Errorf("%s %s", rel, p)
 		}
 		return nil
@@ -138,6 +156,15 @@ func startsIn(path string, src any) (n int, problems []string, err error) {
 					problems = append(problems, "starts a shell itself: it goes through shell.Command")
 				}
 			}
+			// The program, by a bare name: found on PATH.
+			i := map[string]int{"os/exec.Command": 0, "os/exec.CommandContext": 1}
+			if at, ok := i[what(node.Fun)]; ok && at < len(node.Args) {
+				if lit, ok := node.Args[at].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+					if s, _ := strconv.Unquote(lit.Value); !shells[s] && !strings.ContainsRune(s, '/') {
+						problems = append(problems, "finds "+s+" on PATH")
+					}
+				}
+			}
 		}
 		return true
 	})
@@ -154,6 +181,8 @@ func TestStartsAreFoundHoweverWritten(t *testing.T) {
 		`package p; import "os"; func f() { os.StartProcess("dash", nil, nil) }`:          {1, 1},
 		`package p; import u "golang.org/x/sys/unix"; func f() { u.Exec("x", nil, nil) }`: {1, 0},
 		`package p; import "strings"; func f() { strings.Count("sh", "-c") }`:             {0, 0},
+		`package p; import "os/exec"; func f() { exec.CommandContext(c, "notify-send") }`: {1, 1},
+		`package p; import "os/exec"; func f() { exec.Command("/usr/bin/notify-send") }`:  {1, 0},
 	} {
 		n, problems, err := startsIn("x.go", src)
 		if err != nil || n != want.n || len(problems) != want.problems {
