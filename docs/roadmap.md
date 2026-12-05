@@ -155,6 +155,7 @@ Not tied to a release above:
 | 0.11.1 | The writer shows an approval full screen, a page for the review and each file |
 | 0.12.0 | Setups approved like mods, `spot manage`, built-in actions for mods and menus, root commands with a password popup |
 | 0.12.1 | The night light actions work; the daemon starts through spot.service when it is installed |
+| 0.13.0 | Built-in actions for audio outputs, brightness, the notification mode, a window's opacity and every window; a root command's output for its mod |
 
 ## Not planned
 

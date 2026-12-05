@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.13.0 — 2026-12-06
 
 More built-in actions ([#67](https://github.com/KopyTKG/spot/issues/67)), so that the last of
 hypr-setup's scripts can be mods ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-audio-brightness),
