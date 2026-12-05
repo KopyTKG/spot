@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
+	"github.com/diamondburned/gotk4/pkg/pango"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/launcher"
@@ -76,6 +77,14 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		lbl := gtk.NewLabel(item.Label)
 		lbl.AddCSSClass("spot-label")
 		lbl.SetXAlign(0)
+		if item.Type == "password" {
+			// It may say what the password is for at length, as the popup
+			// of a root command does (#37): within the dialog, never wider
+			// than the screen.
+			lbl.SetWrap(true)
+			lbl.SetWrapMode(pango.WrapWordChar)
+			lbl.SetMaxWidthChars(80)
+		}
 		row.Append(lbl)
 	}
 	groups := len(b.nav.groups)

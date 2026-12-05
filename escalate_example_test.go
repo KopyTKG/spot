@@ -32,6 +32,8 @@ for a in "$@"; do printf '[%s]' "$a"; done
 if [ "$2" = -A ]; then
 	pw=$("$SUDO_ASKPASS" "$(printf '%s' "$4" | sed 's/%%/%/g')")
 	printf '<pw:%s>' "$pw"
+else
+	printf '<askpass:%s><prompt:%s>' "${SUDO_ASKPASS-}" "${SUDO_PROMPT-}"
 fi
 exit 7
 `), 0o755)
@@ -44,7 +46,7 @@ exit 7
 		var out, said strings.Builder
 		c := exec.Command(d+"/escalate", args...)
 		c.Stdin, c.Stdout, c.Stderr = stdin, &out, &said
-		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=en_US.UTF-8", "SUDO_ASKPASS="+d+"/evil")
+		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=en_US.UTF-8", "SUDO_ASKPASS="+d+"/evil", "SUDO_PROMPT=type it here")
 		c.Run()
 		return out.String(), said.String(), c.ProcessState.ExitCode()
 	}
@@ -65,11 +67,12 @@ func TestTheExampleEscalatorAtATerminal(t *testing.T) {
 	_, run := exampleEscalator(t)
 	_, tty := pty(t)
 	out, said, status := run(tty, "spot", "approve \x1b[2J‮\nit", "--", "/usr/lib/spot/spot-approve", "mod", "a b;$(x)")
-	if out != "[-k][--][/usr/lib/spot/spot-approve][mod][a b;$(x)]" || status != 7 {
+	// Neither a popup nor a prompt the caller chose.
+	if out != "[-k][--][/usr/lib/spot/spot-approve][mod][a b;$(x)]<askpass:><prompt:>" || status != 7 {
 		t.Errorf("run: %q, status %d", out, status)
 	}
 	printable(t, "the terminal", said)
-	for _, want := range []string{"spot asks for root", "/usr/lib/spot/spot-approve mod", "Ctrl+C"} {
+	for _, want := range []string{"It will run, as root:\n  /usr/lib/spot/spot-approve mod", "Asked by spot, to: approve", "Ctrl+C"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("not said: %q in %q", want, said)
 		}
@@ -86,7 +89,7 @@ func TestTheExampleEscalatorAtATerminal(t *testing.T) {
 // mod, the reason and the command, % and all; the password goes to sudo.
 func TestTheExampleEscalatorWithoutATerminal(t *testing.T) {
 	d, run := exampleEscalator(t)
-	out, said, status := run(nil, "firewall", "delete a rule at 100% \x1b[2J‮", "--", "/usr/bin/ufw", "delete", "allow", "22/tcp", "%u$(x)")
+	out, said, status := run(nil, "firewall", "delete   a rule\n\n\n at 100% \x1b[2J‮", "--", "/usr/bin/ufw", "delete", "allow", "22/tcp", "%u$(x)")
 	if status != 7 || said != "" {
 		t.Errorf("status %d, said %q", status, said)
 	}
@@ -100,10 +103,13 @@ func TestTheExampleEscalatorWithoutATerminal(t *testing.T) {
 	}
 	asked, _ := os.ReadFile(d + "/asked")
 	printable(t, "the popup", string(asked))
-	for _, want := range []string{"firewall asks for root, to: delete a rule at 100% ", "It will run, as root:\n  /usr/bin/ufw delete allow 22/tcp %u\\$\\(x\\)", "Your password"} {
-		if !strings.Contains(string(asked), want) {
-			t.Errorf("the popup does not say %q:\n%s", want, asked)
-		}
+	// The command first: a long reason cannot push it out of sight. Spaces
+	// in a row are one.
+	if want := "It will run, as root:\n  /usr/bin/ufw delete allow 22/tcp %u\\$\\(x\\)\n\nAsked by firewall, to: delete a rule at 100% ?[2J"; !strings.HasPrefix(string(asked), want) {
+		t.Errorf("the popup does not begin with %q:\n%s", want, asked)
+	}
+	if !strings.Contains(string(asked), "Your password") {
+		t.Errorf("the popup:\n%s", asked)
 	}
 	if strings.Contains(out, "pwned") {
 		t.Error("BASH_ENV or the caller's SUDO_ASKPASS was run")

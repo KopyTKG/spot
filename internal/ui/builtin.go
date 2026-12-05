@@ -31,6 +31,32 @@ const editingCSS = `
 label.spot-editing { all: initial; color: #1c1c1c; background-color: #ffcf5c; font-family: sans-serif; font-size: 10pt; font-weight: bold; padding: 4px 8px; opacity: 1; }
 `
 
+// guarded is set in a process whose dialogs are spot's own: the password
+// popup of a root command (#37). They take the look below, which no config,
+// gtk.css or theme can change: else a stylesheet of the user's, which a mod
+// may have written, could hide what runs as root or show something else.
+var guarded bool
+
+// Guard gives every dialog of this process spot's own look (guardedCSS).
+// Called before any is shown.
+func Guard() { guarded = true }
+
+// guardedCSS is the look of a guarded dialog: window.spot-guarded holds it,
+// and its root box .spot-root.
+const guardedCSS = `
+window.spot-guarded { all: initial; background-color: transparent; }
+.spot-guarded * { all: unset; }
+.spot-guarded .spot-root { color: #e8e8e8; background-color: #1c1c1c; border: 1px solid #6a6a6a; border-radius: 10px; padding: 18px; font-family: sans-serif; font-size: 10pt; font-weight: normal; font-style: normal; }
+.spot-guarded .spot-title { font-weight: bold; font-size: 12pt; padding-bottom: 6px; }
+.spot-guarded .spot-label { padding-bottom: 6px; }
+.spot-guarded .spot-footer { color: #a0a0a0; font-size: 9pt; padding-top: 8px; }
+.spot-guarded .spot-error, .spot-guarded .spot-invalid { color: #ffb0b0; }
+.spot-guarded passwordentry { background-color: #2a2a2a; border: 1px solid #808080; border-radius: 4px; padding: 6px 8px; min-height: 20px; }
+.spot-guarded passwordentry:focus-within { border-color: #8fb4ff; }
+.spot-guarded passwordentry image { -gtk-icon-size: 16px; padding-left: 6px; }
+.spot-guarded selection { color: #ffffff; background-color: #3b5b8f; }
+`
+
 // guardBuiltIn puts the stylesheet of spot's own windows on the display, once.
 // It is one stylesheet: rules of two at one priority would be weighed by the
 // order they were added in, not by what they select. The text view's comes
@@ -38,7 +64,7 @@ label.spot-editing { all: initial; color: #1c1c1c; background-color: #ffcf5c; fo
 func guardBuiltIn() {
 	builtInStyle.Do(func() {
 		p := gtk.NewCSSProvider()
-		p.LoadFromString(editingCSS + managerCSS + textViewCSS)
+		p.LoadFromString(editingCSS + managerCSS + guardedCSS + textViewCSS)
 		gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), p, uint(builtInPriority))
 	})
 }

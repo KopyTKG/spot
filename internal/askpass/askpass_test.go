@@ -11,7 +11,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
 
-const prompt = "firewall asks for root, to: delete a rule\n\nIt will run, as root:\n  /usr/bin/ufw delete allow 22/tcp\n\nYour password, if you asked for this: "
+const prompt = "It will run, as root:\n  /usr/bin/ufw delete allow 22/tcp\n\nAsked by firewall, to: delete a rule\nYour password, if you asked for this:"
 
 // The popup is a dialog of a password item, labelled with the prompt as it
 // came, whatever it holds.
@@ -31,8 +31,17 @@ func TestThePopupShowsThePromptAsItCame(t *testing.T) {
 	if got := Prompt("x\x1b[2Jy‮z\x00\n w"); got != "x?[2Jy?z?\n w" {
 		t.Errorf("%q", got)
 	}
-	if got := Prompt(strings.Repeat("a", 5000)); len(got) != maxPrompt+3 {
-		t.Errorf("%d", len(got))
+	// A long reason is cut; the command, never.
+	command := "  /usr/bin/ufw delete allow " + strings.Repeat("x", 3000)
+	long := "It will run, as root:\n" + command + "\n\nAsked by firewall, to: delete a rule" + strings.Repeat(" ", 4000) + "x\n" + strings.Repeat("more\n", 1000) + "Your password:"
+	got := Prompt(long)
+	if !strings.Contains(got, "\n"+command+"\n") || len(got) > len(command)+2*maxPrompt || !strings.Contains(got, "\n...") {
+		t.Errorf("%d: %.200q", len(got), got)
+	}
+	for _, l := range strings.Split(got, "\n") {
+		if len(l) > maxLine+3 && l != command {
+			t.Errorf("a line of %d", len(l))
+		}
 	}
 }
 

@@ -23,19 +23,23 @@ fi
 requester=$1 reason=$2
 shift 3
 
-# What is shown, with nothing that could move, hide or reorder text: in the C
-# locale every byte that is not plain printable text is replaced or written
-# out.
+# What is shown, the command first, with nothing that could move, hide or
+# reorder text: in the C locale every byte that is not plain printable text is
+# replaced or written out, and spaces in a row are one.
 said=$(
 	LC_ALL=C
-	printf '%s asks for root, to: %s\n\nIt will run, as root:\n ' \
-		"${requester//[![:print:]]/?}" "${reason//[![:print:]]/?}"
+	reason=${reason//[[:space:]]/ }
+	reason=${reason//[![:print:]]/?}
+	while [[ $reason == *'  '* ]]; do reason=${reason//  / }; done
+	printf 'It will run, as root:\n '
 	printf ' %q' "$@"
-	printf '\n'
+	printf '\n\nAsked by %s, to: %s\n' "${requester//[![:print:]]/?}" "$reason"
 )
 
 if [[ -t 0 ]]; then
-	# At a terminal: said there, and the password typed there.
+	# At a terminal: said there, and the password typed there. Nothing the
+	# caller set chooses another way to ask.
+	unset SUDO_ASKPASS SUDO_PROMPT
 	printf '\n%s\n\nRefuse by pressing Ctrl+C if you did not ask for this.\n' "$said" >&2
 	# -k: the password every time, whatever sudo remembers.
 	exec /usr/bin/sudo -k -- "$@"

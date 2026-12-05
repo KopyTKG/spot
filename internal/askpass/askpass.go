@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
@@ -30,8 +31,13 @@ import (
 // Name is the file name spot is run by as the popup.
 const Name = "spot-askpass"
 
-// maxPrompt is how much of a prompt is shown.
-const maxPrompt = 4000
+// How much of a prompt is shown: of the command's lines, of each other line,
+// and of those in all.
+const (
+	maxCommand = 16000
+	maxLine    = 300
+	maxPrompt  = 2000
+)
 
 // Show shows a dialog as `spot --oneshot` does and returns its answer. spot
 // sets it (daemon.RunOneshot); tests set what opens no window. Unset, there is
@@ -39,8 +45,10 @@ const maxPrompt = 4000
 var Show func(protocol.Request) protocol.Response
 
 // Prompt is what is shown of the prompt sudo passes: new lines kept, any
-// other character that is not plainly printable written as ?, and no more
-// than maxPrompt long.
+// other character that is not plainly printable written as ?. A line begun
+// with two spaces is the command, as the escalator writes it: never cut. Any
+// other line is cut at maxLine, and past maxPrompt of them in all the rest is
+// left out: a long reason cannot push the command out of sight.
 func Prompt(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if r == '\n' || r == ' ' || unicode.IsPrint(r) && !unicode.Is(unicode.Cf, r) {
@@ -48,10 +56,28 @@ func Prompt(s string) string {
 		}
 		return '?'
 	}, s)
-	if r := []rune(s); len(r) > maxPrompt {
-		s = string(r[:maxPrompt]) + "..."
+	var out []string
+	other, command, cut := 0, 0, false
+	for _, l := range strings.Split(s, "\n") {
+		n := utf8.RuneCountInString(l)
+		if strings.HasPrefix(l, "  ") {
+			if command += n; command <= maxCommand {
+				out = append(out, l)
+				continue
+			}
+		}
+		if n > maxLine {
+			l, n = string([]rune(l)[:maxLine])+"...", maxLine
+		}
+		if other += n; other > maxPrompt {
+			if !cut {
+				out, cut = append(out, "..."), true
+			}
+			continue
+		}
+		out = append(out, l)
 	}
-	return strings.TrimSpace(s)
+	return strings.Trim(strings.Join(out, "\n"), "\n")
 }
 
 // Config is the popup's dialog for prompt.
