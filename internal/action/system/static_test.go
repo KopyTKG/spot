@@ -22,6 +22,10 @@ func TestWhatIsKnownBeforeAnythingRunsIsChecked(t *testing.T) {
 		{"service.stop", map[string]any{"unit": "x.timer"}, false, "service.stop: x.timer: only a .service is started, stopped or restarted"},
 		{"service.restart", map[string]any{"unit": "spot.service"}, true, "service.restart: spot.service: it is spot's own"},
 		{"terminal.open", map[string]any{"program": "htop"}, true, "terminal.open: it is for mods"},
+		{"brightness.set", map[string]any{"device": "read", "set": 1}, true, `brightness.set: "read" grants brightness.read, and names no device`},
+		{"brightness.set", map[string]any{"device": "kbd_backlight", "percent": 5, "steps": 2}, true, "brightness.set: steps goes with step"},
+		{"notify.mode", map[string]any{"add": "a", "toggle": "a"}, true, "notify.mode: give add, remove or toggle, at most one of them"},
+		{"audio.output.default", map[string]any{}, true, "audio.output.default: give id, name or step, one of them"},
 	} {
 		from := m
 		if c.config {

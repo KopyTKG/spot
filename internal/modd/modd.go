@@ -734,6 +734,7 @@ func (m *Manager) Reload(name string) {
 		}
 		p.mu.Lock()
 		p.stop()
+		root.Forget(p.name) // what its earlier root commands printed is not for what comes next
 		p.failures, p.notBefore = 0, time.Time{}
 		for w := range p.watchers {
 			p.due[w.item] = time.Now()
@@ -841,7 +842,7 @@ func (m *Manager) record(name string, r channel.Reply) {
 }
 
 // actionTables are the permissions tables that grant built-in actions (#36).
-var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal", "root"}
+var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal", "audio", "brightness", "root"}
 
 // Asker is who a provider is when it asks for a built-in action: what its
 // approval record grants, read by the daemon (F1). Nothing its host says

@@ -393,11 +393,13 @@ The permissions tables, each entry with its reason like any permission:
 | `hyprland` | what is granted: `read`, `window`, `monitor`, `look`, `input` | see below |
 | `service` | a user unit, by its full name | see below |
 | `process` | a process, by its name | see below |
-| `notify` | `send` | see below |
+| `notify` | `send`; `mode` (mako's modes, which can hide notifications) | see below |
+| `audio` | `read`, `output` | see below |
+| `brightness` | `read`; a backlight or LED, by its name or its function (`kbd_backlight`) | see below |
 | `clipboard` | `read` (dangerous), `write` | see below |
 | `open` | a host whose pages it may open (dangerous) | see below |
 | `terminal` | a command in full, run in your terminal (dangerous) | see below |
-| `root` (`[[permissions.root]]`, a list) | a command in full with typed holes, run as root after your password (dangerous) | [root commands](#root-commands) |
+| `root` (`[[permissions.root]]`, a list) | a command in full with typed holes, run as root after your password (dangerous); with `output = true`, what it prints is handed to the mod | [root commands](#root-commands) |
 
 ```toml
 [permissions.hyprland]
@@ -445,6 +447,7 @@ what it means. There is no redirection of any kind: to keep output, use `spot.wr
 | Memory of the whole mod, programs included | 256 MB, no swap | by its [scope](#processes); `memory` in `[mod.<name>]` changes it |
 | Tasks of the whole mod | 128 | threads count: the host alone needs about 8, `java` used 16 |
 | Output kept from a command (`stdout`, `stderr`) | 8 MB | the program is killed beyond it |
+| Output of a [root command](#root-commands) (`output = true`) | 1 MiB, 8 per mod, 5 minutes | cut after the last whole line; read once; dropped when the mod is reloaded, changed or revoked |
 | Size of a file read | 8 MB | |
 | Timers per mod | 64 | |
 | Notifications per mod | a few per hour | so that failing and recovering in turn cannot flood |
@@ -467,9 +470,10 @@ under it. What bounds those programs is the limit of the mod's scope.
 | Reading each other | Mod hosts set `PR_SET_DUMPABLE` to 0. The daemon **cannot**: tested, the desktop portal then refuses it the desktop's settings. The sandbox already keeps a mod's programs from reading it (tested for a parent process) |
 | Environment | Hosts start with the small environment of S11 |
 
-### Built-in actions: service, process, notify, clipboard, open, terminal
+### Built-in actions: service, process, notify, clipboard, open, terminal, audio, brightness
 
-Reference for the actions spot does for a mod outside Hyprland ([#36](https://github.com/KopyTKG/spot/issues/36)):
+Reference for the actions spot does for a mod outside Hyprland ([#36](https://github.com/KopyTKG/spot/issues/36),
+[#67](https://github.com/KopyTKG/spot/issues/67)):
 what each needs in `mod.toml`, its parameters and what it returns. Every request is checked by the
 daemon against the mod's approval and the types below before anything runs. Each starts, if anything,
 one fixed program in `/usr/bin` (never one found on `PATH`, never a shell), its arguments the checked
@@ -483,12 +487,21 @@ values as words of their own. A menu entry of a config may name them too, withou
 | `process.running` | `[permissions.process]` the name: `hyprsunset = "why"` | `name`: as listed | `true` or `false` |
 | `process.signal` | the same | `name`; `signal`: `"TERM"`, `"HUP"`, `"USR1"`, `"USR2"` or `"INT"` | how many processes were sent it |
 | `notify.send` | `[permissions.notify]` `send = "why"` | `title`: one line; `body`: one line, may be left out | nothing |
+| `notify.mode` | `[permissions.notify]` `mode = "why"` | at most one of `add`, `remove`, `toggle`: a mode's name (`"do-not-disturb"`); none to only read them | the modes on after it, a list: `{ "default", "do-not-disturb" }` |
+| `audio.read.outputs` | `[permissions.audio]` `read = "why"` | none | a list of every output (a PipeWire sink), by id: `id`, `name`, `description`, `default` (`true` for the default one) |
+| `audio.output.default` | `[permissions.audio]` `output = "why"` | one of `id` (a number), `name`, as `audio.read.outputs` says them, or `step`: `"next"` or `"prev"`, the output after or before the default one by id, around | the output it made the default, as `audio.read.outputs` says it |
+| `brightness.read` | `[permissions.brightness]` `read = "why"` | none | a list of every backlight and LED: `name`, `subsystem` (`"backlight"` or `"leds"`), `brightness`, `max` |
+| `brightness.set` | `[permissions.brightness]` the device: `kbd_backlight = "why"` | `device`: as listed; one of `set` (0 to its max), `percent` (0–100), `step`: `"up"`, `"down"` or `"cycle"` (up, and off after the max), with `steps`, how many from off to the max (1–100, 10 if not given; a step is at least 1) | `device` (its full name), `brightness`, `max`, `percent` |
 | `clipboard.write` | `[permissions.clipboard]` `write = "why"` | `text`: one line | nothing |
 | `clipboard.read` (**dangerous**) | `[permissions.clipboard]` `read = "why"` | none | the text on the clipboard |
 | `open.url` (**dangerous**) | `[permissions.open]` the host: `"github.com" = "why"` | `host`: as listed; `path`: from the `/` after the host, may be left out; `scheme`: `"https"` (the default) or `"http"` | nothing |
 | `terminal.open` (**dangerous**) | `[permissions.terminal]` the command in full: `"htop -d 10" = "why"` | `program`: the file name of the entry's program, `"htop"` | nothing |
 
-A name (a unit, a process, a host, a program) is plain: letters, digits and `_ . - @ :`, not starting
+`audio.output.default` and `brightness.set` are not marked dangerous: they can send sound to
+another output or turn a screen dark, which you see or hear at once, but they read nothing and send
+nothing anywhere. Two outputs of the same name are told apart by id only: `name` takes the lowest.
+
+A name (a unit, a process, a host, a program, a mode, an output, a device) is plain: letters, digits and `_ . - @ :`, not starting
 with `-`, at most 128 long. A line of text is printable, at most 1000 characters, with no new line or
 control character.
 
@@ -510,6 +523,9 @@ planted; they cannot see everything a program reads.
 | `service.*` | `systemctl --user … -- <unit>`. A unit runs what its files say and starts or stops others, so only a `.service` is started, stopped or restarted (a timer, socket, path or target only starts others), never spot's own (`spot.service`, `spot-…`, `spot_…`, asked for or pulled in), and spot follows the units it would start (`Requires`, `Requisite`, `Wants`, `BindsTo`, `Upholds`, `Triggers` of what is not running yet), the units that stop along (`RequiredBy`, `BoundBy`, `ConsistsOf`, `PropagatesStopTo`, `UpheldBy`, a running unit it `Conflicts` with, a running `StopWhenUnneeded` unit it needed) and `OnFailure`/`OnSuccess`, at most 64 units in all. What each runs is read word by word from systemd over D-Bus (`busctl --user -j get-property`). It is **refused** when, for any of them, a mod may write its file, a drop-in, an environment file, its working folder, a program of an `Exec…` line or a file one of that line's words names (`/x`, `--opt=/x`, `A=/x:/y`, `-I/x`, a word relative to its working folder), or a folder of the `PATH`, `LD_LIBRARY_PATH` or `LD_PRELOAD` of its `Environment`, `ExecSearchPath` or environment files; when, to start or restart, a mod may write a folder of the user manager's `PATH` (`systemctl --user show-environment`), where every unit's programs find others; or when a mod may write in or above any folder systemd reads user units, drop-ins and their environment from (`systemd-analyze --user unit-paths`, and `~/.config/systemd`, `~/.config/environment.d`, `~/.local/share/systemd`, `~/.local/share/flatpak/exports/share/systemd`, `$XDG_RUNTIME_DIR/systemd`). A unit that is not loaded is refused. Reading the state of any unit is never refused |
 | `process.*` | Only your own processes (every uid yours: not a setuid one), never spot's: not spot itself, nor a program called `spot`, `spot-…` or `spot_…` (a mod may not be so called either, and a mod.toml that lists such a name in `[permissions.process]` is refused: it could never match). A process is named by its `comm` or the file name of its program, **any process of that name**. Only signals a program can handle: no `KILL` or `STOP`. Each process is held by a pidfd and looked at again before it is signalled |
 | `notify.send` | `/usr/bin/notify-send`, the title always begun with the mod's name (`"spot"` for a config) and `: `, the body escaped as spot's own notifications are. No mod is called `spot`, `spot-…` or `spot_…`; an approval of one from before can only be taken back (`spot mods revoke <name>`) |
+| `notify.mode` | mako's modes, through `makoctl mode` (`-a` or `-r` and the mode, one word; a toggle reads the modes first, so it works with a mako older than `-t`), and the modes read again after. First the notification daemon is asked its name (`busctl --user call org.freedesktop.Notifications … GetServerInformation`): with another one (dunst, swaync, …) it fails, `the notification daemon is dunst, not mako`, and with none, `no notification daemon answers`; makoctl is not run. **The trap, said at approval: a mode can hide every notification, spot's own among them** (a mod that changed and waits for approval, a mod that fails). spot's are sent with the app name `spot`, those of `notify.send` too; to keep them in a do-not-disturb mode, say so in mako's config after the mode's section: `[mode=do-not-disturb app-name=spot]` `invisible=0` |
+| `audio.*` | PipeWire's own tools: `pw-dump` (package pipewire) is read for its sinks (`media.class` `Audio/Sink`: the object's `id`, `node.name`, `node.description` or else `node.nick`) and the default one (`default.audio.sink` of the `default` metadata, what WirePlumber uses now). `wpctl set-default <id>` (package wireplumber) sets it, with an id pw-dump just said is a sink: a name is matched against what pw-dump said, never passed on. Without PipeWire running: `PipeWire does not answer`; without its tools, which package is missing |
+| `brightness.*` | Read from `/sys/class/backlight` and `/sys/class/leds` (`brightness`, `max_brightness`; a device whose name is not plain is left out). Set through logind, as the user of the session, without root: `busctl --system call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetBrightness ssu <subsystem> <device> <value>`. `auto` is the session spot runs in, or, for a daemon started outside one (by `spot.service`), your graphical session; logind refuses a session that is not active. spot writes nothing to sysfs. An entry is a device's full name (`intel_backlight`, `asus::kbd_backlight`), or the function at the end of an LED's name: `kbd_backlight` is a device called that, or one whose name ends in `:kbd_backlight` (LEDs are named `device:colour:function`). It must be **exactly one** device when the action runs: two keyboard lights fail, and want an entry of their full name. `read` is never a device: it grants `brightness.read` |
 | `clipboard.write` | `wl-copy`, the text on its input. One line only, on purpose: a line with a new line at its end, pasted into a terminal, runs at once. Even one line can be a command you later paste |
 | `clipboard.read` | `wl-paste`, text only, at most 64 KiB; passwords pass through the clipboard. What a password manager marks as its own (`x-kde-passwordManagerHint`, as KeePassXC does) is refused; others' are not seen. What is on it is never in an error |
 | `open.url` | spot builds the URL from the scheme, the host and the path, parses it again and opens it with `xdg-open` only if its host is exactly the listed one. The host is a name with an optional `:port` (1–65535), no user; of any case, and taken in small letters, both in the URL and when it is matched with the listed host (`GitHub.com` is `github.com`). The path starts with one `/` and holds only what RFC 3986 lets stand in a URL, the rest percent-encoded. A URL can carry data out in its path and query. `xdg-open` runs with `PATH` of system folders only (`/usr/local/sbin:/usr/local/bin:/usr/bin:/var/lib/flatpak/exports/bin`): it and the browser find what they run by name, never in one of your folders. Refused while a mod may write what chooses the browser or what it runs (below) |
@@ -556,6 +572,7 @@ end)
 | `name` | What `root.run` names it by: small letters, digits, `-` and `_`, starting with a letter, at most 32 long. One entry per name |
 | `command` | A list of words, **the program first, by its full path** (`/usr/bin/ufw`, never a name looked for on `PATH`). Each word is one argument: printable ASCII, no space, at most 128 long, at most 24 words. **No shell reads it**: `;`, `$(…)`, quotes and `*` are plain characters of a word. A hole is `{name}`, a word of its own or inside one (`{port}/{proto}`, `--port={port}`); never in the program |
 | `reason` | Required: shown at approval and in the password popup. One line of printable ASCII, words split by single spaces, at most 200 long: it may not push the command out of sight |
+| `output` | `true`: what the command prints is **handed to the mod** ([below](#a-root-commands-output)). Left out, or `false`, nothing it prints reaches the mod |
 | one key per hole | Its type: `"port"` (a whole number from 1 to 65535), `"int"` (a whole number from 0 to 2147483647, never negative), `"name"` (letters, digits and `_ . - @ :`, not starting with `-` or `@`, at most 128 long, not `.` or `..`), `"ip"` (an address or a network, below), `"ports"` (ports, below), or a list of the values allowed (each printable ASCII without spaces or `{ } [ ] \| ; ( )`, at most 16). Every hole used must be typed, and every typed hole used. At most 8 |
 
 **`"ip"`** is an IPv4 or IPv6 address (`192.168.1.5`, `2001:db8::1`, `::`) or a network, an address,
@@ -633,7 +650,7 @@ It returns **an id**, a number, once the command has started.
 - **No word may name a file a mod may write**: a full path, what follows `=` (`--rules=/x`, a list split
   at `:` and `,`), an option's path (`-I/x`) or a bare word as a file in `/`, as named or once its links
   are followed, in a folder **any approved mod** may write. It could have been put there to run or be
-  read as root. As for the [actions of #36](#built-in-actions-service-process-notify-clipboard-open-terminal),
+  read as root. As for the [actions of #36](#built-in-actions-service-process-notify-clipboard-open-terminal-audio-brightness),
   while what mods may write cannot be told, every root command is refused.
 - **One root command at a time.** While one waits for your password or runs, another is refused.
 - **At most 5 minutes**, the password popup included: then the escalator and everything in its process
@@ -642,8 +659,8 @@ It returns **an id**, a number, once the command has started.
   parent-death signal); sudo, set-uid, drops that signal when it starts, so a command that already runs
   as root runs on.
 - Once it has ended, what it left behind holding its output is waited for 5 seconds, no more.
-- Nothing of its output reaches the mod; what it wrote to its error output on failure is in the daemon's
-  log.
+- Nothing of its output reaches the mod, unless its entry says `output = true` ([below](#a-root-commands-output)).
+  What it wrote to its error output on failure is in the daemon's log, and never reaches the mod.
 - **When it ends, the mod's request `root_ended` is called** with five arguments: the id `root.run`
   returned, the entry's name, the exit status (`-1` when it was killed), `"true"` or `"false"` (status
   0), and how: `ended`, `timeout` or `killed`. A wrong password, Esc in the popup and a failed command all
@@ -657,9 +674,50 @@ It returns **an id**, a number, once the command has started.
 - **A config cannot use it**: a menu entry runs its command itself (`sudo` in its `exec`, with a
   terminal). A config that names `root.run` does not open, and says so.
 
+#### A root command's output
+
+An entry may say `output = true` ([#67](https://github.com/KopyTKG/spot/issues/67)): then what the
+command prints is kept for the mod, which reads it with **`root.output`** (**dangerous**) once the
+command has ended, usually from `root_ended`.
+
+```toml
+[[permissions.root]]
+name    = "sockets"
+command = ["/usr/bin/ss", "-H", "-tunap"]
+output  = true
+reason  = "show every socket's process"
+```
+
+```lua
+spot.on("root_ended", function(args)     -- id, name, status, ok, how
+  if args[2] == "sockets" and args[4] == "true" then
+    local out = spot.act("root.output", { name = "sockets", id = tonumber(args[1]) })
+    rows = out.text                      -- out.cut: true when it was cut
+    spot.refresh("sockets")
+  end
+end)
+```
+
+- `root.output` takes `name`, the entry, and `id`, what `root.run` returned. It returns `text`, what
+  the command wrote to its output, and `cut`, `true` when there was more.
+- **Its output only**: what it writes to its error output, and what sudo and the escalator say there,
+  never reaches the mod. What the escalator writes to its output does: the example writes nothing there.
+- **Text only, at most 1 MiB.** Past 1 MiB it is cut after the last whole line within it (`cut` is
+  `true`). Output that is not UTF-8, or that holds a NUL byte, is not handed on: `root.output` fails
+  with `not text`.
+- **Read once**, by the mod that ran it and by the entry's name, and kept for **5 minutes** after the
+  command ended; at most 8 of one mod at once, the oldest going first. While the command runs,
+  `root.output` fails with `still running`. A command killed at its limit keeps what it printed.
+- An entry without `output = true` keeps nothing: `root.output` of it fails.
+- The audit log says how much was kept: `output (id): 1234 bytes, kept for the mod`, never the text.
+- A config cannot use it, as `root.run`.
+
+The trap, said at approval: **what root can read with the command, the mod can see**. `ss -p` names the
+processes of every user; `cat` of a root-only file hands it over.
+
 **At approval** each entry is shown in full, word for word, with what each hole may be, marked
 dangerous, and `root` is typed to approve. The entry as a whole is what is approved: a changed word, type,
-list or program is a new permission, shown as NEW and typed again, and the old one is listed as no
+list, program or `output` is a new permission, shown as NEW and typed again, and the old one is listed as no
 longer asked for.
 
 ```text
@@ -670,6 +728,10 @@ longer asked for.
                  !! DANGER: runs this command AS ROOT, after your password each time, with any values its holes allow: ...
                  the author says: "delete a rule you chose in the firewall menu"
 ```
+
+An entry with `output = true` says so below the command, `ITS OUTPUT IS HANDED TO THE MOD: what it prints,
+text, at most 1 MiB`, and its danger adds `ALSO: what it prints is handed to the mod: what root can read
+with it, the mod can see`.
 
 The danger says more where the command runs more than it shows: when its program is a shell, an
 interpreter or what runs others (`sh`, `bash`, `zsh`, `fish`, `python…`, `perl…`, `node`, `lua…`, `env`,

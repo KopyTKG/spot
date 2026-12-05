@@ -111,10 +111,11 @@ directly; spot runs no `hyprctl`.
 |---|---|
 | toggle gaps | `hyprland.look`: `gaps` set, or toggle between two values; in 0–50, out 0–100 |
 | toggle transparency | `hyprland.look`: `opacity` active and inactive, 0.1–1, set or toggle |
+| toggle a window's transparency | `hyprland.window`: `opaque` on, off or toggle (#67) |
 | toggle workspace layout | `hyprland.look`: `layout` of the active workspace, one of the layouts Hyprland has |
 | nightlight | `hyprland.look`: `nightlight` 1000–20000 K or off (through `hyprsunset`); `process` for it |
 | window pop | `hyprland.window`: `float`, `pin`, `size` and `move` in pixels within the monitor |
-| close all windows, killactive | `hyprland.window`: `close`, the active one or by address from read |
+| close all windows, killactive | `hyprland.window`: `close`, the active one or by address from read; `hyprland.read.clients` lists every window (#67) |
 | monitor scale cycle | `hyprland.monitor`: `scale` 0.5–4, or the next of a list in the config |
 | internal monitor dpms | `hyprland.monitor`: `dpms` on, off or toggle |
 | display layout | `hyprland.monitor`: `set` output, mode, position, scale, transform, vrr, mirror, disabled; saving it stays a script |
@@ -357,6 +358,9 @@ window = "focus, close and pop windows"
 | `service` | start, stop, restart, state of listed user units | A unit runs what its file says: only units a mod cannot write (its file, drop-ins, programs, nor where systemd reads user units) |
 | `process` | is it running, signal it, by listed name | Any process of that name |
 | `notify` | a notification | Always prefixed with the mod's name |
+| `notify.mode` | mako's modes (do-not-disturb) | A mode can hide every notification, spot's own too: said at approval |
+| `audio` | the outputs, and which is the default | Through PipeWire's own tools; an output named only as PipeWire said it |
+| `brightness` | read backlights and LEDs; set a listed one | Through logind, as the session's user, never root nor a write to sysfs |
 | `clipboard.write` | set it | Can plant a command you later paste |
 | `clipboard.read` | read it | Passwords pass through it: **dangerous**, typed |
 | `open` | a URL in the browser | A URL can carry data out: **dangerous**, listed hosts only |
@@ -379,7 +383,9 @@ path, and root's alone, and no word names a file an approved mod may write; a ho
 free text and never starts with `-` or `@`; a config cannot ask for one (a menu entry runs its own
 command); one runs at a time, for at most 5 minutes; the action returns an id once it has started, and
 when it ends the mod's request `root_ended` is called with that id and the status, which is also in
-the audit log. The popup shows the command first and takes no style from the user.
+the audit log. The popup shows the command first and takes no style from the user. An entry that
+says `output = true` hands what the command prints to the mod (#67): text, at most 1 MiB, read once
+with `root.output` and the id, kept 5 minutes; its error output never. The review says so.
 
 **Decided: spot contains no `sudo`.** Escalating is the work of a separate script, the *escalator*,
 which **the user provides**. Its whole job: warn, ask for the password, run one specific command.

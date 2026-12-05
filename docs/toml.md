@@ -1159,7 +1159,9 @@ permission for them.
   the error names the page and the entry. That is an unknown key, a value of the wrong type or out
   of range (each of a list's values against its own range: `set = [60, 10]` for gaps says
   `set: in must be from 0 to 50`), neither or both of `set` and `toggle` (or of `step` and `index`
-  for `hyprland.input.layout`), a `service.start`, `.stop` or `.restart` of a unit that is no
+  for `hyprland.input.layout`, of `id`, `name` and `step` for `audio.output.default`, of `set`,
+  `percent` and `step` for `brightness.set`; at most one of `add`, `remove` and `toggle` for
+  `notify.mode`), a `service.start`, `.stop` or `.restart` of a unit that is no
   `.service` or is spot's own, an `open.url` port outside 1–65535, and `terminal.open`, which only a
   mod can use (a menu entry runs its command itself, with `terminal`). A mod that asks for the same
   is refused with the same words. It is checked again each time it is done.

@@ -1,5 +1,6 @@
 // Package system is the built-in actions that reach the desktop rather than
-// Hyprland (#36): service, process, notify, clipboard, open and terminal. Each
+// Hyprland (#36, #67): service, process, notify, clipboard, open, terminal,
+// audio and brightness. Each
 // registers itself with internal/action, which checks every request; what is
 // done here is built from the checked values only.
 //
@@ -39,6 +40,9 @@ const (
 	wlPaste        = "wl-paste"
 	xdgOpen        = "xdg-open"
 	terminalStart  = "xdg-terminal-exec"
+	makoctl        = "makoctl"
+	pwDump         = "pw-dump"
+	wpctl          = "wpctl"
 )
 
 // waitDelay is how long what a program left behind may hold its output once

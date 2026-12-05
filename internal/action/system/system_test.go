@@ -23,8 +23,10 @@ import (
 // each unit, or that it is not found; systemd-analyze prints "unit-paths";
 // wl-copy keeps its input in "copied"; wl-paste prints "clipboard", or fails
 // without one, and its types are "types", or text/plain; xdg-terminal-exec
-// writes its XTE_CACHE_ENABLED and folder to "xte". What any mod may write is
-// nothing, until a test says.
+// writes its XTE_CACHE_ENABLED and folder to "xte". busctl call says the
+// notification daemon is "server", or mako, and fails with "noserver";
+// makoctl keeps its modes in "modes"; pw-dump prints "pw.json", or fails
+// without one. What any mod may write is nothing, until a test says.
 func fakes(t *testing.T) (dir string, log func() []string) {
 	t.Helper()
 	dir = t.TempDir()
@@ -36,7 +38,13 @@ case "${0##*/}" in
 systemctl) if [ "$2" = show ]; then shift 4; for u; do if [ -f "$D/show-$u" ]; then cat "$D/show-$u"; else echo LoadState=not-found; fi; echo; done; fi
 	[ "$2" = show-environment ] && { cat "$D/environment" 2>/dev/null || echo PATH=/usr/bin; } ;;
 systemd-analyze) cat "$D/unit-paths" 2>/dev/null ;;
-busctl) unit=${5##*/}; shift 6; for p; do cat "$D/bus-$unit-$p" 2>/dev/null || echo '{"type":"a(sasbttttuii)","data":[]}'; done ;;
+busctl) if [ "$2" = call ]; then exit 0; fi
+	if [ "$3" = call ]; then [ -f "$D/noserver" ] && { echo "The name is not activatable" >&2; exit 1; }
+		cat "$D/server" 2>/dev/null || echo '{"type":"ssss","data":["mako","emersion","1.9.0","1.2"]}'; exit 0; fi
+	unit=${5##*/}; shift 6; for p; do cat "$D/bus-$unit-$p" 2>/dev/null || echo '{"type":"a(sasbttttuii)","data":[]}'; done ;;
+makoctl) M="$D/modes"; [ -f "$M" ] || echo default > "$M"
+	case "$2" in -a) echo "$3" >> "$M" ;; -r) grep -vx "$3" "$M" > "$M.t"; mv "$M.t" "$M" ;; *) cat "$M" ;; esac ;;
+pw-dump) cat "$D/pw.json" 2>/dev/null || { echo "failed to connect: Host is down" >&2; exit 1; } ;;
 xdg-open) echo "$PATH" > "$D/path" ;;
 wl-copy) cat > "$D/copied" ;;
 wl-paste) [ -f "$D/clipboard" ] || { echo "nothing copied: secret" >&2; exit 1; }
@@ -45,7 +53,7 @@ xdg-terminal-exec) echo "$XTE_CACHE_ENABLED $(pwd)" > "$D/xte" ;;
 esac
 exit 0
 `
-	for _, name := range []string{systemctl, systemdAnalyze, busctl, wlCopy, wlPaste, xdgOpen, terminalStart, "htop", "python3", "bash", "env"} {
+	for _, name := range []string{systemctl, systemdAnalyze, busctl, wlCopy, wlPaste, xdgOpen, terminalStart, makoctl, pwDump, wpctl, "htop", "python3", "bash", "env"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -457,7 +465,7 @@ func TestTerminalRunsTheListedCommandOnly(t *testing.T) {
 // a request gives their arguments only. Every call of command names one of
 // the constants, and nothing else here starts a program.
 func TestNoActionHereRunsAProgramItIsGiven(t *testing.T) {
-	fixed := []string{"systemctl", "systemdAnalyze", "busctl", "wlCopy", "wlPaste", "xdgOpen", "terminalStart"}
+	fixed := []string{"systemctl", "systemdAnalyze", "busctl", "wlCopy", "wlPaste", "xdgOpen", "terminalStart", "makoctl", "pwDump", "wpctl"}
 	files, _ := filepath.Glob("*.go")
 	calls := 0
 	defer func() {

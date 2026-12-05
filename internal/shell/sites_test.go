@@ -26,10 +26,11 @@ var started = map[string]int{
 	"internal/provider/run.go":       2, // a mod's program, checked against its own approval
 	"internal/modhost/modhost.go":    1, // the mod host
 	"internal/notify/notify.go":      4, // notify-send, the same with an action, spot manage (#61), notify-send for a notify.send action (#36)
-	// Built-in actions (#36): systemctl, wl-copy, wl-paste, xdg-open and
-	// xdg-terminal-exec, each a constant in /usr/bin, its arguments checked
-	// values as words of their own; terminal.open's command is the one its
-	// approval lists in full, run with no shell.
+	// Built-in actions (#36, #67): systemctl, systemd-analyze, busctl,
+	// wl-copy, wl-paste, xdg-open, xdg-terminal-exec, makoctl, pw-dump and
+	// wpctl, each a constant in /usr/bin, its arguments checked values as
+	// words of their own; terminal.open's command is the one its approval
+	// lists in full, run with no shell.
 	"internal/action/system/system.go": 1,
 	"internal/ui/command.go":           1, // wl-copy
 	"internal/ui/manager_terminal.go":  1, // xdg-terminal-exec with spot itself, to approve (#61)

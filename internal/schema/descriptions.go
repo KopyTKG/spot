@@ -200,11 +200,13 @@ var descriptions = map[string]string{
 	"Permissions.hyprland":          "Hyprland actions spot does for it (read, window, monitor, look, input), and why.",
 	"Permissions.service":           "User units spot starts, stops or reads for it, by name, and why.",
 	"Permissions.process":           "Processes spot checks or signals for it, by name, and why.",
-	"Permissions.notify":            "Notifications spot sends for it (send), and why.",
+	"Permissions.notify":            "Notifications spot sends for it (send), mako's modes it reads and changes (mode, which can hide notifications), and why.",
+	"Permissions.audio":             "Audio outputs: read them (read), choose the default one (output), and why.",
+	"Permissions.brightness":        "Brightness: read every backlight and LED (read), and each device it may set, by its name or the function at the end of an LED's name (kbd_backlight), and why.",
 	"Permissions.clipboard":         "The clipboard: read (dangerous) or write, and why.",
 	"Permissions.open":              "Hosts whose pages spot opens in your browser for it (dangerous), and why.",
 	"Permissions.terminal":          "Commands spot runs in your terminal for it, in full (dangerous), and why.",
-	"Permissions.root":              "Commands it may ask to run as root (dangerous), each in full with typed holes, run through your escalator after your password each time: [[permissions.root]] with name, command, reason and a type per hole.",
+	"Permissions.root":              "Commands it may ask to run as root (dangerous), each in full with typed holes, run through your escalator after your password each time: [[permissions.root]] with name, command, reason, a type per hole, and output = true to hand what it prints to the mod.",
 }
 
 // values are the keys that take only these.

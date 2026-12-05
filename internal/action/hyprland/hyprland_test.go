@@ -24,7 +24,7 @@ const (
 	monitorsJSON = `[{"id":0,"name":"eDP-1","width":2560,"height":1600,"refreshRate":60.00100,"x":0,"y":0,"scale":1.3333334,"transform":0,"focused":true,"dpmsStatus":true,"vrr":false,"disabled":false,"mirrorOf":"none","availableModes":["2560x1600@60.00Hz","1920x1200@60.00Hz"]},
 {"id":1,"name":"DP-1","width":1920,"height":1080,"refreshRate":60.0,"x":1920,"y":0,"scale":1,"transform":0,"focused":false,"dpmsStatus":true,"vrr":false,"disabled":false,"mirrorOf":"none","availableModes":["1920x1080@60.00Hz","1280x720@60.00Hz"]}]`
 	activeJSON  = `{"address":"0x5647c577c110","class":"kitty","title":"a title","floating":false,"pinned":false,"monitor":0,"at":[11,42],"size":[1898,1147],"workspace":{"id":1}}`
-	clientsJSON = `[` + activeJSON + `,{"address":"0xabc","class":"chromium","title":"t","floating":true,"pinned":true,"monitor":1,"at":[2000,10],"size":[800,600],"workspace":{"id":2}}]`
+	clientsJSON = `[` + activeJSON + `,{"address":"0xabc","class":"chromium","title":"t","floating":true,"pinned":true,"monitor":1,"at":[2000,10],"size":[800,600],"workspace":{"id":2},"fullscreen":1}]`
 	devicesJSON = `{"mice":[{"address":"0x1","name":"06cb0001:00-06cb:ce78-mouse"},{"address":"0x2","name":"06cb0001:00-06cb:ce78-touchpad"}],
 "keyboards":[{"address":"0x3","name":"at-translated-set-2-keyboard","layout":"us,cz","active_layout_index":0,"active_keymap":"English (US)","main":false},
 {"address":"0x4","name":"hl-virtual-keyboard-fcitx5","layout":"us,cz","active_layout_index":0,"active_keymap":"English (US)","main":true}]}`
@@ -42,6 +42,8 @@ func replies() map[string]string {
 		"j/getoption general:gaps_out":            `{"option": "general:gaps_out", "css": "10 10 10 10", "set": true }`,
 		"j/getoption decoration:active_opacity":   `{"option": "decoration:active_opacity", "float": 1.000000, "set": true }`,
 		"j/getoption decoration:inactive_opacity": `{"option": "decoration:inactive_opacity", "float": 0.850000, "set": true }`,
+		"/getprop address:0x5647c577c110 opaque":  "false",
+		"/getprop address:0xabc opaque":           "1",
 		"sunset:identity get":                     "false",
 		"sunset:temperature":                      "6000",
 	}
@@ -202,6 +204,7 @@ var cases = []struct {
 }{
 	{"monitors", "hyprland.read.monitors", nil, []string{"j/monitors all"}, ""},
 	{"window", "hyprland.read.window", nil, []string{"j/activewindow"}, ""},
+	{"clients", "hyprland.read.clients", nil, []string{"j/clients"}, ""},
 	{"workspaces", "hyprland.read.workspaces", nil, []string{"j/workspaces", "j/activeworkspace"}, ""},
 	{"devices", "hyprland.read.devices", nil, []string{"j/devices"}, ""},
 	{"look", "hyprland.read.look", nil, []string{"j/getoption general:gaps_in", "j/getoption general:gaps_out", "j/getoption decoration:active_opacity", "j/getoption decoration:inactive_opacity", "sunset:identity get", "sunset:temperature"}, ""},
@@ -221,6 +224,13 @@ var cases = []struct {
 	{"move off the monitor", "hyprland.window.move", A{"window": "0xabc", "x": 1920.0, "y": 50.0}, []string{"j/clients", "j/monitors all"}, "outside monitor DP-1"},
 	{"close", "hyprland.window.close", nil, []string{"j/activewindow", `/dispatch hl.dsp.window.close({ window = ` + active + ` })`}, ""},
 	{"close by address", "hyprland.window.close", A{"window": "0xabc"}, []string{"j/clients", `/dispatch hl.dsp.window.close({ window = "address:0xabc" })`}, ""},
+	{"opaque toggle", "hyprland.window.opaque", A{"state": "toggle"}, []string{"j/activewindow", "/getprop address:0x5647c577c110 opaque",
+		`/dispatch hl.dsp.window.set_prop({ window = ` + active + `, prop = "opaque", value = "1" })`}, ""},
+	{"opaque toggle by address", "hyprland.window.opaque", A{"window": "0xabc", "state": "toggle"}, []string{"j/clients", "/getprop address:0xabc opaque",
+		`/dispatch hl.dsp.window.set_prop({ window = "address:0xabc", prop = "opaque", value = "0" })`}, ""},
+	{"opaque on", "hyprland.window.opaque", A{"state": "on"}, []string{"j/activewindow",
+		`/dispatch hl.dsp.window.set_prop({ window = ` + active + `, prop = "opaque", value = "1" })`}, ""},
+	{"opaque of a window not there", "hyprland.window.opaque", A{"window": "0xdead", "state": "off"}, []string{"j/clients"}, "no window 0xdead"},
 	{"close a window not there", "hyprland.window.close", A{"window": "0xdead"}, []string{"j/clients"}, "no window 0xdead"},
 
 	{"scale set", "hyprland.monitor.scale", A{"set": 1.25}, []string{"j/monitors all",
@@ -327,6 +337,11 @@ func TestReadsReturnWhatHyprlandSaid(t *testing.T) {
 	if w := v.(map[string]any); w["address"] != "0x5647c577c110" || w["title"] != "a title" || w["floating"] != false {
 		t.Errorf("%v", w)
 	}
+	v, _ = do("hyprland.read.clients", nil)
+	if cs := v.([]any); len(cs) != 2 || !reflect.DeepEqual(cs[1], map[string]any{"address": "0xabc", "class": "chromium", "title": "t", "workspace": int64(2),
+		"floating": true, "pinned": true, "fullscreen": int64(1)}) || cs[0].(map[string]any)["fullscreen"] != int64(0) || cs[0].(map[string]any)["title"] != "a title" {
+		t.Errorf("%v", v)
+	}
 	v, _ = do("hyprland.read.look", nil)
 	if l := v.(map[string]any); !reflect.DeepEqual(l["gaps"], L{5.0, 10.0}) || !reflect.DeepEqual(l["opacity"], L{1.0, 0.85}) || l["nightlight"] != int64(6000) {
 		t.Errorf("%v", l)
@@ -375,7 +390,7 @@ func TestHostileValuesAreRefused(t *testing.T) {
 		do   string
 		args A
 	}{
-		"window":   {{"hyprland.window.close", A{}}, {"hyprland.window.float", A{"state": "on"}}, {"hyprland.window.size", A{"width": 1.0, "height": 1.0}}},
+		"window":   {{"hyprland.window.close", A{}}, {"hyprland.window.float", A{"state": "on"}}, {"hyprland.window.size", A{"width": 1.0, "height": 1.0}}, {"hyprland.window.opaque", A{"state": "toggle"}}},
 		"monitor":  {{"hyprland.monitor.dpms", A{"state": "on"}}, {"hyprland.monitor.scale", A{"set": 1.0}}, {"hyprland.monitor.set", A{}}},
 		"mode":     {{"hyprland.monitor.set", A{}}},
 		"mirror":   {{"hyprland.monitor.set", A{}}},
@@ -454,6 +469,7 @@ func TestHostileNamesFromHyprlandAreNotUsed(t *testing.T) {
 		{"hyprland.monitor.dpms", A{"state": "off"}},
 		{"hyprland.window.close", nil},
 		{"hyprland.window.pin", A{"state": "on"}},
+		{"hyprland.window.opaque", A{"state": "toggle"}},
 	} {
 		if _, err := do(c.do, c.args); err == nil {
 			t.Errorf("%s: done", c.do)

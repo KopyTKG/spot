@@ -5,6 +5,20 @@
     "Permissions": {
       "additionalProperties": false,
       "properties": {
+        "audio": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Audio outputs: read them (read), choose the default one (output), and why.",
+          "type": "object"
+        },
+        "brightness": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Brightness: read every backlight and LED (read), and each device it may set, by its name or the function at the end of an LED's name (kbd_backlight), and why.",
+          "type": "object"
+        },
         "clipboard": {
           "additionalProperties": {
             "type": "string"
@@ -44,7 +58,7 @@
           "additionalProperties": {
             "type": "string"
           },
-          "description": "Notifications spot sends for it (send), and why.",
+          "description": "Notifications spot sends for it (send), mako's modes it reads and changes (mode, which can hide notifications), and why.",
           "type": "object"
         },
         "open": {
@@ -69,7 +83,7 @@
           "type": "object"
         },
         "root": {
-          "description": "Commands it may ask to run as root (dangerous), each in full with typed holes, run through your escalator after your password each time: [[permissions.root]] with name, command, reason and a type per hole.",
+          "description": "Commands it may ask to run as root (dangerous), each in full with typed holes, run through your escalator after your password each time: [[permissions.root]] with name, command, reason, a type per hole, and output = true to hand what it prints to the mod.",
           "items": {
             "additionalProperties": {
               "description": "A hole of the command, {name} in a word: \"port\" (1 to 65535), \"int\" (0 and up), \"name\" (a plain name), \"ip\" (an IPv4 or IPv6 address or network: 192.168.1.5, 2001:db8::1, 10.0.0.0/8), \"ports\" (a port, a range first:last, or a list split by commas: 22, 8000:8100, 80,443), or a list of the values allowed.",
@@ -105,6 +119,10 @@
               "name": {
                 "description": "What the mod asks for it by: spot.act(\"root.run\", { name = ... }). Small letters, digits, - and _.",
                 "type": "string"
+              },
+              "output": {
+                "description": "true: what the command prints (text, at most 1 MiB; never its error output) is handed to the mod, which reads it with spot.act(\"root.output\", { name = ..., id = ... }) once it has ended. Said at approval; changing it is approved again.",
+                "type": "boolean"
               },
               "reason": {
                 "description": "Why it needs root for this: shown at approval and in the password popup.",

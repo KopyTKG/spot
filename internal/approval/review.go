@@ -70,6 +70,10 @@ func danger(kind, what string) string {
 		if what == "read" {
 			return "sees your window titles: private data"
 		}
+	case "notify":
+		if what == "mode" {
+			return "can turn on a mode that hides your notifications, spot's own among them"
+		}
 	case "service":
 		return "starts and stops this unit, which runs what its file says"
 	case "process":
@@ -79,7 +83,7 @@ func danger(kind, what string) string {
 }
 
 var kinds = []string{"root", "terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "env", "setenv",
-	"service", "process", "hyprland", "notify"}
+	"service", "process", "hyprland", "notify", "audio", "brightness"}
 
 // Items are the permissions of m: what is new first, then what is dangerous.
 func Items(m *Mod, old *Record) []Item {
@@ -119,7 +123,9 @@ func Combinations(items []Item) []string {
 		switch {
 		case i.Kind == "net" || i.Kind == "socket":
 			out = true
-		case (i.Kind == "read" || i.Kind == "env") && i.Danger != "":
+		case (i.Kind == "read" || i.Kind == "env") && i.Danger != "",
+			(i.Kind == "hyprland" || i.Kind == "clipboard") && i.What == "read",
+			i.Kind == "root" && strings.Contains(i.What, "output to the mod"):
 			private = true
 		case i.Kind == "write" && i.Danger != "":
 			later = true

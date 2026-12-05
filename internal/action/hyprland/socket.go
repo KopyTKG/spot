@@ -64,7 +64,7 @@ func signature(s string) bool {
 // built. send refuses anything else: the last guard before the socket.
 var prefixes = []string{
 	"j/monitors all", "j/activewindow", "j/activeworkspace", "j/workspaces", "j/clients", "j/devices",
-	"j/getoption ",
+	"j/getoption ", "/getprop address:",
 	"/dispatch hl.dsp.window.", "/dispatch hl.dsp.dpms(",
 	"/eval hl.config(", "/eval hl.monitor(", "/eval hl.device(", "/eval hl.workspace_rule(",
 	"/switchxkblayout ", "/reload",
