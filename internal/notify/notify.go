@@ -66,6 +66,56 @@ func Send(command Command, title, body string) {
 // A notification daemon that does not answer must not keep spot from exiting.
 const limit = 3 * time.Second
 
+// Review notifies of what waits to be read and approved: a mod or setup that
+// changed, or was never approved (#61). It never asks for a password: with
+// notify-send it offers to open spot manage, where the user reads it and
+// approves at a terminal of their own choosing; with a notify command of
+// daemon.toml, it says so in the text. It waits while the notification is
+// shown: call it on a goroutine of its own.
+func Review(command Command, title, body string) {
+	if os.Getenv(EnvOff) != "" {
+		return
+	}
+	if command.Line != nil {
+		send(command, title, body+"\n\nspot manage shows what changed.")
+		return
+	}
+	if offer(title, body) {
+		openManager()
+	}
+}
+
+// offered is how long a notification with its action is waited on.
+const offered = time.Hour
+
+// offer shows the notification with an action to open the manager, and
+// reports whether that was chosen.
+var offer = func(title, body string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), offered)
+	defer cancel()
+	c := exec.CommandContext(ctx, "notify-send", "--app-name=spot", "--urgency=critical",
+		"--action=manage=Open spot manage", "--", title, escape(body))
+	c.WaitDelay = time.Second
+	out, err := c.Output()
+	return err == nil && strings.TrimSpace(string(out)) == "manage"
+}
+
+// openManager starts spot manage: this very program, not one found on PATH.
+var openManager = func() {
+	self, err := os.Executable()
+	if err != nil {
+		log.Printf("notify: cannot open spot manage: %v", err)
+		return
+	}
+	c := exec.Command(self, "manage")
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := c.Start(); err != nil {
+		log.Printf("notify: cannot open spot manage: %v", err)
+		return
+	}
+	go c.Wait()
+}
+
 func send(command Command, title, body string) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()

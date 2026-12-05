@@ -1,14 +1,17 @@
 package ui
 
 // The window of `spot manage`: every mod and setup, what is known of each, and
-// its files and what changed in them, read in the text view. It only shows;
-// approving is at a terminal, where the root writer shows what it read itself.
+// its files and what changed in them, read in the text view. Approving is at a
+// terminal it opens for the one row chosen, where the root writer shows what it
+// read itself: the window is help, never the proof (#61). There is no way to
+// approve more than one thing at once, and it never asks for a password.
 //
 // It is built in: nothing in it comes from a config, and its look is its own
 // stylesheet's (builtin.go). Its own words are written here; what comes from
 // mods and setups is shown with what a terminal would obey or hide written out.
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
@@ -38,6 +41,7 @@ window.spot-manager { all: initial; color: #e8e8e8; background-color: #1c1c1c; f
 .spot-manager .spot-manager-warn { color: #ffb0b0; font-weight: bold; }
 .spot-manager .spot-manager-header { padding: 8px 12px; border-bottom: 1px solid #444444; }
 .spot-manager .spot-manager-name { font-weight: bold; font-size: 12pt; }
+.spot-manager .spot-manager-keys { color: #a0a0a0; font-size: 9pt; padding-top: 4px; }
 .spot-manager scrollbar { background-color: #262626; }
 .spot-manager scrollbar slider { background-color: #808080; border-radius: 4px; margin: 2px; }
 .spot-manager scrollbar.vertical slider { min-width: 8px; min-height: 24px; }
@@ -54,22 +58,40 @@ type Overview struct {
 
 // managed is one row of the list of mods and setups.
 type managed struct {
-	mod   *manage.Mod
-	setup *manage.Setup
-	note  string // a row that is neither, with this to say
+	mod     *manage.Mod
+	setup   *manage.Setup
+	note    string    // a row that is neither, with this to say
+	waiting []managed // the row of what waits for review: these
 }
 
 func (e managed) heading() string {
-	if e.setup != nil {
+	switch {
+	case e.waiting != nil:
+		return "Waiting for review"
+	case e.setup != nil:
 		return "Setups"
 	}
 	return "Mods"
+}
+
+// waits reports whether e is to be read and approved: changed, or never
+// approved. A parser approved as part of a mod does not wait.
+func (e managed) waits() bool {
+	switch {
+	case e.note != "":
+		return false
+	case e.mod != nil:
+		return !e.mod.Invalid && e.mod.Err == nil && len(e.mod.PartOf) == 0 && e.mod.State != approval.Approved
+	}
+	return e.setup.Err == nil && e.setup.State != approval.Approved
 }
 
 // Manager is the window.
 type Manager struct {
 	win   *gtk.Window
 	load  func() Overview
+	open  func(args ...string) error // a terminal running spot manage args
+	keys  *gtk.Label
 	seen  Overview
 	items *gtk.ListBox
 	pages *gtk.ListBox
@@ -80,31 +102,33 @@ type Manager struct {
 
 	rows  []managed
 	shown []manage.Page
+	away  bool // a terminal was opened: read everything anew on return
 }
 
-// RunManager opens the window and returns when it is closed.
-func RunManager(load func() Overview) int {
+// RunManager opens the window and returns when it is closed. open starts a
+// terminal running `spot manage` with its arguments.
+func RunManager(load func() Overview, open func(args ...string) error) int {
 	if !gtk.InitCheck() {
 		return 1
 	}
 	app := gtk.NewApplication("dev.kopy.spot.manage", gio.ApplicationNonUnique)
 	app.ConnectActivate(func() {
-		m := newManager(load)
+		m := newManager(load, open)
 		m.win.SetApplication(app)
 		m.win.Present()
 	})
 	return app.Run([]string{"spot"})
 }
 
-func newManager(load func() Overview) *Manager {
+func newManager(load func() Overview, open func(args ...string) error) *Manager {
 	guardBuiltIn()
-	m := &Manager{load: load}
+	m := &Manager{load: load, open: open}
 	m.win = gtk.NewWindow()
 	m.win.AddCSSClass("spot-manager")
 	m.win.SetTitle("spot manage")
 	m.win.SetDefaultSize(1200, 760)
 	bar := gtk.NewHeaderBar()
-	title := gtk.NewLabel("spot manage: mods and setups, read only")
+	title := gtk.NewLabel("spot manage: mods and setups")
 	title.AddCSSClass("spot-manager-title")
 	bar.SetTitleWidget(title)
 	m.win.SetTitlebar(bar)
@@ -143,7 +167,9 @@ func newManager(load func() Overview) *Manager {
 	m.about.AddCSSClass("spot-manager-sub")
 	header := gtk.NewBox(gtk.OrientationVertical, 2)
 	header.AddCSSClass("spot-manager-header")
-	for _, l := range []*gtk.Label{m.name, m.state, m.about} {
+	m.keys = gtk.NewLabel("")
+	m.keys.AddCSSClass("spot-manager-keys")
+	for _, l := range []*gtk.Label{m.name, m.state, m.about, m.keys} {
 		l.SetXAlign(0)
 		l.SetWrap(true)
 		l.SetWrapMode(pango.WrapWordChar)
@@ -173,6 +199,13 @@ func newManager(load func() Overview) *Manager {
 	keys := gtk.NewEventControllerKey()
 	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool { return m.key(keyval, state) })
 	m.win.AddController(keys)
+	// Back from the terminal, what was approved there is shown.
+	m.win.NotifyProperty("is-active", func() {
+		if m.win.IsActive() && m.away {
+			m.away = false
+			m.reload()
+		}
+	})
 
 	m.reload()
 	return m
@@ -202,6 +235,15 @@ func (m *Manager) reload() {
 	if len(m.seen.Setups) == 0 {
 		m.rows = append(m.rows, managed{setup: &manage.Setup{}, note: "No setup holds a file of " + m.seen.Store.Config})
 	}
+	var waiting []managed
+	for _, e := range m.rows {
+		if e.waits() {
+			waiting = append(waiting, e)
+		}
+	}
+	if len(waiting) > 0 {
+		m.rows = append([]managed{{waiting: waiting}}, m.rows...)
+	}
 	m.items.RemoveAll()
 	pick := 0
 	for i, e := range m.rows {
@@ -216,6 +258,8 @@ func (m *Manager) reload() {
 
 func (m *Manager) rowName(e managed) string {
 	switch {
+	case e.waiting != nil:
+		return "waiting"
 	case e.note != "":
 		return e.note
 	case e.mod != nil:
@@ -228,6 +272,8 @@ func (m *Manager) rowName(e managed) string {
 // words are a warning. A warning says so in words too, not only in colour.
 func (m *Manager) describe(e managed) (title, sub string, warn bool) {
 	switch {
+	case e.waiting != nil:
+		return fmt.Sprintf("%d to read", len(e.waiting)), "changed, or never approved", true
 	case e.note != "":
 		return visible.Line(e.note), "", false
 	case e.mod != nil:
@@ -275,7 +321,12 @@ func (m *Manager) showItem(i int) {
 	}
 	e := m.rows[i]
 	m.about.SetText("")
+	m.keys.SetText(keysFor(e))
 	switch {
+	case e.waiting != nil:
+		m.name.SetText("Waiting for review")
+		m.state.SetText(fmt.Sprintf("%d changed, or never approved: none of them runs until approved", len(e.waiting)))
+		m.shown = []manage.Page{{Title: "What waits", Text: m.waitingText(e.waiting)}}
 	case e.note != "":
 		m.name.SetText(visible.Line(e.note))
 		m.state.SetText("")
@@ -368,7 +419,13 @@ func (m *Manager) key(keyval uint, state gdk.ModifierType) bool {
 	if state&(gdk.AltMask|gdk.SuperMask) != 0 {
 		return false
 	}
+	// A and R act on the chosen row, from anywhere but the text view's search.
+	letter := !ctrl && !m.text.typing()
 	switch {
+	case letter && (keyval == gdk.KEY_a || keyval == gdk.KEY_A):
+		m.atTerminal("approve")
+	case letter && (keyval == gdk.KEY_r || keyval == gdk.KEY_R):
+		m.atTerminal("revoke")
 	case ctrl && (keyval == gdk.KEY_q || keyval == gdk.KEY_w):
 		m.win.Close()
 	case keyval == gdk.KEY_F5 || ctrl && keyval == gdk.KEY_r:
@@ -387,4 +444,66 @@ func (m *Manager) key(keyval uint, state gdk.ModifierType) bool {
 		return false
 	}
 	return true
+}
+
+// keysFor is what can be done with row e, said under its header.
+func keysFor(e managed) string {
+	switch {
+	case e.waiting != nil:
+		return "Choose one below and press A: each is read and approved on its own, at a terminal."
+	case e.note != "":
+		return ""
+	case e.mod != nil && (e.mod.Invalid || e.mod.Err != nil):
+		return "F5: read again"
+	}
+	return "A: read and approve at a terminal · R: take the approval back · F5: read again"
+}
+
+// waitingText lists what waits for review: the first setup after a clone,
+// and anything changed since. Opening this window approves none of it.
+func (m *Manager) waitingText(rows []managed) string {
+	var b strings.Builder
+	b.WriteString("These do not run until you approve them, one at a time. Nothing is approved\n")
+	b.WriteString("by opening this window, and there is no way to approve them all at once.\n\n")
+	b.WriteString("Choose one in the list, read its pages, and press A: a terminal opens, where\n")
+	b.WriteString("root's writer reads it again itself, shows it, and asks for your password.\n\n")
+	for _, e := range rows {
+		title, sub, _ := m.describe(e)
+		kind := "mod  "
+		if e.setup != nil {
+			kind = "setup"
+		}
+		fmt.Fprintf(&b, "  %s  %s  (%s)\n", kind, title, sub)
+	}
+	return b.String()
+}
+
+// atTerminal opens a terminal to approve or revoke the one chosen row. The
+// window does no more: the terminal shows what root's writer read, and asks.
+func (m *Manager) atTerminal(verb string) {
+	row := m.items.SelectedRow()
+	if row == nil || row.Index() >= len(m.rows) || m.open == nil {
+		return
+	}
+	e := m.rows[row.Index()]
+	var args []string
+	switch {
+	case e.waiting != nil || e.note != "":
+		return
+	case e.mod != nil:
+		if e.mod.Invalid {
+			return
+		}
+		args = []string{verb, "mod", e.mod.Name}
+	case e.setup != nil && e.setup.Folder != "":
+		args = []string{verb, "setup", e.setup.Folder}
+	default:
+		return
+	}
+	if err := m.open(args...); err != nil {
+		m.keys.SetText(visible.Line(err.Error()))
+		return
+	}
+	m.away = true
+	m.keys.SetText("A terminal is open for this: read and answer there. This window reads everything again when you come back.")
 }

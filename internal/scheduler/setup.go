@@ -67,7 +67,7 @@ func (s *setupCheck) Command(line string, env []string, dir string) error {
 	s.mu.Unlock()
 	log.Printf("not run: %v", err)
 	if first {
-		go notify.Send(notify.Daemon(), "spot: a command was not run", why)
+		go notify.Review(notify.Daemon(), "spot: a command was not run", why)
 	}
 	return err
 }
@@ -77,6 +77,6 @@ func (s *setupCheck) Command(line string, env []string, dir string) error {
 func tellRefused(err error) {
 	var r *setupcheck.Refused
 	if errors.As(err, &r) {
-		go notify.Send(notify.Daemon(), "spot: a dialog did not open", err.Error())
+		go notify.Review(notify.Daemon(), "spot: a dialog did not open", err.Error())
 	}
 }

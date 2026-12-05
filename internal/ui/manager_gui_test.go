@@ -62,7 +62,7 @@ func openManager(t *testing.T) *Manager {
 	m := newManager(func() Overview {
 		mods, err := manage.Mods(s, nil)
 		return Overview{Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s)}
-	})
+	}, nil)
 	m.win.Present()
 	t.Cleanup(m.win.Destroy)
 	if !pump(func() bool { return m.text.scroll.VAdjustment().PageSize() > 0 }) {
@@ -94,7 +94,18 @@ func TestManagerListsModsAndSetups(t *testing.T) {
 			t.Errorf("no %q in %q", want, got)
 		}
 	}
-	// The first is open, its review first.
+	// What waits for review comes first: the changed mod, the one never
+	// approved and the setup; not the approved one.
+	if m.name.Text() != "Waiting for review" || !strings.Contains(bufferText(m.text), "no way to approve them all at once") {
+		t.Errorf("%q %q", m.name.Text(), bufferText(m.text))
+	}
+	w := bufferText(m.text)
+	for want, in := range map[string]bool{"mod    ch": true, "mod    fresh": true, "setup  ~/dots": true, "mod    ok": false} {
+		if strings.Contains(w, want) != in {
+			t.Errorf("waiting: %q in it %v:\n%s", want, !in, w)
+		}
+	}
+	m.items.SelectRow(m.items.RowAtIndex(1))
 	if m.name.Text() != "ch" || !strings.Contains(m.state.Text(), "CHANGED") {
 		t.Errorf("%q %q", m.name.Text(), m.state.Text())
 	}
@@ -115,13 +126,13 @@ func TestManagerListsModsAndSetups(t *testing.T) {
 		t.Errorf("diff %q", got)
 	}
 	// The setup, with the place for its commands.
-	m.items.SelectRow(m.items.RowAtIndex(3))
+	m.items.SelectRow(m.items.RowAtIndex(4))
 	if !strings.HasPrefix(m.name.Text(), "Setup ~/dots") || !strings.Contains(strings.Join(labels(m.pages), " | "), "Commands, and what is not covered") {
 		t.Errorf("%q %q", m.name.Text(), labels(m.pages))
 	}
 	// Read anew, the same row stays chosen.
 	m.key(gdk.KEY_F5, 0)
-	if row := m.items.SelectedRow(); row == nil || row.Index() != 3 {
+	if row := m.items.SelectedRow(); row == nil || row.Index() != 4 {
 		t.Error("F5 lost the row")
 	}
 }
@@ -215,5 +226,65 @@ window, window.spot-manager, .spot-manager, .spot-manager *, headerbar, list, ro
 	}
 	if h := m.win.Height(); h > 1000 {
 		t.Errorf("the window is %d high", h)
+	}
+}
+
+// A and R open a terminal for the one row chosen, and for nothing else: there
+// is no way to approve more than one thing at once, and nothing is approved in
+// the window (#61).
+func TestManagerApprovesOneThingAtATerminal(t *testing.T) {
+	m := openManager(t)
+	var calls [][]string
+	m.open = func(args ...string) error {
+		calls = append(calls, args)
+		return nil
+	}
+	m.focusItems()
+	// The row of what waits approves nothing, not even all of it.
+	m.key(gdk.KEY_a, 0)
+	if len(calls) != 0 {
+		t.Fatalf("the waiting row opened %v", calls)
+	}
+	m.items.SelectRow(m.items.RowAtIndex(1)) // ch
+	m.key(gdk.KEY_a, 0)
+	m.items.SelectRow(m.items.RowAtIndex(4)) // the setup
+	m.key(gdk.KEY_A, 0)
+	m.items.SelectRow(m.items.RowAtIndex(3)) // ok
+	m.key(gdk.KEY_r, 0)
+	want := "approve mod ch | approve setup " + m.seen.Store.Home + "/dots | revoke mod ok"
+	var got []string
+	for _, c := range calls {
+		got = append(got, strings.Join(c, " "))
+	}
+	if strings.Join(got, " | ") != want {
+		t.Errorf("opened %q, want %q", strings.Join(got, " | "), want)
+	}
+	if !m.away || !strings.Contains(m.keys.Text(), "A terminal is open") {
+		t.Errorf("away %v, %q", m.away, m.keys.Text())
+	}
+	// Typed into the text view's search, a is a letter.
+	m.text.openSearch()
+	pump(func() bool { return m.text.typing() })
+	if m.key(gdk.KEY_a, 0) || len(calls) != 3 {
+		t.Error("a in the search opened a terminal")
+	}
+	// Ctrl+A is not A.
+	m.text.Focus()
+	if m.key(gdk.KEY_a, gdk.ControlMask); len(calls) != 3 {
+		t.Error("Ctrl+A opened a terminal")
+	}
+}
+
+// What the window can do is one row at a time: its list chooses one row, and
+// nothing in it acts on more.
+func TestManagerHasNoApproveAll(t *testing.T) {
+	m := openManager(t)
+	if m.items.SelectionMode() != gtk.SelectionBrowse {
+		t.Error("the list can choose more than one row")
+	}
+	for _, l := range labels(m.win) {
+		if strings.Contains(strings.ToLower(l), "approve all") {
+			t.Errorf("label %q", l)
+		}
 	}
 }

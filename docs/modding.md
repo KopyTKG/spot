@@ -858,6 +858,31 @@ if you suspect something already runs as you, do not approve on that account.
 
 Approvals made before 0.11 count for nothing: approve each mod again.
 
+#### The manager
+
+`spot manage` opens a window of every mod and setup: what each asks for, its state, its files, what
+changed since you approved it, and a mod's log and audit log. Its look is its own: no config or
+stylesheet of yours reaches it.
+
+What waits for review (changed, or never approved, as after cloning a setup) is listed first. Opening
+the window approves nothing. To approve, choose **one** row and press `A`: a terminal opens running
+`spot manage approve mod <name>` (or `setup <folder>`), which is `spot mods allow` or
+`spot configs allow` with a pause at the end, and the writer shows there what it read itself. `R`
+revokes the same way. The window reads everything again when you come back to it. There is no way to
+approve more than one thing at a time, and the window never asks for a password.
+
+| Key | In the manager |
+|---|---|
+| `↑` `↓` | Choose in a column |
+| `→`, `Enter` / `←`, `Esc` | A column on / back; `Esc` in the first closes |
+| `A` / `R` | Approve / revoke the chosen mod or setup, at a terminal |
+| `F5`, `Ctrl+R` | Read everything again |
+| `Ctrl+Q`, `Ctrl+W` | Close |
+
+The terminal is your desktop's default, opened with `xdg-terminal-exec`. When a mod or setup changes
+or fails, the notification offers **Open spot manage** (with `notify-send`; a `notify` command of
+your own in `daemon.toml` gets a line saying so instead).
+
 #### The scanner
 
 Before you approve a mod, spot reads its code and **points at things that are known to be used for

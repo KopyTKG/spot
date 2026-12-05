@@ -309,7 +309,8 @@ every command the configs run, grouped:
 
 Every file of the setup that reads as a config is listed, whatever it is called.
 
-Type the setup folder's name to approve it.
+Type the setup folder's name to approve it. [`spot manage`](modding.md#the-manager) shows the same,
+and opens a terminal to approve one setup or mod at a time.
 
 ### When its configs run
 

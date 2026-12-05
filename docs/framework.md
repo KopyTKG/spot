@@ -225,7 +225,7 @@ on its own and nothing else of the setup is read again:
 
 ## The manager
 
-**Decided: build it.** A window built into `spot` that shows every mod and setup, what is known about
+**Decided: build it. Built for 0.11** ([#60](https://github.com/KopyTKG/spot/issues/60), [#61](https://github.com/KopyTKG/spot/issues/61)): see [the manager](modding.md#the-manager). A window built into `spot` that shows every mod and setup, what is known about
 each, and takes approvals. Opened with `spot manage`.
 
 | It shows | |

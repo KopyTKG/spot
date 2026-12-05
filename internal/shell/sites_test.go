@@ -15,15 +15,16 @@ import (
 // or fixed ones that no config names. Each by file, as many as there are. A new
 // one is to be looked at before it is added here (#56).
 var started = map[string]int{
-	"escalate.go":                    1, // /etc/spot/escalate, root's (F15)
-	"cmd/spot-mod-host/supervise.go": 1, // itself
-	"cmd/spot-mod-host/main.go":      1, // itself, once more
-	"internal/client/client.go":      1, // spot daemon
-	"internal/modd/stale.go":         2, // /usr/bin/systemctl
-	"internal/provider/run.go":       2, // a mod's program, checked against its own approval
-	"internal/modhost/modhost.go":    1, // the mod host
-	"internal/notify/notify.go":      1, // notify-send
-	"internal/ui/command.go":         1, // wl-copy
+	"escalate.go":                     1, // /etc/spot/escalate, root's (F15)
+	"cmd/spot-mod-host/supervise.go":  1, // itself
+	"cmd/spot-mod-host/main.go":       1, // itself, once more
+	"internal/client/client.go":       1, // spot daemon
+	"internal/modd/stale.go":          2, // /usr/bin/systemctl
+	"internal/provider/run.go":        2, // a mod's program, checked against its own approval
+	"internal/modhost/modhost.go":     1, // the mod host
+	"internal/notify/notify.go":       3, // notify-send, the same with an action, and spot manage (#61)
+	"internal/ui/command.go":          1, // wl-copy
+	"internal/ui/manager_terminal.go": 1, // xdg-terminal-exec with spot itself, to approve (#61)
 }
 
 // starts are what starts a program, by import path and name: used in any way,
