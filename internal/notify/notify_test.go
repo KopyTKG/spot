@@ -24,7 +24,7 @@ func read(p string) string { b, _ := os.ReadFile(p); return string(b) }
 
 func TestDefaultIsNotifySendWithEscapedBody(t *testing.T) {
 	log := fake(t)
-	send(nil, "spot: x.toml did not open", "-bad <value> & more")
+	send(Command{}, "spot: x.toml did not open", "-bad <value> & more")
 	want := "--app-name=spot\n--urgency=critical\n--\nspot: x.toml did not open\n-bad &lt;value&gt; &amp; more\n"
 	if got := read(log); got != want {
 		t.Errorf("notify-send got %q, want %q", got, want)
@@ -35,7 +35,7 @@ func TestOwnCommandGetsTheTextInTheEnvironment(t *testing.T) {
 	log := fake(t)
 	out := filepath.Join(t.TempDir(), "out")
 	cmd := `printf '%s|%s' "$SPOT_NOTIFY_TITLE" "$SPOT_NOTIFY_BODY" > ` + out
-	send(&cmd, "T $(false)", "<b> `x`")
+	send(Command{Line: &cmd}, "T $(false)", "<b> `x`")
 	if got := read(out); got != "T $(false)|<b> `x`" {
 		t.Errorf("got %q", got)
 	}
@@ -47,9 +47,9 @@ func TestOwnCommandGetsTheTextInTheEnvironment(t *testing.T) {
 func TestEmptyCommandAndEnvTurnItOff(t *testing.T) {
 	log := fake(t)
 	off := " "
-	send(&off, "t", "b")
+	send(Command{Line: &off}, "t", "b")
 	t.Setenv(EnvOff, "1")
-	Failure(nil, "t", "b")
+	Failure(Command{}, "t", "b")
 	if read(log) != "" {
 		t.Errorf("notified: %q", read(log))
 	}
@@ -58,7 +58,7 @@ func TestEmptyCommandAndEnvTurnItOff(t *testing.T) {
 func TestAHangingCommandDoesNotHoldSpot(t *testing.T) {
 	cmd := "sleep 30"
 	start := time.Now()
-	send(&cmd, "t", "b")
+	send(Command{Line: &cmd}, "t", "b")
 	if d := time.Since(start); d > limit+2*time.Second {
 		t.Errorf("took %v", d)
 	}

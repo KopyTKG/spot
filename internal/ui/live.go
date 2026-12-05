@@ -35,11 +35,11 @@ func fill(tmpl, id, key, value string) string {
 // runBounded is runCommand with a time limit; on expiry the whole process group
 // is killed. A command the check refused fails with why, as one that could
 // not start: the dialog stays and says so.
-func runBounded(check shell.Check, cmd string, env []string, dir string, limit time.Duration) (stdout, stderr string, status int) {
+func runBounded(check shell.Check, cmd string, env []string, dir string, limit time.Duration, inside ...string) (stdout, stderr string, status int) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	var so, se capture.Buffer
-	c, err := shell.Command(ctx, check, cmd, env, dir)
+	c, err := shell.Command(ctx, check, cmd, env, dir, inside...)
 	if err != nil {
 		return "", err.Error() + "\n", 127
 	}

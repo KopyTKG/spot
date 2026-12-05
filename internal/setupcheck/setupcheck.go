@@ -11,7 +11,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
@@ -19,22 +21,27 @@ import (
 )
 
 // What is checked of a setup when spot uses it (#56, F13): only what is about
-// to be read or run, each file against its own digest in the record. Nothing
-// else of the setup is read again.
+// to be read or run, each file against its own digest in the record of the
+// setup it lies in. Nothing else of a setup is read again.
 //
-//   - A config opens only when setup.toml, the config, every file it includes
-//     and its CSS are as approved, compared on the bytes that were parsed.
+//   - A config opens only when it, every file it includes and its CSS are as
+//     approved, each in the setup it lies in, compared on the bytes that were
+//     parsed; and with them that setup's setup.toml.
 //   - A command starts only when the program it names, if that lies in a
-//     covered folder, is as approved. What that program runs or reads in turn
-//     is not checked, nor is the moment between the check and the start.
+//     covered folder of any setup, is as approved. What that program runs or
+//     reads in turn is not checked, nor is the moment between the check and
+//     the start.
 //
-// A config with no setup.toml above it is in no setup and is not checked.
+// A file is in the setup of the nearest setup.toml above it, or of a folder
+// above it that was approved as a setup and has lost its setup.toml. A setup
+// with no approval, or one that does not count (F10), opens and runs nothing.
 // Nothing switches any of it off (F12, F20).
 
-// Check is the approval of the setup a config belongs to, as it was found when
-// the config was opened.
-type Check struct {
-	rec *approval.SetupRecord
+// Store is where the approvals of setups are: root's, for whoever runs spot,
+// found from no environment variable or file of theirs (F12, F20). A variable
+// so that a test can point it elsewhere.
+var Store = func() approval.Store {
+	return approval.Store{Records: filepath.Join(approval.RecordsRoot, strconv.Itoa(os.Getuid()))}
 }
 
 // maxFile is the largest file of a setup read, as for approving one.
@@ -45,9 +52,13 @@ type Refused struct {
 	Folder string // the setup
 	Word   string // what names it to spot configs
 	Why    string
+	Hint   string // what to do; "" is to look at what differs
 }
 
 func (e *Refused) Error() string {
+	if e.Hint != "" {
+		return e.Why + "; " + e.Hint
+	}
 	// spot configs takes the setup's folder, or anything in it.
 	return fmt.Sprintf("%s; `spot configs diff %s` shows why", e.Why, approval.Line(e.Folder))
 }
@@ -58,101 +69,167 @@ func Sum(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-func (c *Check) refuse(format string, args ...any) error {
-	x := &approval.Setup{Folder: c.rec.Folder, Hash: c.rec.Hash}
-	if len(x.Hash) < 8 {
-		x.Hash = Sum([]byte(x.Folder))
+// setup is one setup as the check found it: its approval, or why it has none
+// that counts.
+type setup struct {
+	folder string
+	rec    *approval.SetupRecord
+	err    error
+}
+
+func (x *setup) refuse(format string, args ...any) error {
+	w := &approval.Setup{Folder: x.folder, Hash: Sum([]byte(x.folder))}
+	if x.rec != nil && len(x.rec.Hash) >= 8 {
+		w.Hash = x.rec.Hash
 	}
-	return &Refused{Folder: c.rec.Folder, Word: x.Word(), Why: fmt.Sprintf("setup %s: ", approval.Line(c.rec.Folder)) + fmt.Sprintf(format, args...)}
+	return &Refused{Folder: x.folder, Word: w.Word(), Why: fmt.Sprintf("setup %s: ", approval.Line(x.folder)) + fmt.Sprintf(format, args...)}
 }
 
-// refuseSetup is a setup that cannot be checked at all.
-func refuseSetup(folder, format string, args ...any) error {
-	return (&Check{rec: &approval.SetupRecord{Folder: folder}}).refuse(format, args...)
+// Check holds what spot reads and runs to the approvals of the setups it lies
+// in. One is made for each config opened, and found setups are kept for as
+// long as it lives: the check of each command is then one file.
+type Check struct {
+	store  approval.Store
+	mu     sync.Mutex
+	in     map[string]string // folder: the setup it lies in, "" none
+	setups map[string]*setup // by folder
 }
 
-// Open finds the setup config belongs to, its approval in s, and checks its
-// setup.toml. nil, nil is a config in no setup. A setup with no approval, or
-// one that does not count (F10), opens nothing.
+// New is a check against the approvals in s.
+func New(s approval.Store) *Check {
+	return &Check{store: s, in: map[string]string{}, setups: map[string]*setup{}}
+}
+
+// Open is the check of the config at path, which the caller holds to it with
+// File once it is read. A config that is not a plain file (spot <(generate))
+// is in no setup; one that lies in a setup opens nothing.
 func Open(s approval.Store, config string) (*Check, error) {
-	if st, err := os.Stat(config); err != nil || !st.Mode().IsRegular() {
-		return nil, nil // no file (spot <(generate)): in no setup
+	c := New(s)
+	if st, err := os.Stat(config); err == nil && st.Mode().IsRegular() {
+		return c, nil
 	}
-	folder, err := approval.FindSetup(config)
+	// Where it is, by the folder it is in: it may be no file at all.
+	dir, err := filepath.EvalSymlinks(filepath.Dir(config))
 	if err != nil {
-		return nil, err
+		return c, nil // nothing to read there, nor to open
 	}
-	if folder == "" {
-		return nil, formerSetup(s, config)
-	}
-	r, err := s.SetupRecord(folder)
-	switch {
-	case err != nil:
-		return nil, refuseSetup(folder, "%v", err)
-	case r == nil:
-		return nil, refuseSetup(folder, "it has not been approved")
-	}
-	c := &Check{rec: r}
-	if err := c.folders(); err != nil {
-		return nil, err
-	}
-	b, err := readNoLink(filepath.Join(folder, approval.SetupFile))
-	if err != nil {
-		return nil, c.refuse("%s: %v", approval.SetupFile, err)
-	}
-	if err := c.File(filepath.Join(folder, approval.SetupFile), Sum(b)); err != nil {
-		return nil, err
+	if x := c.setupOf(filepath.Join(dir, filepath.Base(config))); x != nil {
+		return nil, x.refuse("%s is not a plain file", approval.Line(config))
 	}
 	return c, nil
 }
 
-// formerSetup refuses a config below a folder that was approved as a setup but
-// has no setup.toml now: removing it must not turn the check off (F12).
-func formerSetup(s approval.Store, config string) error {
-	real, err := filepath.EvalSymlinks(config)
-	if err != nil {
-		return nil
-	}
-	for dir := filepath.Dir(real); ; dir = filepath.Dir(dir) {
-		switch r, err := s.SetupRecord(dir); {
-		case err != nil:
-			return refuseSetup(dir, "%v", err)
-		case r != nil:
-			return refuseSetup(dir, "it was approved as a setup, and has no %s now", approval.SetupFile)
+// setupOf is the setup the real path p lies in, nil for none; its approval
+// read and its setup.toml compared with it the first time.
+func (c *Check) setupOf(p string) *setup {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var walked []string
+	folder := ""
+	for dir := filepath.Dir(p); ; dir = filepath.Dir(dir) {
+		if f, ok := c.in[dir]; ok {
+			folder = f
+			break
+		}
+		walked = append(walked, dir)
+		if x := c.found(dir); x != nil {
+			folder = dir
+			c.setups[dir] = x
+			break
 		}
 		if dir == filepath.Dir(dir) {
-			return nil
+			break
 		}
 	}
+	for _, d := range walked {
+		c.in[d] = folder
+	}
+	if folder == "" {
+		return nil
+	}
+	return c.setups[folder]
+}
+
+// found is the setup whose folder is dir, nil when dir is none.
+func (c *Check) found(dir string) *setup {
+	if x, ok := c.setups[dir]; ok {
+		return x
+	}
+	conf := filepath.Join(dir, approval.SetupFile)
+	st, err := os.Lstat(conf)
+	x := &setup{folder: dir}
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Taking setup.toml away does not take the check away (F12).
+		switch r, err := c.store.SetupRecord(dir); {
+		case err != nil:
+			x.err = x.refuse("%v", err)
+		case r != nil:
+			x.err = x.refuse("it was approved as a setup, and has no %s now", approval.SetupFile)
+		default:
+			return nil
+		}
+		return x
+	case err != nil:
+		x.err = x.refuse("%s: %v", approval.SetupFile, err)
+		return x
+	case !st.Mode().IsRegular():
+		x.err = x.refuse("%s is not a plain file", approval.Line(conf))
+		return x
+	}
+	r, err := c.store.SetupRecord(dir)
+	switch {
+	case err != nil:
+		x.err = x.refuse("%v", err)
+		return x
+	case r == nil:
+		// A stray setup.toml makes a setup too: said so, and how to undo it.
+		e := x.refuse("it has not been approved").(*Refused)
+		e.Hint = fmt.Sprintf("%s makes this a setup; approve it with `spot configs allow %s`, or remove that file if it is not one",
+			approval.Line(conf), approval.Line(dir))
+		x.err = e
+		return x
+	}
+	x.rec = r
+	b, err := readNoLink(conf)
+	if err != nil {
+		x.err = x.refuse("%s: %v", approval.SetupFile, err)
+	} else if err := x.compare(approval.SetupFile, Sum(b)); err != nil {
+		x.err = err
+	}
+	return x
 }
 
 // folders refuses a setup whose covered folder is now a link, or lies behind
 // one: what is in it would not be where the record says.
-func (c *Check) folders() error {
-	for _, cv := range c.rec.Covers {
-		p := filepath.Join(c.rec.Folder, cv)
+func (x *setup) folders() error {
+	for _, cv := range x.rec.Covers {
+		p := filepath.Join(x.folder, cv)
 		real, err := filepath.EvalSymlinks(p)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			continue // nothing in it to run
 		case err != nil || real != p:
-			return c.refuse("%s is no longer a folder of its own", approval.Line(cv))
+			return x.refuse("%s is no longer a folder of its own", approval.Line(cv))
 		}
 	}
 	return nil
 }
 
 // rel is where path lies in the setup, "" outside it.
-func (c *Check) rel(path string) string {
-	r, err := filepath.Rel(c.rec.Folder, path)
+func (x *setup) rel(path string) string {
+	r, err := filepath.Rel(x.folder, path)
 	if err != nil || !filepath.IsLocal(r) {
 		return ""
 	}
 	return r
 }
 
-func (c *Check) covered(rel string) bool {
-	for _, cv := range c.rec.Covers {
+func (x *setup) covered(rel string) bool {
+	if x.rec == nil {
+		return false
+	}
+	for _, cv := range x.rec.Covers {
 		if strings.HasPrefix(rel, cv+"/") {
 			return true
 		}
@@ -160,9 +237,36 @@ func (c *Check) covered(rel string) bool {
 	return false
 }
 
-// locate is the file path leads to, its folders and links followed. A link
-// met in a covered folder is refused: no record holds one, so it is not as
-// approved, wherever it leads. A path that leads nowhere gives "".
+func (x *setup) compare(rel, sum string) error {
+	want, ok := x.rec.Digests[rel]
+	switch {
+	case ok && want == sum:
+		return nil
+	case ok:
+		return x.refuse("%s has changed since it was approved", approval.Line(rel))
+	case x.covered(rel) || rel == approval.SetupFile:
+		return x.refuse("%s is new since it was approved", approval.Line(rel))
+	}
+	return x.refuse("%s is not in a folder setup.toml covers", approval.Line(rel))
+}
+
+// usable is the setup p lies in, and why nothing of it may be used; nil, nil
+// for none.
+func (c *Check) usable(p string) (*setup, error) {
+	x := c.setupOf(p)
+	switch {
+	case x == nil:
+		return nil, nil
+	case x.err != nil:
+		return x, x.err
+	}
+	return x, x.folders()
+}
+
+// locate is the file path leads to, its folders and links followed. Every
+// link on the way that lies in a setup must be usable, and none may lie in a
+// covered folder: no record holds one, so it is not as approved, wherever it
+// leads. A path that leads nowhere gives "".
 func (c *Check) locate(path string) (string, error) {
 	for range 40 {
 		// Not filepath.Dir, which cleans: a/../b is b only when a is no link.
@@ -182,8 +286,12 @@ func (c *Check) locate(path string) (string, error) {
 		if st.Mode()&fs.ModeSymlink == 0 {
 			return p, nil
 		}
-		if rel := c.rel(p); c.covered(rel) {
-			return "", c.refuse("%s is a link, which no covered folder may hold", approval.Line(rel))
+		x, err := c.usable(p)
+		if err != nil {
+			return "", err
+		}
+		if x != nil && x.covered(x.rel(p)) {
+			return "", x.refuse("%s is a link, which no covered folder may hold", approval.Line(x.rel(p)))
 		}
 		to, err := os.Readlink(p)
 		if err != nil {
@@ -198,39 +306,38 @@ func (c *Check) locate(path string) (string, error) {
 }
 
 // File checks a file spot has read to open a config: sum is the digest of the
-// bytes it parsed. Every file inside the setup must be in its record; one
-// outside it, such as a stylesheet named by its full path, is not checked.
+// bytes it parsed. A file in a setup must be in its record; one in no setup is
+// not checked.
 func (c *Check) File(path, sum string) error {
 	real, err := c.locate(path)
 	if err != nil || real == "" {
 		return err
 	}
-	rel := c.rel(real)
-	if rel == "" {
-		return nil
-	}
-	return c.compare(rel, sum)
-}
-
-func (c *Check) compare(rel, sum string) error {
-	want, ok := c.rec.Digests[rel]
-	switch {
-	case ok && want == sum:
-		return nil
-	case ok:
-		return c.refuse("%s has changed since it was approved", approval.Line(rel))
-	case c.covered(rel) || rel == approval.SetupFile:
-		return c.refuse("%s is new since it was approved", approval.Line(rel))
-	}
-	return c.refuse("%s is not in a folder setup.toml covers", approval.Line(rel))
-}
-
-// Command checks the program line starts, when it lies in a covered folder:
-// that one file is read and compared with its digest. A line that does not
-// start with a plain word, or names a program elsewhere, is not checked.
-func (c *Check) Command(line string, env []string, dir string) error {
-	if err := c.folders(); err != nil {
+	x, err := c.usable(real)
+	if x == nil || err != nil {
 		return err
+	}
+	return x.compare(x.rel(real), sum)
+}
+
+// Command checks the program line starts, when it lies in a covered folder of
+// a setup: that one file is read and compared with its digest. A line that
+// does not start with a plain word, or names a program in no setup or outside
+// the covered folders of an approved one, is not checked.
+func (c *Check) Command(line string, env []string, dir string) error {
+	// A covered folder swapped for a link would hide where a program lies.
+	c.mu.Lock()
+	var known []*setup
+	for _, x := range c.setups {
+		if x.err == nil {
+			known = append(known, x)
+		}
+	}
+	c.mu.Unlock()
+	for _, x := range known {
+		if err := x.folders(); err != nil {
+			return err
+		}
 	}
 	path, ok := shell.Program(line, env, dir)
 	if !ok {
@@ -240,15 +347,19 @@ func (c *Check) Command(line string, env []string, dir string) error {
 	if err != nil || real == "" {
 		return err
 	}
-	rel := c.rel(real)
-	if !c.covered(rel) {
+	x, err := c.usable(real)
+	if x == nil || err != nil {
+		return err
+	}
+	rel := x.rel(real)
+	if !x.covered(rel) {
 		return nil
 	}
 	b, err := readNoLink(real)
 	if err != nil {
-		return c.refuse("%s: %v", approval.Line(rel), err)
+		return x.refuse("%s: %v", approval.Line(rel), err)
 	}
-	return c.compare(rel, Sum(b))
+	return x.compare(rel, Sum(b))
 }
 
 // readNoLink reads a plain file of a setup, not through a link.

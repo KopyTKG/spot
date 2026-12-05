@@ -491,7 +491,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				return
 			}
 			cmd, runEnv := menuCommand(cfg, path, r, env, given)
-			start, err := launcher.Detached(cfg.Check, cmd, runEnv, dir)
+			start, err := launcher.Detached(cfg.Check, cmd, runEnv, dir, inside(r.entry)...)
 			if err != nil {
 				say(err.Error())
 				return
@@ -771,6 +771,15 @@ func (m *menu) here() (rows []menuRow, ready bool) {
 // iconOf is what WithoutIcon takes off a label.
 func iconOf(label string) string {
 	return label[:max(0, len(label)-len(config.WithoutIcon(label)))]
+}
+
+// inside is what the command menuCommand makes for e runs in turn: a
+// terminal's line, which is checked too (#56).
+func inside(e config.Entry) []string {
+	if e.Exec == "" && e.Terminal != "" {
+		return []string{e.Terminal}
+	}
+	return nil
 }
 
 // menuCommand is the shell command an entry runs, and its environment. Nothing

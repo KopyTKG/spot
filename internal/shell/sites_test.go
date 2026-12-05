@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -25,11 +26,20 @@ var started = map[string]int{
 	"internal/ui/command.go":         1, // wl-copy
 }
 
-// starts are the calls that start a program.
-var starts = map[string]bool{"exec.Command": true, "exec.CommandContext": true, "os.StartProcess": true, "syscall.Exec": true, "syscall.ForkExec": true}
+// starts are what starts a program, by import path and name: used in any way,
+// called or passed on.
+var starts = map[string]bool{
+	"os/exec.Command": true, "os/exec.CommandContext": true, "os.StartProcess": true,
+	"syscall.Exec": true, "syscall.ForkExec": true, "syscall.StartProcess": true,
+	"golang.org/x/sys/unix.Exec": true,
+}
+
+// shells are literals that name a shell, or ask one to run a line.
+var shells = map[string]bool{"sh": true, "-c": true, "/bin/sh": true, "/usr/bin/sh": true, "dash": true, "bash": true, "zsh": true, "fish": true}
 
 // Every command line of a config is started by Command, where the check of
-// its setup is: nothing else in spot starts a program but those listed above.
+// its setup is: nothing else in spot starts a program but those listed above,
+// however it names the package, and nothing builds an exec.Cmd of its own.
 func TestEveryCommandGoesThroughTheCheck(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -50,30 +60,16 @@ func TestEveryCommandGoesThroughTheCheck(t *testing.T) {
 		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		n, problems, err := startsIn(path, nil)
 		if err != nil {
 			return err
 		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			if x, ok := sel.X.(*ast.Ident); !ok || !starts[x.Name+"."+sel.Sel.Name] {
-				return true
-			}
-			found[rel]++
-			for _, a := range call.Args {
-				if lit, ok := a.(*ast.BasicLit); ok && (lit.Value == `"sh"` || lit.Value == `"-c"` || strings.Contains(lit.Value, "bash")) {
-					t.Errorf("%s starts a shell itself: it goes through shell.Command", rel)
-				}
-			}
-			return true
-		})
+		if n > 0 {
+			found[rel] = n
+		}
+		for _, p := range problems {
+			t.Errorf("%s %s", rel, p)
+		}
 		return nil
 	})
 	if err != nil {
@@ -87,6 +83,80 @@ func TestEveryCommandGoesThroughTheCheck(t *testing.T) {
 	for file, n := range started {
 		if found[file] != n {
 			t.Errorf("%s: %d known, %d found; correct the list", file, n, found[file])
+		}
+	}
+}
+
+// startsIn counts what starts a program in a file, and what must not be.
+func startsIn(path string, src any) (n int, problems []string, err error) {
+	f, err := parser.ParseFile(token.NewFileSet(), path, src, 0)
+	if err != nil {
+		return 0, nil, err
+	}
+	// What each name a file gives a package stands for.
+	pkgs := map[string]string{}
+	for _, imp := range f.Imports {
+		p, _ := strconv.Unquote(imp.Path.Value)
+		name := p[strings.LastIndex(p, "/")+1:]
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		pkgs[name] = p
+	}
+	what := func(e ast.Expr) string {
+		sel, ok := e.(*ast.SelectorExpr)
+		if !ok {
+			return ""
+		}
+		x, ok := sel.X.(*ast.Ident)
+		if !ok || pkgs[x.Name] == "" {
+			return ""
+		}
+		return pkgs[x.Name] + "." + sel.Sel.Name
+	}
+	ast.Inspect(f, func(node ast.Node) bool {
+		switch node := node.(type) {
+		case *ast.SelectorExpr:
+			if starts[what(node)] {
+				n++
+			}
+		case *ast.CompositeLit:
+			if what(node.Type) == "os/exec.Cmd" {
+				problems = append(problems, "makes an exec.Cmd of its own: a command goes through shell.Command")
+			}
+		case *ast.CallExpr:
+			if !starts[what(node.Fun)] {
+				return true
+			}
+			for _, a := range node.Args {
+				lit, ok := a.(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					continue
+				}
+				if s, _ := strconv.Unquote(lit.Value); shells[s] || shells[filepath.Base(s)] {
+					problems = append(problems, "starts a shell itself: it goes through shell.Command")
+				}
+			}
+		}
+		return true
+	})
+	return n, problems, nil
+}
+
+// The test above sees through what would hide a start from it.
+func TestStartsAreFoundHoweverWritten(t *testing.T) {
+	for src, want := range map[string]struct{ n, problems int }{
+		`package p; import x "os/exec"; func f() { x.Command("/bin/sh", "-c", "y") }`:     {1, 2},
+		`package p; import "os/exec"; var f = exec.CommandContext`:                        {1, 0},
+		`package p; import "os/exec"; var c = &exec.Cmd{Path: "/bin/zsh"}`:                {0, 1},
+		`package p; import "os/exec"; func f() { exec.Command("fish") }`:                  {1, 1},
+		`package p; import "os"; func f() { os.StartProcess("dash", nil, nil) }`:          {1, 1},
+		`package p; import u "golang.org/x/sys/unix"; func f() { u.Exec("x", nil, nil) }`: {1, 0},
+		`package p; import "strings"; func f() { strings.Count("sh", "-c") }`:             {0, 0},
+	} {
+		n, problems, err := startsIn("x.go", src)
+		if err != nil || n != want.n || len(problems) != want.problems {
+			t.Errorf("%s: %d starts, %q, %v", src, n, problems, err)
 		}
 	}
 }

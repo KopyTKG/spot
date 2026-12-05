@@ -6,6 +6,7 @@ package notify
 
 import (
 	"context"
+	"log"
 	"os"
 	"os/exec"
 	"strings"
@@ -13,6 +14,8 @@ import (
 	"time"
 	"unsafe"
 
+	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/setupcheck"
 	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
@@ -26,11 +29,25 @@ func IsTerminal(f *os.File) bool {
 	return errno == 0
 }
 
-// Failure sends a notification unless stderr is a terminal. command is the
-// `notify` key of daemon.toml: nil for notify-send, "" for off, otherwise a
-// shell command that finds the text in $SPOT_NOTIFY_TITLE and $SPOT_NOTIFY_BODY.
-// Not being able to notify is not an error: the message is on stderr already.
-func Failure(command *string, title, body string) {
+// Command is the `notify` key of daemon.toml: nil for notify-send, "" for
+// off, otherwise a shell command that finds the text in $SPOT_NOTIFY_TITLE and
+// $SPOT_NOTIFY_BODY. File and Sum are daemon.toml and the digest of what was
+// read of it: where it lies in a setup, the command runs only if the file and
+// the program it names are as approved (#56), else notify-send does.
+type Command struct {
+	Line      *string
+	File, Sum string
+}
+
+// Daemon is daemon.toml's.
+func Daemon() Command {
+	d := config.Daemon()
+	return Command{Line: d.Notify, File: d.File, Sum: d.Sum}
+}
+
+// Failure sends a notification unless stderr is a terminal. Not being able to
+// notify is not an error: the message is on stderr already.
+func Failure(command Command, title, body string) {
 	if os.Getenv(EnvOff) != "" || IsTerminal(os.Stderr) {
 		return
 	}
@@ -38,8 +55,8 @@ func Failure(command *string, title, body string) {
 }
 
 // Send notifies whatever stderr is: for the daemon, whose failures nobody is
-// looking at. command is the `notify` key of daemon.toml.
-func Send(command *string, title, body string) {
+// looking at.
+func Send(command Command, title, body string) {
 	if os.Getenv(EnvOff) != "" {
 		return
 	}
@@ -49,27 +66,41 @@ func Send(command *string, title, body string) {
 // A notification daemon that does not answer must not keep spot from exiting.
 const limit = 3 * time.Second
 
-func send(command *string, title, body string) {
+func send(command Command, title, body string) {
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	var c *exec.Cmd
-	switch {
-	case command == nil:
+	if line := command.Line; line != nil {
+		if strings.TrimSpace(*line) == "" {
+			return
+		}
+		var err error
+		if c, err = own(ctx, command, title, body); err != nil {
+			// What says a command was refused must not be one: notify-send
+			// says it instead.
+			log.Printf("notify: daemon.toml's notify command is not used: %v", err)
+			c = nil
+		}
+	}
+	if c == nil {
 		// "--": a title or message may start with a dash.
 		c = exec.CommandContext(ctx, "notify-send", "--app-name=spot", "--urgency=critical", "--",
 			title, escape(body))
-	case strings.TrimSpace(*command) == "":
-		return
-	default:
-		// daemon.toml's, run unchecked: it is no command of a config's, and
-		// it is what says that one was refused.
-		var err error
-		if c, err = shell.Command(ctx, nil, *command, append(os.Environ(), "SPOT_NOTIFY_TITLE="+title, "SPOT_NOTIFY_BODY="+body), ""); err != nil {
-			return
-		}
 	}
 	c.WaitDelay = time.Second
 	_ = c.Run()
+}
+
+// own is daemon.toml's notify command, when daemon.toml and the program the
+// command names are as approved, where they lie in a setup.
+func own(ctx context.Context, command Command, title, body string) (*exec.Cmd, error) {
+	check := setupcheck.New(setupcheck.Store())
+	if command.File != "" {
+		if err := check.File(command.File, command.Sum); err != nil {
+			return nil, err
+		}
+	}
+	return shell.Command(ctx, check, *command.Line, append(os.Environ(), "SPOT_NOTIFY_TITLE="+title, "SPOT_NOTIFY_BODY="+body), "")
 }
 
 // escape keeps the text as it is on its way to the screen: error messages quote

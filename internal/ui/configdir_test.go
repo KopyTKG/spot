@@ -18,3 +18,13 @@ func TestTerminalGetsTheConfigDir(t *testing.T) {
 		t.Errorf("%q %v from %s", out, err, cmd)
 	}
 }
+
+// A terminal entry's line is checked as well as the terminal (#56).
+func TestATerminalsLineIsCheckedToo(t *testing.T) {
+	if got := inside(config.Entry{Terminal: "bin/x", Hold: true}); len(got) != 1 || got[0] != "bin/x" {
+		t.Errorf("%q", got)
+	}
+	if got := inside(config.Entry{Exec: "bin/x"}); got != nil {
+		t.Errorf("exec: %q", got)
+	}
+}

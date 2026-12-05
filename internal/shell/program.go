@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"golang.org/x/sys/unix"
 )
 
 // What a line starts can be told only when it starts with a plain word: a
@@ -17,7 +19,7 @@ import (
 var builtin = map[string]bool{
 	"!": true, "{": true, "}": true, "case": true, "do": true, "done": true, "elif": true, "else": true,
 	"esac": true, "fi": true, "for": true, "if": true, "in": true, "then": true, "until": true, "while": true,
-	".": true, ":": true, "[": true, "alias": true, "bg": true, "break": true, "cd": true, "chdir": true,
+	".": true, ":": true, "[": true, "alias": true, "bg": true, "break": true, "cd": true,
 	"command": true, "continue": true, "echo": true, "eval": true, "exec": true, "exit": true, "export": true,
 	"false": true, "fc": true, "fg": true, "getopts": true, "hash": true, "jobs": true, "kill": true,
 	"local": true, "printf": true, "pwd": true, "read": true, "readonly": true, "return": true, "set": true,
@@ -196,7 +198,7 @@ func Program(line string, env []string, dir string) (path string, ok bool) {
 			d = filepath.Join(dir, d)
 		}
 		p := filepath.Join(d, w)
-		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && unix.Access(p, unix.X_OK) == nil {
 			return p, true
 		}
 	}

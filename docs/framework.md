@@ -198,19 +198,27 @@ covers = ["spot-config", "bin", "lib"]
 **Decided: check only what will run** (#56). The record keeps each file's SHA-256, so each is checked
 on its own and nothing else of the setup is read again:
 
-- **On open**, `setup.toml`, the config, its includes, its CSS and a `dialog =` config opened from
-  it are each compared with their digest, on the bytes `spot` parsed. No record, a record that does
-  not count (F10), a file that differs, or a file inside the setup the record does not hold: the
-  config does not open, and a notification names the setup and `spot configs diff`.
+- **A file is in the setup** of the nearest `setup.toml` above it, or of a folder above it that was
+  approved as a setup and has lost its `setup.toml` (taking it away does not turn the check off).
+  A setup with no record, or a record that does not count (F10), opens and runs nothing; a stray
+  `setup.toml` is named in the refusal, to approve or remove.
+- **On open**, the config, its includes, its CSS and a `dialog =` config opened from it are each
+  compared with their digest in the setup they lie in, on the bytes `spot` parsed, with that setup's
+  `setup.toml`. A file inside a setup the record does not hold, or a config there that is no plain
+  file: the config does not open, and a notification names the setup and `spot configs diff`.
 - **Before a command**, every place `spot` starts one goes through one function (`internal/shell`;
   a test keeps it so). The command's first word, if it is a plain one, is resolved as `sh` would
-  (path, `$SPOT_CONFIG_DIR`, `$HOME`, `~`, the `PATH` the command gets, links). If it lands in a
-  covered folder, that file alone is hashed and compared; a covered file with no digest is new and
-  refused, and so is a link in a covered folder or a covered folder that became a link. A refused
-  command does not run, a notification says so, and the dialog stays open.
+  (path, `$SPOT_CONFIG_DIR`, `$HOME`, `~`, the `PATH` the command gets, links); so is a line it
+  wraps (a menu entry's `terminal`, an app's `Exec` in a launch template). If it lands in a covered
+  folder of **any** setup, whatever config names it, that file alone is hashed and compared with that
+  setup's record (F13); a covered file with no digest is new and refused, and so is a link in a
+  covered folder or a covered folder that became a link. A refused command does not run, a
+  notification says so once for each reason, and the dialog stays open.
+- **daemon.toml's `notify` command** runs only if daemon.toml and its program are as approved, where
+  they lie in a setup; else `notify-send` says it.
 - **Not covered:** a first word that is not plain (`VAR=x cmd`, `exec cmd`, `(cmd)`), a program
-  outside the covered folders, and a config with no `setup.toml` above it, unless a folder above it
-  was approved as a setup: taking `setup.toml` away does not turn the check off.
+  outside the covered folders, a program behind a wrapper of its own, and the files of a config in no
+  setup (its commands' programs are still checked where they lie in one).
 - **Said at approval and here:** only the file a command names is checked, when it starts. What it
   runs or sources itself is not, nor is the moment between the check and the start, nor a keybinding
   or bar that starts a covered script.

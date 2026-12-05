@@ -313,34 +313,45 @@ Type the setup folder's name to approve it.
 
 ### When its configs run
 
-A config with a `setup.toml` in a folder above it belongs to that setup, and is used only as it was
-approved ([the design](framework.md#fingerprints-for-configs-and-scripts)).
+A file belongs to the setup of the nearest `setup.toml` above it (links followed:
+`~/.config/spot` may lead into a cloned setup), and is used only as that setup was approved
+([the design](framework.md#fingerprints-for-configs-and-scripts)).
 
-- **When it opens**, `setup.toml`, the config, every file it includes and its CSS must each be as
-  approved, compared on what `spot` read. A `dialog = "…"` config is checked the same way when it is
-  opened. If one is not, the dialog does not open, and a notification names the setup;
-  `spot configs diff <setup>` shows why. A setup with no approval opens nothing.
-- **Before each command it runs** (`exec`, `run`, `default_run`, `state`, `on_change`, `preview`,
-  sources, actions, menu entries, Back), the program the command names is found as `sh` would find
-  it: its first word, with `$SPOT_CONFIG_DIR`, `$HOME` or `~` put in, against the command's folder or
-  on its `PATH`, links followed. If that file lies in a covered folder, that one file must be as
-  approved; one that is new is not. A command that is refused does not run: a notification says
-  why, the dialog stays open and says it too.
+- **When a config opens**, it, every file it includes and its CSS must each be as approved in the
+  setup they lie in, and so must that setup's `setup.toml`; compared on what `spot` read. A
+  `dialog = "…"` config is checked the same way when it is opened. If one is not, the dialog does
+  not open, and a notification names the setup; `spot configs diff <setup>` shows why. A setup with
+  no approval opens nothing, and a config in a setup that is no plain file (a pipe) does not open.
+- **Before each command** (`exec`, `run`, `default_run`, `state`, `on_change`, `preview`, sources,
+  actions, menu entries and their `terminal` lines, Back, apps launched through a template), the
+  program the command names is found as `sh` would find it: its first word, with
+  `$SPOT_CONFIG_DIR`, `$HOME` or `~` put in, against the command's folder or on its `PATH`, links
+  followed. If that file lies in a covered folder of **any** setup, that one file must be as that
+  setup approved it; one that is new is not. This holds for a config in no setup too, and for one in
+  another setup. A program in a setup with no approval does not run at all. A command that is
+  refused does not run: a notification says why (once for each reason), and the dialog stays open
+  and says it too.
 - A first word is followed only when it is a plain one: `bin/x`, `"$SPOT_CONFIG_DIR/quick.sh"`,
   `'/opt/my tools/x'`. Anything else (`VAR=1 x`, `exec x`, `(x)`, `x"y"`, `$(…)`) is not followed,
   and a program outside the covered folders is not checked: both run as before.
-- A config with no `setup.toml` above it is in no setup: it opens, and runs its commands, unchecked,
-  as before. A folder that was approved as a setup and has lost its `setup.toml` opens nothing.
+- A config with no `setup.toml` above it is in no setup: it opens as before, and only the programs
+  its commands name are checked, where they lie in a setup. A folder that was approved as a setup
+  and has lost its `setup.toml` still counts as one: nothing in it opens or runs.
+- A `setup.toml` makes a setup wherever it is. One that was left above your configs by mistake keeps
+  them from opening: the notification names it, to approve with `spot configs allow <folder>` or to
+  remove.
+- `daemon.toml`'s `notify` command, where `daemon.toml` lies in a setup, is used only when that file
+  and the program the command names are as approved; else `notify-send` says what there is to say.
 
 What is not checked:
 
 - Only the file a command names, when it starts. What that script runs or sources itself (`lib/`,
   other `bin/` scripts) is not checked then, nor is the moment between the check and the start.
+- A program run through a wrapper of its own (`uwsm-app -- x`) is the wrapper's: the script behind
+  it is not checked.
 - A keybinding, a bar or a shell that starts a covered script runs it, changed or not.
 
 Nothing turns the check off: no option, variable or key in a config.
-- A program run through a wrapper (`uwsm-app -- x`) is the wrapper's: the script behind it is not
-  checked.
 
 ## Opening another dialog
 

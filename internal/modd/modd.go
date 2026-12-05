@@ -137,7 +137,7 @@ func New(store approval.Store, host, runtime string) (*Manager, error) {
 		if err != nil {
 			conf.Notify = nil
 		}
-		go notify.Send(conf.Notify, title, body)
+		go notify.Send(notify.Command{Line: conf.Notify, File: conf.NotifyFile, Sum: conf.NotifySum}, title, body)
 	}
 	return m, nil
 }

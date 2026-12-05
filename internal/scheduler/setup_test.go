@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/notify"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"gitlab.com/KopyTKG/spot/internal/setupcheck"
 )
 
 // setupFiles is a setup whose config includes items, has a stylesheet and
@@ -45,9 +47,9 @@ func approvedSetup(t *testing.T) (dir string, store approval.Store) {
 	if err := store.ApproveSetup(x); err != nil {
 		t.Fatal(err)
 	}
-	old := Setups
-	Setups = func() approval.Store { return store }
-	t.Cleanup(func() { Setups = old })
+	old := setupcheck.Store
+	setupcheck.Store = func() approval.Store { return store }
+	t.Cleanup(func() { setupcheck.Store = old })
 	return dir, store
 }
 
@@ -115,5 +117,47 @@ func TestADialogOpenedFromAnotherIsChecked(t *testing.T) {
 	os.WriteFile(dir+"/spot-config/other.toml", []byte("[[items]]\ntype='field'\nid='f'\n"), 0o600)
 	if _, err := Child(ChildRequest(j, "other.toml"), nil); err == nil || !strings.Contains(err.Error(), "other.toml is new") {
 		t.Errorf("%v", err)
+	}
+}
+
+// A refusal is said once, however many lines it comes from: a source's
+// query is part of its line.
+func TestARefusalIsSaidOnce(t *testing.T) {
+	dir, _ := approvedSetup(t)
+	j, err := openMenu(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(dir+"/bin/rows", []byte("#!/bin/sh\necho two\n"), 0o700)
+	s := j.Cfg.Check.(*setupCheck)
+	for i := range 100 {
+		if err := s.Command(`"$SPOT_CONFIG_DIR/../bin/rows" `+strconv.Itoa(i), j.Env, j.Dir); err == nil {
+			t.Fatal("ran")
+		}
+	}
+	if len(s.told) != 1 {
+		t.Errorf("said %d times", len(s.told))
+	}
+}
+
+// A config in no setup that runs a covered script is held to that script's
+// setup all the same (F13).
+func TestAConfigInNoSetupRunsNoChangedScript(t *testing.T) {
+	dir, _ := approvedSetup(t)
+	other := t.TempDir()
+	os.WriteFile(other+"/d.toml", []byte("[[items]]\ntype='list'\nid='l'\nrun='"+dir+"/bin/rows'\n"), 0o600)
+	open := func() *Job {
+		j, err := BuildJob(protocol.Request{Config: other + "/d.toml", Env: os.Environ(), Dir: other}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+	if got := open().Cfg.Items[0].Options; !slices.Equal(got, []string{"one"}) {
+		t.Errorf("approved: %q", got)
+	}
+	os.WriteFile(dir+"/bin/rows", []byte("#!/bin/sh\necho two\n"), 0o700)
+	if it := open().Cfg.Items[0]; len(it.Options) != 0 || !strings.Contains(it.Note, "bin/rows has changed") {
+		t.Errorf("changed: %q %q", it.Options, it.Note)
 	}
 }

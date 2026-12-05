@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
@@ -57,7 +58,19 @@ func approvedSetup(t *testing.T) (home, string) {
 	return h, dir
 }
 
-func (h home) CheckSetup(config string) (*Check, error) { return Open(h.Store, config) }
+// CheckSetup opens config as BuildJob does: the check, then the config itself.
+func (h home) CheckSetup(config string) (*Check, error) {
+	c, err := Open(h.Store, config)
+	if err != nil {
+		return nil, err
+	}
+	if b, err := os.ReadFile(config); err == nil {
+		if err := c.File(config, Sum(b)); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+}
 
 func (h home) check(config string) *Check {
 	h.t.Helper()
@@ -74,7 +87,7 @@ func refusedFor(t *testing.T, err error, want string) {
 	if !errors.As(err, &r) {
 		t.Fatalf("not refused: %v", err)
 	}
-	if !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "spot configs diff /") {
+	if !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "`spot configs ") {
 		t.Errorf("%q does not say %q, and how to see why", err, want)
 	}
 }
@@ -159,10 +172,10 @@ func TestARecordThatIsNotRootsCountsForNothing(t *testing.T) {
 func TestAConfigInNoSetupIsNotChecked(t *testing.T) {
 	h := newHome(t)
 	h.write("plain/menu.toml", "")
-	if c, err := h.CheckSetup(h.Home + "/plain/menu.toml"); c != nil || err != nil {
+	if c, err := h.CheckSetup(h.Home + "/plain/menu.toml"); c == nil || err != nil {
 		t.Errorf("%v %v", c, err)
 	}
-	if c, err := h.CheckSetup("/dev/null"); c != nil || err != nil {
+	if c, err := h.CheckSetup("/dev/null"); c == nil || err != nil {
 		t.Errorf("not a file: %v %v", c, err)
 	}
 }
@@ -235,4 +248,49 @@ func TestALinkDoesNotGetAroundTheCheck(t *testing.T) {
 	if err := c.Command(filepath.Join(h.Home, "up/other"), nil, "/"); err != nil {
 		t.Error(err)
 	}
+}
+
+// A covered program is checked against the setup it lies in, whatever config
+// names it: one in no setup, or in another (F13).
+func TestAProgramIsCheckedInItsOwnSetup(t *testing.T) {
+	h, dir := approvedSetup(t)
+	h.write("plain/menu.toml", "")
+	h.write("other/setup.toml", "covers = ['bin']\n")
+	h.write("other/bin/x", "#!/bin/sh\n")
+	x, err := h.ReadSetup(h.Home + "/other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.ApproveSetup(x); err != nil {
+		t.Fatal(err)
+	}
+	configs := []string{h.Home + "/plain/menu.toml", h.Home + "/other/bin/x"}
+	for _, config := range configs {
+		if err := h.check(config).Command(dir+"/bin/hello", nil, "/"); err != nil {
+			t.Errorf("from %s: %v", config, err)
+		}
+	}
+	h.write("setup/bin/hello", "#!/bin/sh\nchanged\n")
+	for _, config := range configs {
+		refusedFor(t, h.check(config).Command(dir+"/bin/hello", nil, "/"), "bin/hello has changed")
+	}
+	// A program in a setup with no approval does not run either, and it is
+	// said what made it one.
+	h.write("stray/setup.toml", "covers = ['bin']\n")
+	h.write("stray/bin/y", "#!/bin/sh\n")
+	err = h.check(configs[0]).Command(h.Home+"/stray/bin/y", nil, "/")
+	refusedFor(t, err, "stray/setup.toml makes this a setup; approve it with `spot configs allow "+h.Home+"/stray`")
+	// Nor one below a folder approved as a setup that lost its setup.toml.
+	os.Remove(h.Home + "/other/setup.toml")
+	refusedFor(t, h.check(configs[0]).Command(h.Home+"/other/bin/x", nil, "/"), "has no setup.toml now")
+}
+
+// What is in a setup and no plain file is not read as a config of no setup.
+func TestAConfigThatIsNoFileInASetupOpensNothing(t *testing.T) {
+	h, dir := approvedSetup(t)
+	if err := syscall.Mkfifo(dir+"/spot-config/pipe.toml", 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Open(h.Store, dir+"/spot-config/pipe.toml")
+	refusedFor(t, err, "pipe.toml is not a plain file")
 }

@@ -96,7 +96,7 @@ func dialOwn(sock string) (net.Conn, error) {
 func untrusted(err error) error {
 	msg := fmt.Sprintf("not using the daemon socket: %v", err)
 	fmt.Fprintf(os.Stderr, "spot: %s\n", msg)
-	notify.Failure(config.Daemon().Notify, "spot: the daemon socket cannot be trusted", msg)
+	notify.Failure(notify.Daemon(), "spot: the daemon socket cannot be trusted", msg)
 	return err
 }
 

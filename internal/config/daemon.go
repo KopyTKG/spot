@@ -2,6 +2,8 @@ package config
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -24,6 +26,17 @@ type DaemonConfig struct {
 	Grace  *int    `toml:"grace"`                 // ms the surface waits for a follow-up dialog (default graceMs)
 	Chain  *int    `toml:"chain"`                 // ms an answered --chain dialog stays up (default chainMs)
 	Notify *string `toml:"notify" spot:"command"` // command reporting a failure nobody would see; "" = off (default notify-send)
+
+	// Where it was read, and the SHA-256 of what was: its notify command runs
+	// only if that file is as approved, where it lies in a setup (#56).
+	File string `toml:"-"`
+	Sum  string `toml:"-"`
+}
+
+// fileSum is the digest of what was read of a file, as a setup's record keeps it.
+func fileSum(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:])
 }
 
 // daemonConfigPath is where daemon.toml is looked for.
@@ -98,6 +111,7 @@ func loadDaemonConfig() *DaemonConfig {
 		fmt.Fprintf(os.Stderr, "spot: %s: %v (using daemon defaults)\n", path, err)
 		return &DaemonConfig{}
 	}
+	c.File, c.Sum = path, fileSum(data)
 	return c
 }
 
@@ -195,6 +209,8 @@ type Mods struct {
 	Enabled  []string
 	Settings map[string]map[string]any
 	Notify   *string // daemon.toml's notify command; nil is notify-send, "" off
+
+	NotifyFile, NotifySum string // daemon.toml, and the digest of what was read
 }
 
 // ModsConfig reads mods.toml from the spot configuration in dir, and from no
@@ -205,7 +221,7 @@ func ModsConfig(dir string) (Mods, error) {
 	// there is for the daemon to say.
 	if data, err := os.ReadFile(filepath.Join(dir, "daemon.toml")); err == nil {
 		if c, err := parseDaemonConfig(data, dir); err == nil {
-			m.Notify = c.Notify
+			m.Notify, m.NotifyFile, m.NotifySum = c.Notify, filepath.Join(dir, "daemon.toml"), fileSum(data)
 		}
 	}
 	f, err := modsconf.Read(dir)

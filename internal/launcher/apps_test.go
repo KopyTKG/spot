@@ -154,6 +154,16 @@ func TestBuildLaunch(t *testing.T) {
 	if s := buildLaunch(e, cfg, "/h", target{}); s.cmd != "firefox --new-window --profile firefox" {
 		t.Errorf("override: %q", s.cmd)
 	}
+	// What a template wraps is checked too, as the program it names (#56).
+	if s := buildLaunch(term, cfg, "/h", target{}); !reflect.DeepEqual(s.inside, []string{"htop"}) {
+		t.Errorf("inside: %q", s.inside)
+	}
+	if s := buildLaunch(term, nil, "/h", target{}); s.cmd != "xdg-terminal-exec htop" || !reflect.DeepEqual(s.inside, []string{"htop"}) {
+		t.Errorf("inside a terminal: %q %q", s.cmd, s.inside)
+	}
+	if s := buildLaunch(e, nil, "/h", target{}); s.inside != nil {
+		t.Errorf("nothing wrapped: %q", s.inside)
+	}
 }
 
 func TestVisibleApp(t *testing.T) {

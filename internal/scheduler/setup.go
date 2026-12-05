@@ -3,12 +3,8 @@ package scheduler
 import (
 	"errors"
 	"log"
-	"os"
-	"path/filepath"
-	"strconv"
 	"sync"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/notify"
 	"gitlab.com/KopyTKG/spot/internal/setupcheck"
@@ -18,20 +14,14 @@ import (
 // maxStyle is the largest stylesheet read.
 const maxStyle = 4 << 20
 
-// Setups is where the approvals of setups are: root's, for whoever runs spot,
-// found from no environment variable or file of theirs (F12, F20). A variable
-// so that a test build can point it elsewhere.
-var Setups = func() approval.Store {
-	return approval.Store{Records: filepath.Join(approval.RecordsRoot, strconv.Itoa(os.Getuid()))}
-}
-
 // checkSetup holds the files read to open the config at path against the
-// approval of its setup: setup.toml, the config, what it includes and its
+// approvals of the setups they lie in: the config, what it includes and its
 // stylesheet, on the bytes that were parsed. What it gives checks each command
-// of the config before it starts; nil for a config in no setup.
+// of the config before it starts, wherever the config is: the program a
+// command names may lie in a setup when the config does not (F13).
 func checkSetup(path string, data []byte, cfg *config.Config, css, style string) (shell.Check, error) {
-	c, err := setupcheck.Open(Setups(), path)
-	if err != nil || c == nil {
+	c, err := setupcheck.Open(setupcheck.Store(), path)
+	if err != nil {
 		return nil, err
 	}
 	if err := c.File(path, setupcheck.Sum(data)); err != nil {
@@ -50,12 +40,17 @@ func checkSetup(path string, data []byte, cfg *config.Config, css, style string)
 	return &setupCheck{c: c, told: map[string]bool{}}, nil
 }
 
+// maxTold is how many refusals of one dialog are each said: past it, they
+// are only logged.
+const maxTold = 32
+
 // setupCheck is the check of one opened config's commands. Each refusal is
-// said once by a notification: a source runs on every key.
+// said once by a notification: a source runs on every key, each time with
+// another line, and is refused for the same reason.
 type setupCheck struct {
 	c    *setupcheck.Check
 	mu   sync.Mutex
-	told map[string]bool
+	told map[string]bool // by what was refused and why
 }
 
 func (s *setupCheck) Command(line string, env []string, dir string) error {
@@ -63,13 +58,16 @@ func (s *setupCheck) Command(line string, env []string, dir string) error {
 	if err == nil {
 		return nil
 	}
+	why := err.Error()
 	s.mu.Lock()
-	first := !s.told[line]
-	s.told[line] = true
-	s.mu.Unlock()
+	first := !s.told[why] && len(s.told) < maxTold
 	if first {
-		log.Printf("not run: %v", err)
-		go notify.Send(config.Daemon().Notify, "spot: a command was not run", err.Error())
+		s.told[why] = true
+	}
+	s.mu.Unlock()
+	log.Printf("not run: %v", err)
+	if first {
+		go notify.Send(notify.Daemon(), "spot: a command was not run", why)
 	}
 	return err
 }
@@ -79,6 +77,6 @@ func (s *setupCheck) Command(line string, env []string, dir string) error {
 func tellRefused(err error) {
 	var r *setupcheck.Refused
 	if errors.As(err, &r) {
-		go notify.Send(config.Daemon().Notify, "spot: a dialog did not open", err.Error())
+		go notify.Send(notify.Daemon(), "spot: a dialog did not open", err.Error())
 	}
 }

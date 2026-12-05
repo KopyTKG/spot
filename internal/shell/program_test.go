@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -106,4 +107,45 @@ func TestARefusedLineMakesNoCommand(t *testing.T) {
 	if err != nil || c.Dir != "/" || c.Env[0] != "A=1" || c.Args[0] != "sh" || c.Args[2] != "true" {
 		t.Fatalf("%v %v", c, err)
 	}
+}
+
+// chdir is a program to sh, and what may not be run by whoever runs spot is
+// passed over, as sh passes it over.
+func TestProgramIsWhatShWouldRun(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(dir+"/chdir", []byte("#!/bin/sh\n"), 0o755)
+	os.MkdirAll(dir+"/a", 0o755)
+	os.MkdirAll(dir+"/b", 0o755)
+	os.WriteFile(dir+"/a/x", []byte("#!/bin/sh\n"), 0o611) // others may run it, not its owner
+	os.WriteFile(dir+"/b/x", []byte("#!/bin/sh\n"), 0o700)
+	env := []string{"PATH=" + dir + "/a:" + dir + "/b:" + dir}
+	if got, ok := Program("chdir /", env, "/"); !ok || got != dir+"/chdir" {
+		t.Errorf("chdir: %q %v", got, ok)
+	}
+	if os.Getuid() != 0 {
+		if got, ok := Program("x", env, "/"); !ok || got != dir+"/b/x" {
+			t.Errorf("x: %q %v", got, ok)
+		}
+	}
+}
+
+// What a line runs inside it is checked as the line is.
+func TestTheLinesInsideAreCheckedToo(t *testing.T) {
+	var seen string
+	c, err := Command(nil, refuseAll{&seen}, "xdg-terminal-exec sh -c 'bin/x'", nil, "/", "bin/x")
+	if c != nil || !IsRefused(err) {
+		t.Fatalf("%v %v", c, err)
+	}
+	var lines []string
+	c, err = Command(nil, record{&lines}, "wrap", nil, "/", "one", "two")
+	if c == nil || err != nil || strings.Join(lines, ",") != "wrap,one,two" {
+		t.Errorf("%q %v", lines, err)
+	}
+}
+
+type record struct{ lines *[]string }
+
+func (r record) Command(line string, env []string, dir string) error {
+	*r.lines = append(*r.lines, line)
+	return nil
 }

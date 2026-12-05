@@ -33,10 +33,16 @@ func IsRefused(err error) bool {
 // Command is `sh -c line` with env and dir, once check has let it start. ctx
 // may be nil for a command with no end set. The check is made here, when the
 // command is made, and not when it is started: callers start it at once.
-func Command(ctx context.Context, check Check, line string, env []string, dir string) (*exec.Cmd, error) {
+//
+// inside are the lines of a config that line wraps and runs in turn, such as
+// a terminal's `sh -c '…'` or an app's Exec in a launch template: each is
+// checked as well, as the program they name is not line's first word.
+func Command(ctx context.Context, check Check, line string, env []string, dir string, inside ...string) (*exec.Cmd, error) {
 	if check != nil {
-		if err := check.Command(line, env, dir); err != nil {
-			return nil, &Refused{Line: line, Err: err}
+		for _, l := range append([]string{line}, inside...) {
+			if err := check.Command(l, env, dir); err != nil {
+				return nil, &Refused{Line: l, Err: err}
+			}
 		}
 	}
 	var c *exec.Cmd

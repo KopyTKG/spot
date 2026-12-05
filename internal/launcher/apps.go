@@ -367,9 +367,10 @@ func (e *AppEntry) resolvedExec(t target) string {
 // launchSpec is what to run for an entry: the command line, the working
 // directory ("" = the caller's) and extra environment.
 type launchSpec struct {
-	cmd string
-	dir string
-	env []string
+	cmd    string
+	dir    string
+	env    []string
+	inside []string // the entry's own Exec, when cmd wraps it in a template
 }
 
 // buildLaunch applies the [apps.launch] templates and a per-app override.
@@ -410,14 +411,18 @@ func buildLaunch(e *AppEntry, c *config.AppsConfig, home string, t target) launc
 		env = append(env, k+"="+v)
 	}
 	sort.Strings(env)
-	return launchSpec{cmd: cmd, dir: dir, env: env}
+	spec := launchSpec{cmd: cmd, dir: dir, env: env}
+	if own := e.resolvedExec(t); cmd != own {
+		spec.inside = []string{own}
+	}
+	return spec
 }
 
 // SpawnDetached starts a launched app in its own session with no stdio, so it
 // outlives the dialog (and the daemon) and never receives its signals. An
 // error is a command its setup's check refused (#56): nothing started.
-func SpawnDetached(check shell.Check, cmd string, env []string, dir string) error {
-	start, err := Detached(check, cmd, env, dir)
+func SpawnDetached(check shell.Check, cmd string, env []string, dir string, inside ...string) error {
+	start, err := Detached(check, cmd, env, dir, inside...)
 	if err == nil {
 		start()
 	}
@@ -426,8 +431,9 @@ func SpawnDetached(check shell.Check, cmd string, env []string, dir string) erro
 
 // Detached is SpawnDetached in two steps: the check now, the start when the
 // caller is ready, which it is at once (a dialog closes first).
-func Detached(check shell.Check, cmd string, env []string, dir string) (start func(), err error) {
-	c, err := shell.Command(nil, check, cmd, env, dir)
+// inside are lines cmd wraps, checked too (see shell.Command).
+func Detached(check shell.Check, cmd string, env []string, dir string, inside ...string) (start func(), err error) {
+	c, err := shell.Command(nil, check, cmd, env, dir, inside...)
 	if err != nil {
 		return nil, err
 	}
@@ -814,7 +820,7 @@ func (r *Results) Launch(check shell.Check, e *AppEntry, callerEnv []string, cal
 	if dir == "" {
 		dir = callerDir
 	}
-	if err := SpawnDetached(check, spec.cmd, env, dir); err != nil {
+	if err := SpawnDetached(check, spec.cmd, env, dir, spec.inside...); err != nil {
 		return err
 	}
 	if r.Cfg.UsesFrecency() {

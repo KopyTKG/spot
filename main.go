@@ -82,7 +82,7 @@ func failDialog(cfgPath, format string, args ...any) {
 }
 
 func report(cfgPath, msg string) {
-	notify.Failure(config.Daemon().Notify, "spot: "+filepath.Base(cfgPath)+" did not open", msg)
+	notify.Failure(notify.Daemon(), "spot: "+filepath.Base(cfgPath)+" did not open", msg)
 }
 
 func usageError(format string, args ...any) {
