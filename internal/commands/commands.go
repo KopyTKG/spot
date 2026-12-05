@@ -28,11 +28,28 @@ type Command struct {
 	Line  string
 }
 
+// Action is one built-in action a config names (#36), and where: a key
+// marked `spot:"action"`, a table of do and its arguments. It is not a
+// command: it starts no program, and what it may do is spot's own, checked
+// when the config opens and again when it is done. Approving a setup approves
+// what its menus do, so the review lists these too, apart.
+type Action struct {
+	File  string // the config, by its path inside the setup
+	Where string // the key, as written: "page.main.entry[2].action"
+	Do    string // its name: "hyprland.look.gaps"
+	Args  string // its arguments, as TOML writes them: "toggle = [[5, 10], [0, 0]]"
+}
+
 // In is every command in v, a config as read, in the order of its keys.
 func In(v any) []Command {
-	var out []Command
-	walk(reflect.ValueOf(v), "", &out)
-	return out
+	var f found
+	walk(reflect.ValueOf(v), "", &f)
+	return f.commands
+}
+
+type found struct {
+	commands []Command
+	actions  []Action
 }
 
 func key(f reflect.StructField) string {
@@ -50,7 +67,7 @@ func join(at, k string) string {
 	return at + "." + k
 }
 
-func walk(v reflect.Value, at string, out *[]Command) {
+func walk(v reflect.Value, at string, out *found) {
 	switch v.Kind() {
 	case reflect.Pointer, reflect.Interface:
 		if !v.IsNil() {
@@ -69,7 +86,16 @@ func walk(v reflect.Value, at string, out *[]Command) {
 					fv = fv.Elem()
 				}
 				if fv.Kind() == reflect.String && strings.TrimSpace(fv.String()) != "" {
-					*out = append(*out, Command{Where: join(at, key(f)), Line: fv.String()})
+					out.commands = append(out.commands, Command{Where: join(at, key(f)), Line: fv.String()})
+				}
+				continue
+			}
+			if f.Tag.Get("spot") == "action" {
+				for fv.Kind() == reflect.Pointer && !fv.IsNil() {
+					fv = fv.Elem()
+				}
+				if fv.Kind() == reflect.Map && !fv.IsNil() {
+					out.actions = append(out.actions, action(join(at, key(f)), fv))
 				}
 				continue
 			}
@@ -95,21 +121,86 @@ func walk(v reflect.Value, at string, out *[]Command) {
 // FromFile is every command of one TOML file of a setup, read as what its name
 // says: daemon.toml is the daemon's, any other a dialog, menu or include.
 func FromFile(rel string, b []byte) ([]Command, error) {
+	cs, _, err := Read(rel, b)
+	return cs, err
+}
+
+// Read is FromFile, with the actions the file names too.
+func Read(rel string, b []byte) ([]Command, []Action, error) {
 	if err := shallow(b, maxDepth); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var v any = &config.Config{}
 	if filepath.Base(rel) == "daemon.toml" {
 		v = &config.DaemonConfig{}
 	}
 	if err := toml.Unmarshal(b, v); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := In(v)
-	for i := range out {
-		out[i].File = rel
+	var f found
+	walk(reflect.ValueOf(v), "", &f)
+	for i := range f.commands {
+		f.commands[i].File = rel
 	}
-	return out, nil
+	for i := range f.actions {
+		f.actions[i].File = rel
+	}
+	return f.commands, f.actions, nil
+}
+
+// action is the action of the table m, at where.
+func action(where string, m reflect.Value) Action {
+	a := Action{Where: where}
+	var args []string
+	ks := m.MapKeys()
+	sort.Slice(ks, func(i, j int) bool { return fmt.Sprint(ks[i]) < fmt.Sprint(ks[j]) })
+	for _, k := range ks {
+		name, v := fmt.Sprint(k), m.MapIndex(k).Interface()
+		if s, ok := v.(string); ok && name == "do" {
+			a.Do = s
+			continue
+		}
+		args = append(args, tomlKey(name)+" = "+tomlValue(v))
+	}
+	a.Args = strings.Join(args, ", ")
+	return a
+}
+
+// tomlKey is a key as TOML writes it: bare where it can be.
+func tomlKey(k string) string {
+	if k != "" && strings.IndexFunc(k, func(r rune) bool {
+		return !(r < 0x80 && (unicode.IsLetter(r) || unicode.IsDigit(r)) || r == '_' || r == '-')
+	}) < 0 {
+		return k
+	}
+	return fmt.Sprintf("%q", k)
+}
+
+// tomlValue is a value near enough as TOML writes it: lists in brackets, text
+// quoted, tables in braces with their keys in order.
+func tomlValue(v any) string {
+	switch x := v.(type) {
+	case string:
+		return fmt.Sprintf("%q", x)
+	case []any:
+		parts := make([]string, len(x))
+		for i, e := range x {
+			parts[i] = tomlValue(e)
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	case map[string]any:
+		ks := make([]string, 0, len(x))
+		for k := range x {
+			ks = append(ks, k)
+		}
+		sort.Strings(ks)
+		parts := make([]string, len(ks))
+		for i, k := range ks {
+			parts[i] = tomlKey(k) + " = " + tomlValue(x[k])
+		}
+		return "{ " + strings.Join(parts, ", ") + " }"
+	}
+	return fmt.Sprint(v)
 }
 
 // Kind is how far an approval of the setup reaches into what a command starts.

@@ -165,3 +165,38 @@ func TestDeepTOMLIsRefusedBeforeParsing(t *testing.T) {
 		t.Errorf("brackets in strings and comments counted: %v", err)
 	}
 }
+
+// An action is no command: it is found on its own, with its arguments as
+// written, and nothing in it is taken for a command line (#36).
+func TestActionsAreFoundApartFromCommands(t *testing.T) {
+	cs, as, err := Read("spot-config/menu.toml", []byte(`
+[[items]]
+type = "button"
+label = "b"
+action = { do = "notify.send", text = "hi \"there\"" }
+[[page.main.entry]]
+label = "Gaps"
+action = { do = "hyprland.look.gaps", toggle = [[5, 10], [0, 0]] }
+[[page.main.entry]]
+label = "run"
+exec = "entry-exec"
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cs) != 1 || cs[0].Line != "entry-exec" {
+		t.Errorf("commands: %+v", cs)
+	}
+	want := []Action{
+		{File: "spot-config/menu.toml", Where: "items[1].action", Do: "notify.send", Args: `text = "hi \"there\""`},
+		{File: "spot-config/menu.toml", Where: "page.main.entry[1].action", Do: "hyprland.look.gaps", Args: "toggle = [[5, 10], [0, 0]]"},
+	}
+	if len(as) != len(want) {
+		t.Fatalf("actions: %+v", as)
+	}
+	for i := range want {
+		if as[i] != want[i] {
+			t.Errorf("got  %+v\nwant %+v", as[i], want[i])
+		}
+	}
+}

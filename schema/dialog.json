@@ -173,6 +173,20 @@
     "Entry": {
       "additionalProperties": false,
       "properties": {
+        "action": {
+          "additionalProperties": {},
+          "description": "Close the menu and do a built-in action: { do = \"<kind>.<action>\", <its arguments> }. Written as an action, not as a command line; the actions are in docs/modding.md.",
+          "properties": {
+            "do": {
+              "description": "The action, as <kind>.<action>: \"hyprland.look.gaps\".",
+              "type": "string"
+            }
+          },
+          "required": [
+            "do"
+          ],
+          "type": "object"
+        },
         "actions": {
           "description": "Name of a set in [actions], instead of the page's.",
           "type": "string"
@@ -252,6 +266,20 @@
     "Item": {
       "additionalProperties": false,
       "properties": {
+        "action": {
+          "additionalProperties": {},
+          "description": "button: a built-in action it does instead of exec or call: { do = \"<kind>.<action>\", <its arguments> }. Written as an action, not as a command line; the actions are in docs/modding.md.",
+          "properties": {
+            "do": {
+              "description": "The action, as <kind>.<action>: \"hyprland.look.gaps\".",
+              "type": "string"
+            }
+          },
+          "required": [
+            "do"
+          ],
+          "type": "object"
+        },
         "actions": {
           "description": "Name of a set in [actions], for a right click or the Menu key.",
           "type": "string"

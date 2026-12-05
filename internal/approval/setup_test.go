@@ -334,6 +334,36 @@ func TestEveryConfigOfASetupIsListedWhateverItsName(t *testing.T) {
 	}
 }
 
+// The review lists the actions a setup's menus do, apart from its commands:
+// approving the setup approves them. Their values are the file's bytes, so a
+// changed value is a changed setup (#36).
+func TestTheReviewListsActions(t *testing.T) {
+	h, dir := newSetup(t)
+	h.write("setup/spot-config/menu.toml", "[[page.main.entry]]\nlabel = \"Gaps\"\naction = { do = \"hyprland.look.gaps\", toggle = [[5, 10], [0, 0]] }\n")
+	x, err := h.ReadSetup(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(x.Commands) != 0 || len(x.Actions) != 1 {
+		t.Fatalf("commands %+v, actions %+v", x.Commands, x.Actions)
+	}
+	var b bytes.Buffer
+	WriteSetupCommands(&b, x)
+	for _, want := range []string{"ACTIONS its configs do (1)", "spot-config/menu.toml  page.main.entry[1].action", "hyprland.look.gaps  toggle = [[5, 10], [0, 0]]"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("no %q in\n%s", want, b.String())
+		}
+	}
+	h.write("setup/spot-config/menu.toml", "[[page.main.entry]]\nlabel = \"Gaps\"\naction = { do = \"hyprland.look.gaps\", toggle = [[5, 10], [0, 1]] }\n")
+	y, err := h.ReadSetup(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if y.Hash == x.Hash {
+		t.Error("a changed action's value left the setup as it was")
+	}
+}
+
 // A covered script started through a wrapper is listed with the wrapper and
 // where it leads (#65).
 func TestTheReviewShowsTheProgramBehindAWrapper(t *testing.T) {

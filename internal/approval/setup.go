@@ -47,6 +47,9 @@ type Setup struct {
 	// not be read for it. Found from the files above, not part of the hash.
 	Commands []Found
 	Unread   map[string]string
+	// The built-in actions its configs name (#36): no commands, but what its
+	// menus do, approved with it.
+	Actions []commands.Action
 }
 
 // Found is one command of a setup's configs and where it leads.
@@ -253,7 +256,7 @@ func (x *Setup) findCommands(home string) {
 		if !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
 			continue
 		}
-		cs, err := commands.FromFile(f, b)
+		cs, as, err := commands.Read(f, b)
 		if err != nil {
 			// Scripts and styles are no TOML; a .toml that is not read is said.
 			if filepath.Ext(f) == ".toml" {
@@ -264,6 +267,7 @@ func (x *Setup) findCommands(home string) {
 		for _, c := range cs {
 			x.Commands = append(x.Commands, Found{c, at.Classify(f, c.Line)})
 		}
+		x.Actions = append(x.Actions, as...)
 	}
 }
 
@@ -514,6 +518,16 @@ func writeCommands(w io.Writer, x *Setup) {
 				target = "  -> " + Line(c.Path)
 			}
 			fmt.Fprintf(w, "    %s  %s%s\n      %s\n", Line(c.File), Line(c.Where), target, Line(c.Line))
+		}
+	}
+	if len(x.Actions) > 0 {
+		fmt.Fprintf(w, "\nACTIONS its configs do (%d): spot's own built-in actions, no commands; approving\nthe setup approves them, with these values\n", len(x.Actions))
+		for _, a := range x.Actions {
+			args := ""
+			if a.Args != "" {
+				args = "  " + Line(a.Args)
+			}
+			fmt.Fprintf(w, "  %s  %s\n    %s%s\n", Line(a.File), Line(a.Where), Line(a.Do), args)
 		}
 	}
 	for _, f := range keys(x.Unread) {

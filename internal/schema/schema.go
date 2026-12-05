@@ -57,7 +57,15 @@ func key(f reflect.StructField) string {
 	return name
 }
 
+var actionCall = reflect.TypeOf(config.ActionCall{})
+
 func (g *generator) value(t reflect.Type) object {
+	if t == actionCall {
+		// do names the action; the rest are its arguments, which differ by
+		// action (docs/modding.md) and are checked when the config opens.
+		return object{"type": "object", "required": []any{"do"}, "additionalProperties": object{},
+			"properties": object{"do": object{"type": "string", "description": "The action, as <kind>.<action>: \"hyprland.look.gaps\"."}}}
+	}
 	switch t.Kind() {
 	case reflect.Pointer:
 		return g.value(t.Elem())

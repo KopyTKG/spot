@@ -31,8 +31,19 @@ func (it *Item) validateLive() error {
 			return fail("labels must be as many as options")
 		}
 	case "button":
-		if it.Exec == "" && it.Call == "" || it.Label == "" {
-			return fail("a button needs a label and exec or call")
+		n := 0
+		for _, a := range []bool{it.Exec != "", it.Call != "", it.Action != nil} {
+			if a {
+				n++
+			}
+		}
+		if n != 1 || it.Label == "" {
+			return fail("a button needs a label and exactly one of exec, call and action")
+		}
+		if it.Action != nil {
+			if err := it.Action.check(); err != nil {
+				return fail("%v", err)
+			}
 		}
 	}
 	if it.Check && (it.Type != "list" && it.Type != "apps" || it.Multi || it.Switches || it.Collapsible) {
@@ -99,8 +110,8 @@ func (it *Item) validateLive() error {
 	if it.Look != "" && it.Type != "switch" {
 		return fail("look only applies to a switch")
 	}
-	if it.Type != "button" && (it.Exec != "" || it.Close) {
-		return fail("exec and close only apply to a button")
+	if it.Type != "button" && (it.Exec != "" || it.Close || it.Action != nil) {
+		return fail("exec, action and close only apply to a button")
 	}
 	if it.Timeout < 0 {
 		return fail("timeout must not be negative")

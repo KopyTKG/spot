@@ -32,15 +32,31 @@ func TestEveryCommandKeyIsMarked(t *testing.T) {
 	notCommands := map[string]bool{
 		"Item.preview_type": true, "Item.close": true, "Item.timeout": true, "Item.allow_leading_dash": true,
 		"Config.sources": true, "AppsConfig.override": true, "SourceConfig.timeout": true, "Entry.back": true,
+		// An action is written as an action, not as a command line (#36):
+		// the review lists it apart, from spot:"action".
+		"Item.action": true, "Entry.action": true,
 	}
 	marked := map[string]bool{}
+	actionCall := reflect.TypeOf(config.ActionCall{})
+	actions := 0
 	for _, typ := range types {
 		for i := range typ.NumField() {
 			f := typ.Field(i)
+			id := typ.Name() + "." + key(f)
+			// Every action is marked as one, so that the review lists it, and
+			// none is marked a command.
+			if (f.Type == actionCall) != (f.Tag.Get("spot") == "action") {
+				t.Errorf("%s: an action, and only an action, is marked spot:\"action\"", id)
+			}
+			if f.Type == actionCall {
+				actions++
+				if !notCommands[id] {
+					t.Errorf("%s is an action: say it is not a command", id)
+				}
+			}
 			if f.Tag.Get("spot") != "command" {
 				continue
 			}
-			id := typ.Name() + "." + key(f)
 			marked[id] = true
 			ft := f.Type
 			if ft.Kind() == reflect.Pointer {
@@ -50,6 +66,9 @@ func TestEveryCommandKeyIsMarked(t *testing.T) {
 				t.Errorf("%s is marked a command but is not text", id)
 			}
 		}
+	}
+	if actions == 0 {
+		t.Error("no key of a config is an action: the check above looked at nothing")
 	}
 	// Keys named as commands are, wherever they are text.
 	names := map[string]bool{"exec": true, "terminal": true, "run": true, "state": true, "on_change": true, "preview": true, "default_run": true, "activate": true, "command": true, "notify": true}

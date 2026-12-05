@@ -491,6 +491,29 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 					say, func() { end(result{submitted: true, then: thenDialog}) })
 				return
 			}
+			if r.entry.Action != nil {
+				// A built-in action, done here as a mod's request is: the menu
+				// waits, and what refuses or fails is said in it.
+				d.busy = true
+				root.SetSensitive(false)
+				go func(a config.ActionCall) {
+					err := doAction(a)
+					coreglib.IdleAdd(func() {
+						d.busy = false
+						root.SetSensitive(true)
+						if d.done {
+							return
+						}
+						if err != nil {
+							say(err.Error())
+							search.GrabFocus()
+							return
+						}
+						end(result{submitted: true, then: thenNothing})
+					})
+				}(r.entry.Action)
+				return
+			}
 			cmd, runEnv := menuCommand(cfg, path, r, env, given)
 			start, err := launcher.Detached(cfg.Check, cmd, runEnv, dir, inside(r.entry)...)
 			if err != nil {
