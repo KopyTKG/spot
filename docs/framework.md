@@ -226,8 +226,9 @@ on its own and nothing else of the setup is read again:
 - **daemon.toml's `notify` command** runs only if daemon.toml and its program are as approved, where
   they lie in a setup; else `notify-send` says it.
 - **Not covered:** a first word that is not plain (`VAR=x cmd`, `exec cmd`, `(cmd)`), a program
-  outside the covered folders, a program behind a wrapper of its own, and the files of a config in no
-  setup (its commands' programs are still checked where they lie in one).
+  outside the covered folders, a program behind a wrapper other than the few spot follows
+  (`uwsm-app --`, `setsid`, `systemd-run --user`, `env`, `xdg-terminal-exec`; see toml.md), and the
+  files of a config in no setup (its commands' programs are still checked where they lie in one).
 - **Said at approval and here:** only the file a command names is checked, when it starts. What it
   runs or sources itself is not, nor is the moment between the check and the start, nor a keybinding
   or bar that starts a covered script.

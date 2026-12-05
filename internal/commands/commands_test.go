@@ -58,6 +58,21 @@ func TestWhereACommandLeads(t *testing.T) {
 		"bin/tool":                  {Kind: NotCovered, Word: "bin/tool"},
 		"[ -x a ] && tool":          {Kind: Unchecked, Word: "["},
 		dir + "/bin/not-there-yet":  {Kind: Covered, Word: dir + "/bin/not-there-yet", Path: "bin/not-there-yet"},
+
+		// Behind the wrappers spot follows, the program they start (#65).
+		"uwsm-app -- tool yazi":               {Kind: ByName, Via: "uwsm-app --", Word: "tool", Path: "bin/tool"},
+		"setsid -f $SPOT_CONFIG_DIR/quick.sh": {Kind: Covered, Via: "setsid -f", Word: "$SPOT_CONFIG_DIR/quick.sh", Path: "spot-config/quick.sh"},
+		"uwsm-app -s b -- setsid -f tool":     {Kind: ByName, Via: "uwsm-app -s b -- setsid -f", Word: "tool", Path: "bin/tool"},
+		"systemd-run --user --scope -q -- ls": {Kind: NotCovered, Via: "systemd-run --user --scope -q --", Word: "ls"},
+		"env A=1 ~/.config/spot/quick.sh":     {Kind: Covered, Via: "env A=1", Word: "~/.config/spot/quick.sh", Path: "spot-config/quick.sh"},
+		"xdg-terminal-exec tool":              {Kind: ByName, Via: "xdg-terminal-exec", Word: "tool", Path: "bin/tool"},
+		"uwsm-app -T -- tool":                 {Kind: Unchecked, Word: "uwsm-app"},
+		"uwsm-app -- setsid -x tool":          {Kind: Unchecked, Word: "setsid"},
+		"uwsm-app -- tool.desktop":            {Kind: Unchecked, Word: "uwsm-app"},
+		"uwsm-app -- tool; rm x":              {Kind: Unchecked, Via: "uwsm-app --", Word: "tool;"},
+		"nohup tool":                          {Kind: NotCovered, Word: "nohup"},
+		`sh -c "tool"`:                        {Kind: NotCovered, Word: "sh"},
+		"setsid -f '" + dir + "/bin/tool' x":  {Kind: Covered, Via: "setsid -f", Word: dir + "/bin/tool", Path: "bin/tool"},
 	} {
 		if got := s.Classify("spot-config/menu.toml", line); got != want {
 			t.Errorf("%q: %+v, want %+v", line, got, want)

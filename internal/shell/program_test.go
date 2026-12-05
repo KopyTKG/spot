@@ -90,6 +90,39 @@ func TestProgramIsFoundAsTheShellWould(t *testing.T) {
 	}
 }
 
+// Behind a wrapper spot follows, the program is what it starts; the wrapper
+// is a program as well (#65).
+func TestTheProgramBehindAWrapper(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"bin/tool", "bin/setsid", "bin/uwsm-app"} {
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755)
+		os.WriteFile(filepath.Join(dir, f), []byte("#!/bin/sh\n"), 0o755)
+	}
+	env := []string{"PATH=" + dir + "/bin", "HOME=" + dir}
+	tool, setsid, uwsm := dir+"/bin/tool", dir+"/bin/setsid", dir+"/bin/uwsm-app"
+	for line, want := range map[string][]string{
+		"tool":                             {tool},
+		"setsid -f tool x":                 {setsid, tool},
+		"uwsm-app -- setsid -f ~/bin/tool": {uwsm, setsid, tool},
+		"uwsm-app -T -- tool":              {uwsm},
+		"setsid -f missing":                {setsid},
+		"env tool":                         {tool}, // env is not on this PATH
+	} {
+		if got := Programs(line, env, dir); strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Errorf("%q: %q, want %q", line, got, want)
+		}
+	}
+	if got, ok := Program("uwsm-app -- tool", env, dir); !ok || got != tool {
+		t.Errorf("Program: %q %v", got, ok)
+	}
+	if got, ok := Program("uwsm-app -T -- tool", env, dir); ok {
+		t.Errorf("Program of a line not followed: %q", got)
+	}
+	if got, ok := FirstWord(`setsid -f "$HOME/my x" a`); !ok || got != "$HOME/my x" {
+		t.Errorf("FirstWord: %q %v", got, ok)
+	}
+}
+
 type refuseAll struct{ seen *string }
 
 func (r refuseAll) Command(line string, env []string, dir string) error {

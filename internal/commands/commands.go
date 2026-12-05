@@ -18,6 +18,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/wrap"
 )
 
 // Command is one command of a config, and where it is written.
@@ -125,32 +126,52 @@ func (k Kind) String() string {
 	return [...]string{"covered", "covered where PATH finds it", "not covered", "not checked"}[k]
 }
 
-// Where a command's first word leads.
+// Where a command's program leads.
 type Target struct {
 	Kind Kind
-	Word string // the first word, as written
+	Via  string // the wrappers before the program, as written: "uwsm-app --"; "" none
+	Word string // the program's word, as written
 	Path string // the file, inside the setup, where Covered or ByName
 }
 
 // FirstWord is the program a shell line starts, where the line begins with a
-// plain word: no assignment before it, nothing the shell would expand or
-// group. ok is false otherwise.
+// plain word, or with wrappers whose words spot follows (internal/wrap) and
+// then a plain word: no assignment before it, nothing the shell would expand
+// or group. ok is false otherwise.
 func FirstWord(line string) (word string, ok bool) {
-	word, ok = firstWord(line)
+	word, _, _, ok = program(line)
+	return word, ok
+}
+
+// program is FirstWord, with the wrappers before it and the line from it on.
+func program(line string) (word, via, from string, ok bool) {
+	ws, at, ok := wrap.Unwrap(line)
 	if !ok {
-		return word, false
+		// The wrapper whose words are not followed.
+		w := line[ws[len(ws)-1]:]
+		if i := strings.IndexAny(w, " \t"); i >= 0 {
+			w = w[:i]
+		}
+		return w, "", "", false
+	}
+	if len(ws) > 0 {
+		via = strings.TrimRight(line[ws[0]:at], " \t")
+	}
+	from = line[at:]
+	if word, ok = firstWord(from); !ok {
+		return word, via, from, false
 	}
 	// A line that starts more than its first program is not that program's:
 	// what follows ; && | or a newline, or what $( ) and backticks run, are
 	// not checked, so the line is not either.
 	if strings.ContainsAny(line, ";&|`\n\r") || strings.Contains(line, "$(") || strings.Contains(line, "<(") || strings.Contains(line, ">(") {
-		return word, false
+		return word, via, from, false
 	}
 	// The shell's own words run what follows them, or change what runs.
 	if shellWords[word] {
-		return word, false
+		return word, via, from, false
 	}
-	return word, true
+	return word, via, from, true
 }
 
 // shellWords are the shell's reserved words and builtins: never a program
@@ -248,11 +269,18 @@ func (s Setup) inside(path string) string {
 // Classify says where the command line of a config, at configRel inside the
 // setup, leads. Links are followed with the rights of whoever calls it.
 func (s Setup) Classify(configRel, line string) Target {
-	word, ok := FirstWord(line)
+	word, via, from, ok := program(line)
 	if !ok {
-		return Target{Kind: Unchecked, Word: word}
+		return Target{Kind: Unchecked, Via: via, Word: word}
 	}
-	quoted := strings.HasPrefix(strings.TrimLeft(line, " \t"), `"`)
+	t := s.classify(configRel, word, strings.HasPrefix(strings.TrimLeft(from, " \t"), `"`))
+	t.Via = via
+	return t
+}
+
+// classify is where a program's word leads; quoted is whether it was in
+// double quotes.
+func (s Setup) classify(configRel, word string, quoted bool) Target {
 	// Unquoted, a variable holding a space, tab or pattern is split or
 	// expanded by the shell into something else.
 	odd := func(v string) bool { return !quoted && strings.ContainsAny(v, " \t\n*?[") }

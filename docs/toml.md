@@ -336,6 +336,24 @@ A file belongs to the setup of the nearest `setup.toml` above it (links followed
 - A first word is followed only when it is a plain one: `bin/x`, `"$SPOT_CONFIG_DIR/quick.sh"`,
   `'/opt/my tools/x'`. Anything else (`VAR=1 x`, `exec x`, `(x)`, `x"y"`, `$(…)`) is not followed,
   and a program outside the covered folders is not checked: both run as before.
+- Behind these wrappers, and only these, the program is the word after the wrapper's options, and it
+  is checked as a first word would be (the wrapper is checked too, as a program of its own); up to
+  three deep, as in `uwsm-app -- setsid -f x`:
+  - `uwsm-app [-s slice] [-t scope|service] [-a name] [-u unit] [-d text] [-p Property=value] [-S out|err|both] -- x`,
+    not a Desktop Entry (`x.desktop`);
+  - `setsid [-f] [-w] [-c] [--] x` (or `--fork`, `--wait`, `--ctty`);
+  - `systemd-run --user [--scope] [-q] [-G] [-d] [-u unit] [-p Property=value] [--description=text] [--slice=slice] [-E NAME[=value]] [--] x`;
+  - `env [-i] [NAME=value …] x`, with `-i` only when `x` is a path;
+  - `xdg-terminal-exec [--] x`.
+
+  A property (`-p`) is one that does not change where or how the program is found (`Type`,
+  `ExitType`, `CollectMode`, `StandardOutput`, `StandardError`, `KillMode`, `KillSignal`,
+  `TimeoutStopSec`, `SendSIGHUP`, `Description`, `CPUWeight`, `CPUQuota`, `IOWeight`, `MemoryHigh`,
+  `MemoryMax`, `TasksMax`, `Nice`); `PATH` is never set. The wrapper's own words must be plain (no
+  quotes, `$` or patterns), and `x` a name or a full path, not one from the current folder (`bin/x`).
+  An option not listed, or anything else, makes the line not checked: spot never guesses where the
+  program is. No other wrapper is followed (`sh -c`, `bash -c`, `exec`, `nohup`, `timeout`, `sudo`,
+  `doas`, `pkexec`, `flatpak` …), and the list is not set in a config or anywhere else.
 - A config with no `setup.toml` above it is in no setup: it opens as before, and only the programs
   its commands name are checked, where they lie in a setup. A folder that was approved as a setup
   and has lost its `setup.toml` still counts as one: nothing in it opens or runs.
@@ -349,8 +367,8 @@ What is not checked:
 
 - Only the file a command names, when it starts. What that script runs or sources itself (`lib/`,
   other `bin/` scripts) is not checked then, nor is the moment between the check and the start.
-- A program run through a wrapper of its own (`uwsm-app -- x`) is the wrapper's: the script behind
-  it is not checked.
+- A program run through any wrapper but those listed above (`nohup x`, `sh -c 'x'`) is the
+  wrapper's: the script behind it is not checked.
 - A keybinding, a bar or a shell that starts a covered script runs it, changed or not.
 
 Nothing turns the check off: no option, variable or key in a config.

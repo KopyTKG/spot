@@ -7,6 +7,8 @@ import (
 	"unicode"
 
 	"golang.org/x/sys/unix"
+
+	"gitlab.com/KopyTKG/spot/internal/wrap"
 )
 
 // What a line starts can be told only when it starts with a plain word: a
@@ -41,9 +43,23 @@ const defaultPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bi
 //
 // It ends where the line or the first command does. The one definition of a
 // plain first word: kept in this function so that it can be shared.
+//
+// Behind a wrapper whose words spot follows (internal/wrap: uwsm-app --,
+// setsid, systemd-run --user, env, xdg-terminal-exec) it is the plain word of
+// the program the wrapper starts; ok is false where the wrapper's words are not
+// followed.
 func FirstWord(line string) (string, bool) {
 	w, _, ok := firstWord(line)
 	return w, ok
+}
+
+// firstWord is FirstWord, and whether the word was quoted.
+func firstWord(line string) (w string, quoted, ok bool) {
+	_, at, ok := wrap.Unwrap(line)
+	if !ok {
+		return "", false, false
+	}
+	return plainWord(line[at:])
 }
 
 // pathRune is what a plain word holds besides letters and digits.
@@ -54,9 +70,9 @@ func pathRune(r rune) bool {
 // ends is where an unquoted word ends.
 const ends = " \t\n;&|<>)"
 
-// firstWord is FirstWord, and whether the word was quoted: a quoted value is
+// plainWord is the plain word line starts with, and whether it was quoted: a quoted value is
 // not split, nor matched against files.
-func firstWord(line string) (w string, quoted, ok bool) {
+func plainWord(line string) (w string, quoted, ok bool) {
 	line = strings.TrimLeft(line, " \t\n")
 	if q := line[:min(1, len(line))]; q == `"` || q == "'" {
 		end := strings.Index(line[1:], q)
@@ -149,11 +165,41 @@ func lookup(env []string, name string) (string, bool) {
 // for on the PATH of env. Links are not followed, nor is the path cleaned. ok
 // is false where the line does not start with a plain word, or names no file
 // that is there.
+//
+// Behind wrappers it is the program they start, as FirstWord says.
 func Program(line string, env []string, dir string) (path string, ok bool) {
 	w, quoted, ok := firstWord(line)
 	if !ok {
 		return "", false
 	}
+	return resolve(w, quoted, env, dir)
+}
+
+// Programs is every file line starts by its words: each wrapper it starts
+// with, then the program behind them, as Program finds it. What cannot be
+// told, or names no file, is left out.
+func Programs(line string, env []string, dir string) []string {
+	ws, at, ok := wrap.Unwrap(line)
+	var out []string
+	for _, i := range ws {
+		if w, quoted, good := plainWord(line[i:]); good {
+			if p, found := resolve(w, quoted, env, dir); found {
+				out = append(out, p)
+			}
+		}
+	}
+	if ok {
+		if w, quoted, good := plainWord(line[at:]); good {
+			if p, found := resolve(w, quoted, env, dir); found {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+// resolve is the file the plain word w names, as sh finds it.
+func resolve(w string, quoted bool, env []string, dir string) (string, bool) {
 	switch {
 	case strings.HasPrefix(w, "$"):
 		name, rest, _ := variable(w)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"gitlab.com/KopyTKG/spot/internal/shell"
+	"gitlab.com/KopyTKG/spot/internal/wrap"
 )
 
 // What approval shows as a plain program, the check before a command takes
@@ -26,8 +27,17 @@ func TestApprovalAndTheCheckAgreeOnTheProgram(t *testing.T) {
 			lines = append(lines, c.Line)
 		}
 	}
-	parts := []string{"a", "tool", "/bin/x", "~/", "$HOME/", "$SPOT_CONFIG_DIR/", `"`, "'", " ", "\t", ";", "|", "&", "$(", ")", "`", "\\", "=", "*", "{", "}", "#", "!", "\n", "x y", "${HOME}/", "-", ".", "/"}
-	for i := range 200000 {
+	// The same behind the wrappers spot follows (#65), one or more deep.
+	wrappers := []string{"uwsm-app -- ", "uwsm-app -s b -t scope -- ", "setsid -f ", "setsid -fw -- ", "systemd-run --user --scope -q -- ",
+		"systemd-run --user -p Type=exec -u x ", "env ", "env -i ", "env A=1 B= ", "xdg-terminal-exec ", "xdg-terminal-exec -- "}
+	for _, l := range append([]string(nil), lines...) {
+		for _, w := range wrappers {
+			lines = append(lines, w+l, "uwsm-app -- "+w+l, w+"setsid -f "+w+l)
+		}
+	}
+	parts := []string{"a", "tool", "/bin/x", "~/", "$HOME/", "$SPOT_CONFIG_DIR/", `"`, "'", " ", "\t", ";", "|", "&", "$(", ")", "`", "\\", "=", "*", "{", "}", "#", "!", "\n", "x y", "${HOME}/", "-", ".", "/",
+		"uwsm-app ", "setsid ", "systemd-run ", "env ", "xdg-terminal-exec ", "-- ", "-f ", "--user ", "-p ", "Type=exec ", "A=1 ", "-i ", "-s "}
+	for i := range 300000 {
 		r := rand.New(rand.NewSource(int64(i)))
 		var b strings.Builder
 		for range 1 + r.Intn(6) {
@@ -35,14 +45,21 @@ func TestApprovalAndTheCheckAgreeOnTheProgram(t *testing.T) {
 		}
 		lines = append(lines, b.String())
 	}
+	wrapped := 0
 	for _, line := range lines {
 		word, ok := FirstWord(line)
 		if !ok {
 			continue
 		}
+		if ws, _, _ := wrap.Unwrap(line); len(ws) > 0 {
+			wrapped++
+		}
 		got, sok := shell.FirstWord(line)
 		if !sok || got != word {
 			t.Errorf("%q: approval shows %q as the program, the check takes %q (%v)", line, word, got, sok)
 		}
+	}
+	if wrapped < 100 {
+		t.Errorf("only %d lines followed through a wrapper", wrapped)
 	}
 }

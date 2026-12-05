@@ -389,7 +389,9 @@ func (c *Check) File(path, sum string) error {
 // Command checks the program line starts, when it lies in a covered folder of
 // a setup: that one file is read and compared with its digest. A line that
 // does not start with a plain word, or names a program in no setup or outside
-// the covered folders of an approved one, is not checked.
+// the covered folders of an approved one, is not checked. Behind wrappers
+// spot follows (internal/wrap), the program they start is checked, and each
+// wrapper as well.
 func (c *Check) Command(line string, env []string, dir string) error {
 	// A covered folder swapped for a link would hide where a program lies.
 	c.mu.Lock()
@@ -405,10 +407,19 @@ func (c *Check) Command(line string, env []string, dir string) error {
 			return err
 		}
 	}
-	path, ok := shell.Program(line, env, dir)
-	if !ok {
-		return nil
+	// Behind a wrapper spot follows (uwsm-app -- x), the program it starts;
+	// and the wrapper itself, as any first word.
+	for _, path := range shell.Programs(line, env, dir) {
+		if err := c.program(path); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// program checks the file at path, a command's program, where it lies in a
+// covered folder of a setup.
+func (c *Check) program(path string) error {
 	real, err := c.locate(path)
 	if err != nil || real == "" {
 		return err

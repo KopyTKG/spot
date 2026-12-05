@@ -497,7 +497,7 @@ func writeCommands(w io.Writer, x *Setup) {
 		}
 		switch k {
 		case commands.Unchecked:
-			fmt.Fprintf(w, "\n  NOT CHECKED (%d): not a plain program first, so spot cannot tell what starts\n", len(rows))
+			fmt.Fprintf(w, "\n  NOT CHECKED (%d): not a plain program first, nor behind a wrapper spot follows,\n  so spot cannot tell what starts\n", len(rows))
 		case commands.NotCovered:
 			fmt.Fprintf(w, "\n  NOT COVERED (%d): programs outside the covered folders; system programs are\n  the package manager's business\n", len(rows))
 		case commands.Covered:
@@ -507,7 +507,10 @@ func writeCommands(w io.Writer, x *Setup) {
 		}
 		for _, c := range rows {
 			target := ""
-			if c.Path != "" {
+			switch {
+			case c.Path != "" && c.Via != "":
+				target = "  " + Line(c.Via+" "+c.Word) + " -> " + Line(c.Path)
+			case c.Path != "":
 				target = "  -> " + Line(c.Path)
 			}
 			fmt.Fprintf(w, "    %s  %s%s\n      %s\n", Line(c.File), Line(c.Where), target, Line(c.Line))

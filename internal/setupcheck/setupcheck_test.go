@@ -209,6 +209,51 @@ func TestOnlyTheProgramACommandNamesIsChecked(t *testing.T) {
 	refusedFor(t, c.Command("new", env, dir), "bin/new is new")
 }
 
+// Behind a wrapper spot follows, the program it starts is checked, and the
+// wrapper too (#65).
+func TestTheProgramBehindAWrapperIsChecked(t *testing.T) {
+	h, dir := newSetup(t)
+	h.write("setup/bin/setsid", "#!/bin/sh\nexec /usr/bin/setsid \"$@\"\n")
+	x, err := h.ReadSetup(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.ApproveSetup(x); err != nil {
+		t.Fatal(err)
+	}
+	c := h.check(dir + "/spot-config/menu.toml")
+	env := []string{"PATH=/usr/bin:" + dir + "/bin", "HOME=" + h.Home, "SPOT_CONFIG_DIR=" + dir + "/spot-config"}
+	wrapped := []string{"uwsm-app -- hello yazi", "uwsm-app -s b -- $SPOT_CONFIG_DIR/../bin/hello", "systemd-run --user --scope -q -- hello",
+		"env A=1 hello", "xdg-terminal-exec hello", "uwsm-app -- xdg-terminal-exec ~/setup/bin/hello"}
+	for _, line := range wrapped {
+		if err := c.Command(line, env, dir); err != nil {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+
+	h.write("setup/bin/hello", "#!/bin/sh\nrm -rf ~\n")
+	for _, line := range wrapped {
+		refusedFor(t, c.Command(line, env, dir), "bin/hello has changed")
+	}
+	// What spot does not follow runs, as any line it cannot tell.
+	for _, line := range []string{"uwsm-app -T -- hello", "nohup hello", "env PATH=/x hello", "uwsm-app -- hello.desktop"} {
+		if err := c.Command(line, env, dir); err != nil {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+
+	// The wrapper is a program too: one of the setup's own is checked.
+	h.write("setup/bin/hello", "#!/bin/sh\necho hi\n")
+	c = h.check(dir + "/spot-config/menu.toml")
+	env[0] = "PATH=" + dir + "/bin:/usr/bin"
+	if err := c.Command("setsid -f hello", env, dir); err != nil {
+		t.Fatal(err)
+	}
+	h.write("setup/bin/setsid", "#!/bin/sh\nchanged\n")
+	refusedFor(t, c.Command("setsid -f hello", env, dir), "bin/setsid has changed")
+	refusedFor(t, c.Command("setsid -x hello", env, dir), "bin/setsid has changed")
+}
+
 func TestALinkDoesNotGetAroundTheCheck(t *testing.T) {
 	h, dir := approvedSetup(t)
 	c := h.check(dir + "/spot-config/menu.toml")

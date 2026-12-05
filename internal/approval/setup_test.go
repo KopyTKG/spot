@@ -333,3 +333,19 @@ func TestEveryConfigOfASetupIsListedWhateverItsName(t *testing.T) {
 		t.Errorf("unread: %v", x.Unread)
 	}
 }
+
+// A covered script started through a wrapper is listed with the wrapper and
+// where it leads (#65).
+func TestTheReviewShowsTheProgramBehindAWrapper(t *testing.T) {
+	h, dir := newSetup(t)
+	h.write("setup/spot-config/menu.toml", "[submit]\nexec = \"uwsm-app -- hello yazi\"\n")
+	x, err := h.ReadSetup(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	WriteSetupCommands(&b, x)
+	if !strings.Contains(b.String(), "uwsm-app -- hello -> bin/hello") {
+		t.Errorf("not shown with its wrapper:\n%s", b.String())
+	}
+}
