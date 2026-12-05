@@ -51,7 +51,10 @@ type dialog struct {
 	finish  func(result) // set by the shell
 
 	done bool
-	busy bool // submit.exec is running
+	busy bool // submit.exec, a mod call or a built-in action is running
+	// acting: what runs is a built-in action, which Esc may give up (a mod
+	// call goes on whatever the menu does, so Esc waits for it).
+	acting bool
 
 	// actions is what the dialog's built-in actions run in, cancelled by
 	// stopActions when it ends; see actionContext.

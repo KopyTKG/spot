@@ -22,6 +22,7 @@ type menuMods struct {
 	sync.Mutex
 	values map[string]string
 	slow   chan struct{} // Get waits for it
+	held   chan struct{} // Call waits for it
 	asked  []string
 	fail   error
 }
@@ -41,6 +42,9 @@ func (m *menuMods) Get(full string) (json.RawMessage, string, error) {
 }
 
 func (m *menuMods) Call(full string, args []string) error {
+	if m.held != nil {
+		<-m.held
+	}
 	m.Lock()
 	defer m.Unlock()
 	m.asked = append(m.asked, full+"("+strings.Join(args, ",")+")")

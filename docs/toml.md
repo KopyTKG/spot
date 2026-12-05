@@ -1147,7 +1147,8 @@ action = { do = "hyprland.look.gaps", toggle = [[5, 10], [0, 0]] }
 Enter does it; the menu waits (at most 10 seconds), then closes, or says in it what refused or
 failed and stays. Esc while it waits gives the action up and closes the menu, as Esc does (status
 1): what the action had done by then stays done, and a program it started is stopped. A dialog
-that ends gives up its buttons' actions the same way. The
+that ends gives up its buttons' actions the same way. (A page's `call` to a mod is not given up:
+the mod's function runs on, so Esc is ignored until it answers.) The
 actions there are, and the arguments each takes, are listed in
 [modding.md](modding.md#built-in-actions): the same ones a mod asks for, but a config needs no
 permission for them.

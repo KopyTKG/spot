@@ -67,3 +67,22 @@ func TestADialogThatEndsGivesUpItsActions(t *testing.T) {
 	d.onKey(gdk.KEY_Escape, 0, nil)
 	waitFor(t, "the action given up", func() bool { return slowGivenUp.Load() == 1 && len(*ended) == 1 })
 }
+
+// A mod's call cannot be given up: Esc while it runs is ignored, as before,
+// and the menu ends as the call answers (#36 review).
+func TestEscWhileAModCallRunsWaits(t *testing.T) {
+	mods := hostile()
+	mods.held = make(chan struct{})
+	m := openDyn(t, mods, "do")
+	m.waitRows("nas | evil | opt")
+	m.press(gdk.KEY_Return)
+	pump(func() bool { return false }) // the call is under way
+	m.press(gdk.KEY_Escape)
+	if len(m.ended) != 0 {
+		t.Fatalf("Esc ended the menu while the call ran: %+v", m.ended)
+	}
+	close(mods.held)
+	if !pump(func() bool { return len(m.ended) == 1 }) || !m.ended[0].submitted {
+		t.Errorf("ended %+v", m.ended)
+	}
+}

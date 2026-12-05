@@ -495,13 +495,13 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			if r.entry.Action != nil {
 				// A built-in action, done here as a mod's request is: the menu
 				// waits, and what refuses or fails is said in it.
-				d.busy = true
+				d.busy, d.acting = true, true
 				root.SetSensitive(false)
 				ctx := d.actionContext()
 				go func(a config.ActionCall) {
 					err := doAction(ctx, a)
 					coreglib.IdleAdd(func() {
-						d.busy = false
+						d.busy, d.acting = false, false
 						root.SetSensitive(true)
 						if d.done {
 							return
@@ -621,9 +621,10 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}))
 	d.onKey = func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool {
 		if d.busy {
-			// Esc while an action runs gives it up, and closes the menu as
-			// Esc does: what the action did so far stays done.
-			if keyval == gdk.KEY_Escape {
+			// Esc while a built-in action runs gives it up, and closes the
+			// menu as Esc does: what the action did so far stays done. A mod
+			// call cannot be given up: Esc waits for it, as before.
+			if keyval == gdk.KEY_Escape && d.acting {
 				end(result{})
 				return true
 			}
