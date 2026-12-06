@@ -166,6 +166,7 @@ Not tied to a release above:
 | 0.15.1 | Root commands run with root's `PATH`, whatever sudoers says (defence in depth; Arch's default sudoers already sets `secure_path`) |
 | 0.16.0 | `[menu] search = false`: a menu without a search box until you type |
 | 0.16.1 | Restarting a service that is part of `graphical-session.target` (Waybar) is no longer refused as touching spot's own |
+| 0.16.2 | A unit's program named without a folder (Waybar's `kill`) is checked where systemd may find it, not refused |
 
 ## Not planned
 
