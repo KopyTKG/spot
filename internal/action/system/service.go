@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
@@ -81,6 +82,9 @@ var (
 	conflictProps = []string{"Conflicts", "ConflictedBy"}
 	thenProps     = []string{"OnFailure", "OnSuccess"}
 	stopsProps    = []string{"RequiredBy", "BoundBy", "ConsistsOf", "PropagatesStopTo", "UpheldBy"}
+	// The units that keep a StopWhenUnneeded unit needed while one of them
+	// runs: those that Require, Requisite, Want, BindsTo or Upholds it.
+	neededByProps = []string{"RequiredBy", "RequisiteOf", "WantedBy", "BoundBy", "UpheldBy"}
 )
 
 // execProps are the Exec lines of a unit, by its type: the D-Bus interface
@@ -96,7 +100,7 @@ var execProps = map[string][]string{
 func show(ctx context.Context, units ...string) ([]map[string]string, error) {
 	props := []string{"Id", "LoadState", "ActiveState", "StopWhenUnneeded", "FragmentPath", "DropInPaths",
 		"EnvironmentFiles", "Environment", "ExecSearchPath", "WorkingDirectory"}
-	for _, l := range [][]string{startsProps, conflictProps, thenProps, stopsProps} {
+	for _, l := range [][]string{startsProps, conflictProps, thenProps, stopsProps, neededByProps} {
 		props = append(props, l...)
 	}
 	ctx, cancel := context.WithTimeout(ctx, serviceTimeout)
@@ -187,7 +191,26 @@ func touched(ctx context.Context, verb, unit string) ([]map[string]string, error
 	}
 	added := map[string]bool{}
 	var all []map[string]string
-	for len(next) > 0 {
+	// stopped: what this stops; waiting: units that stop when no longer
+	// needed, until it is known whether something still running needs them.
+	stopped := map[string]bool{}
+	waiting := map[string]map[string]string{}
+	for len(next) > 0 || len(waiting) > 0 {
+		if len(next) == 0 {
+			now, err := unneededNow(ctx, waiting, stopped)
+			if err != nil {
+				return nil, err
+			}
+			if len(now) == 0 {
+				break // what waits is still needed: it stays
+			}
+			for _, u := range now {
+				i := item{u, stopping}
+				seen[i] = true
+				next = append(next, i)
+			}
+			continue
+		}
 		var asked []string
 		for _, i := range next {
 			if !slices.Contains(asked, i.name) {
@@ -226,10 +249,24 @@ func touched(ctx context.Context, verb, unit string) ([]map[string]string, error
 			active := p["ActiveState"] == "active" || p["ActiveState"] == "reloading"
 			how := i.how
 			if how == unneeded {
-				if p["StopWhenUnneeded"] != "yes" {
-					continue
+				// Any state but stopped: one reloading or starting is stopped
+				// once that ends, if nothing needs it then.
+				st := p["ActiveState"]
+				if p["StopWhenUnneeded"] == "yes" && st != "inactive" && st != "failed" && !stopped[i.name] {
+					waiting[i.name] = p
 				}
-				how = stopping
+				continue
+			}
+			if how == stopping {
+				// Whatever its state: one starting now is stopped too, and
+				// needs nothing after. By the name asked and by its Id, which
+				// other units' lists use (an alias is asked by another name).
+				for _, n := range []string{i.name, p["Id"]} {
+					if n != "" {
+						stopped[n] = true
+						delete(waiting, n)
+					}
+				}
 			}
 			if !own && (how == starting && active || how == stopping && !active) {
 				continue // nothing changes for it
@@ -257,6 +294,52 @@ func touched(ctx context.Context, verb, unit string) ([]map[string]string, error
 	return all, nil
 }
 
+// unneededNow are the units of waiting that nothing needs any more once what
+// is in stopped has stopped: those no running unit (other than one stopping)
+// Requires, Wants, BindsTo or Upholds. They are taken out of waiting. A unit
+// needed by one that is not loaded, or not running, is not needed by it.
+func unneededNow(ctx context.Context, waiting map[string]map[string]string, stopped map[string]bool) ([]string, error) {
+	var ask []string
+	needers := map[string][]string{}
+	for name, p := range waiting {
+		for _, prop := range neededByProps {
+			for _, u := range words(p[prop]) {
+				if !stopped[u] && !strings.HasPrefix(u, "-") {
+					needers[name] = append(needers[name], u)
+					if !slices.Contains(ask, u) {
+						ask = append(ask, u)
+					}
+				}
+			}
+		}
+	}
+	running := map[string]bool{}
+	if len(ask) > 0 {
+		blocks, err := show(ctx, ask...)
+		if err != nil {
+			return nil, err
+		}
+		for n, u := range ask {
+			// Running now: not one still starting, whose start may fail
+			// and let go of what it needed after this check.
+			if st := blocks[n]["ActiveState"]; blocks[n]["LoadState"] == "loaded" && (st == "active" || st == "reloading") {
+				running[u] = true
+			}
+		}
+	}
+	var out []string
+	for name := range waiting {
+		if !slices.ContainsFunc(needers[name], func(u string) bool { return running[u] }) {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	for _, name := range out {
+		delete(waiting, name)
+	}
+	return out, nil
+}
+
 // serviceUnit is what is known of a unit by its name alone: a .service, not
 // one of spot's. Checked as a config opens and as a mod asks; again as done.
 func serviceUnit(unit string) error {
@@ -269,10 +352,18 @@ func serviceUnit(unit string) error {
 	return nil
 }
 
+// serviceMu makes service actions one at a time: what one checks (which unit
+// still needs another) must not be changed by another until it is done. Two
+// stops at once, of the only two units needing a third, would each see the
+// other still running.
+var serviceMu sync.Mutex
+
 func serviceDo(ctx context.Context, a action.Asker, verb, unit string) error {
 	if err := serviceUnit(unit); err != nil {
 		return fmt.Errorf("%s %w", verb, err)
 	}
+	serviceMu.Lock()
+	defer serviceMu.Unlock()
 	folders, err := writable(a)
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", verb, unit, err)
