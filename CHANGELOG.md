@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.14.0 — 2026-12-06
 
 Menu pages fed by mods or commands can do what took a picker script before
 ([#64](https://github.com/KopyTKG/spot/issues/64), [toml.md](docs/toml.md#pages-fed-by-mods)):
