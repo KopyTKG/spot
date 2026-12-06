@@ -5,8 +5,9 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 ## Unreleased
 
-- `[menu] search = false` hides a menu's search box until you type: the first character brings it, with that
-  character in it, and it goes when it is empty again. Typing searches as ever. For small menus of tiles, where an
+- `[menu] search = false` hides a menu's search box until you type: the first key brings it (the key itself, so dead
+  keys, compose and input methods work as in a shown box; Ctrl+V and Shift+Insert paste), and it goes when it is
+  empty again. Typing searches as ever. For small menus of tiles, where an
   empty box only takes room.
 
 ## 0.15.1 — 2026-12-06

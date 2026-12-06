@@ -402,3 +402,73 @@ func TestMenuSearchBoxByDefault(t *testing.T) {
 		t.Error("the box is hidden")
 	}
 }
+
+// Which keys start a search with the box hidden.
+func TestMenuKeysThatStartASearch(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		key       uint
+		state     gdk.ModifierType
+		ok, paste bool
+	}{
+		{"a letter", gdk.KEY_k, 0, true, false},
+		{"Shift: a capital", gdk.KEY_K, gdk.ShiftMask, true, false},
+		{"a dead key (Czech ó, ť)", gdk.KEY_dead_acute, 0, true, false},
+		{"a dead caron", gdk.KEY_dead_caron, 0, true, false},
+		{"compose", gdk.KEY_Multi_key, 0, true, false},
+		{"Ctrl+V", gdk.KEY_v, gdk.ControlMask, true, true},
+		{"Shift+Insert", gdk.KEY_Insert, gdk.ShiftMask, true, true},
+		{"Ctrl+K", gdk.KEY_k, gdk.ControlMask, false, false},
+		{"Meta+k", gdk.KEY_k, gdk.MetaMask, false, false},
+		{"Hyper+k", gdk.KEY_k, gdk.HyperMask, false, false},
+		{"Space", gdk.KEY_space, 0, false, false},
+		{"Tab", gdk.KEY_Tab, 0, false, false},
+		{"Left", gdk.KEY_Left, 0, false, false},
+		{"Home", gdk.KEY_Home, 0, false, false},
+		{"Delete", gdk.KEY_Delete, 0, false, false},
+		{"Shift alone", gdk.KEY_Shift_L, 0, false, false},
+		{"F2", gdk.KEY_F2, 0, false, false},
+	} {
+		if ok, paste := mayType(c.key, c.state); ok != c.ok || paste != c.paste {
+			t.Errorf("%s: %v %v", c.name, ok, paste)
+		}
+	}
+}
+
+// In a window the key itself goes to the box's text (forward): what the
+// text takes keeps the box, what it refuses hides it again; a Shift'd
+// letter without a key press to forward is its capital.
+func TestMenuHiddenSearchForwardsTheKey(t *testing.T) {
+	m := newOpenMenu(t, treeMenu+"\n[menu]\nsearch = false\n", "", nil)
+	var s []*gtk.SearchEntry
+	find[*gtk.SearchEntry](m.d.root, &s)
+	box := s[0]
+	var got gtk.Widgetter
+	m.d.forward = func(w gtk.Widgetter) bool { got = w; return false } // a key the text does not take
+	m.press(gdk.KEY_dead_acute)
+	if _, ok := got.(*gtk.Text); !ok || box.Visible() {
+		t.Fatalf("forwarded to %T; shown %v", got, box.Visible())
+	}
+	m.d.forward = func(w gtk.Widgetter) bool { return true } // a dead key waiting for its letter
+	m.press(gdk.KEY_dead_acute)
+	if !box.Visible() || box.Text() != "" {
+		t.Errorf("a dead key taken: shown %v, %q", box.Visible(), box.Text())
+	}
+	m.search("x")
+	m.search("") // empty again: hidden
+	m.d.forward = func(w gtk.Widgetter) bool { return true } // a paste with nothing to paste
+	m.d.onKey(gdk.KEY_v, gdk.ControlMask, nil)
+	if box.Visible() {
+		t.Error("an empty paste left the box")
+	}
+	m.search("kit") // the paste comes late
+	if !box.Visible() {
+		t.Error("text came, the box did not")
+	}
+	m.search("")
+	m.d.forward = nil
+	m.d.onKey(gdk.KEY_K, gdk.ShiftMask, nil)
+	if box.Text() != "K" {
+		t.Errorf("Shift+k: %q", box.Text())
+	}
+}
