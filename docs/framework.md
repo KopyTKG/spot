@@ -353,7 +353,7 @@ window = "focus, close and pop windows"
 
 | Kind | Actions | Trap, and the rule |
 |---|---|---|
-| `hyprland.read` | monitors, windows, workspaces, devices, gaps and opacity | Window titles are private data: said at approval |
+| `hyprland.read` | monitors, windows, workspaces, devices, key bindings, gaps and opacity | Window titles are private data: said at approval |
 | `hyprland.window`, `.monitor`, `.look`, `.input` | the [fixed lists](#hyprland-actions-decided), with typed values | Raw `hyprctl`, `eval`, `dispatch` or `keyword` can start any program: **never offered**. spot builds the request; a value is never pasted into Lua |
 | `service` | start, stop, restart, state of listed user units | A unit runs what its file says: only units a mod cannot write (its file, drop-ins, programs, nor where systemd reads user units) |
 | `process` | is it running, signal it, by listed name | Any process of that name |
@@ -365,6 +365,7 @@ window = "focus, close and pop windows"
 | `clipboard.read` | read it | Passwords pass through it: **dangerous**, typed |
 | `open` | a URL in the browser | A URL can carry data out: **dangerous**, listed hosts only |
 | `terminal` | a listed command in your terminal | That program runs outside the sandbox: **dangerous**, typed in full |
+| `app` | start a listed app by its desktop entry | Its `Exec` runs outside the sandbox: **dangerous**, listed by id; refused while a mod may write the entry, what it runs, or what chooses programs |
 | `keys` | send a paste to the focused window | Pasting into a terminal runs commands: **not a built-in**, unsandboxed only |
 
 ### Root

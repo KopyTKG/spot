@@ -106,6 +106,10 @@ var reading = make(chan struct{}, 8)
 // dialogs and watchers are far fewer.
 const maxConnections = 256
 
+// dismissWait is how long --dismiss waits for the main loop to say whether a
+// dialog was showing (#71).
+var dismissWait = 2 * time.Second
+
 var connections = make(chan struct{}, maxConnections)
 
 func serve(ln net.Listener, sh *ui.Shell) {
@@ -184,12 +188,19 @@ func handle(conn net.Conn, sh *ui.Shell) {
 	case protocol.OpDismiss:
 		// Whether anything was showing or waiting: a key can close a dialog
 		// if there is one, else do what it does otherwise (#71).
+		// A main loop that does not run it (the daemon is quitting) is
+		// not waited on past dismissWait: neither answer would be true.
 		dismissed := make(chan bool, 1)
 		onMain(func() { dismissed <- sh.Sched.DismissAll() })
-		if <-dismissed {
-			reply(protocol.Response{})
-		} else {
-			reply(protocol.Response{Code: protocol.ExitCancelled})
+		select {
+		case d := <-dismissed:
+			if d {
+				reply(protocol.Response{})
+			} else {
+				reply(protocol.Response{Code: protocol.ExitCancelled})
+			}
+		case <-time.After(dismissWait):
+			reply(protocol.Response{Code: protocol.ExitError, Stderr: "the daemon did not answer"})
 		}
 	case protocol.OpShow:
 		show(conn, sh, req, reply)

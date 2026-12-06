@@ -245,6 +245,9 @@ var modNames = []struct {
 // "HL.Dispatcher(exec_cmd)" is exec_cmd.
 var dispatcherName = regexp.MustCompile(`^HL\.Dispatcher\(([A-Za-z0-9_.]+)\)$`)
 
+// plainDispatcher is one named as hyprlang configs name them: "movewindow".
+var plainDispatcher = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
+
 func readBinds(ctx context.Context) (any, error) {
 	var bs []bind
 	if err := read(ctx, "binds", &bs); err != nil {
@@ -263,9 +266,13 @@ func readBinds(ctx context.Context) (any, error) {
 			key = "code:" + strconv.Itoa(b.Keycode)
 		}
 		keys = append(keys, key)
-		d := b.Dispatcher
-		if m := dispatcherName.FindStringSubmatch(d); m != nil {
+		// Only a dispatcher's name: anything else Hyprland may say there
+		// (a function of a Lua config) is not passed on, whatever it holds.
+		d := ""
+		if m := dispatcherName.FindStringSubmatch(b.Dispatcher); m != nil {
 			d = m[1]
+		} else if plainDispatcher.MatchString(b.Dispatcher) {
+			d = b.Dispatcher
 		}
 		out = append(out, map[string]any{"keys": shown(strings.Join(keys, " + ")), "description": shown(b.Description),
 			"dispatcher": shown(d), "submap": shown(b.Submap),

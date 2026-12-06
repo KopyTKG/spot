@@ -241,7 +241,7 @@ starts a new one. See [modding](modding.md).
 |---------|-|
 | `spot daemon` | Run the daemon in the foreground (what the service and on-demand start do) |
 | `spot --status` | `spot daemon: running (0.4.0), client 0.4.0`, or `not running` (status 1) |
-| `spot --dismiss` | Cancel every dialog shown, covered or waiting (their callers exit 1), and release the window. Exits 0 if there was one, 1 if not (or no daemon runs): `spot --dismiss \|\| hyprctl dispatch 'hl.dsp.window.close()'` closes a dialog if one is open, else the window |
+| `spot --dismiss` | Cancel every dialog shown, covered or waiting (their callers exit 1), and release the window. Exits 0 if there was one, 1 if not (or no daemon runs), 3 if the daemon could not say within 2 s (it is quitting): `spot --dismiss \|\| hyprctl dispatch 'hl.dsp.window.close()'` closes a dialog if one is open, else the window |
 | `spot --quit` | Stop the daemon once the current dialogs are done |
 | `SIGTERM` / `SIGINT` | Cancel everything and stop at once (`systemctl --user stop spot`) |
 

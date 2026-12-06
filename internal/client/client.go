@@ -223,9 +223,14 @@ func Control(op string) int {
 		return protocol.ExitSubmitted // nothing to stop
 	}
 	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(10 * time.Second))
 	resp, err := protocol.RoundTrip(conn, protocol.Request{Op: op, Version: protocol.Version})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "spot: %v\n", err)
+		return protocol.ExitError
+	}
+	if resp.Code == protocol.ExitError {
+		fmt.Fprintf(os.Stderr, "spot: %s\n", resp.Stderr)
 		return protocol.ExitError
 	}
 	if op == protocol.OpPing {

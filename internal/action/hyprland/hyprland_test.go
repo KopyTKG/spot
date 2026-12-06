@@ -26,8 +26,10 @@ const (
 	activeJSON  = `{"address":"0x5647c577c110","class":"kitty","title":"a title","floating":false,"pinned":false,"monitor":0,"at":[11,42],"size":[1898,1147],"workspace":{"id":1}}`
 	clientsJSON = `[` + activeJSON + `,{"address":"0xabc","class":"chromium","title":"t","floating":true,"pinned":true,"monitor":1,"at":[2000,10],"size":[800,600],"workspace":{"id":2},"fullscreen":1}]`
 	bindsJSON   = `[{"locked":true,"mouse":false,"release":false,"repeat":true,"modmask":0,"submap":"","key":"XF86AudioRaiseVolume","keycode":0,"description":"Volume up","dispatcher":"HL.Dispatcher(exec_cmd)","arg":"7"},
-{"locked":false,"mouse":false,"release":false,"repeat":false,"modmask":65,"submap":"","key":"Q","keycode":0,"description":"Close","dispatcher":"HL.Dispatcher(window.close)","arg":"9"},
-{"locked":false,"mouse":true,"release":false,"repeat":false,"modmask":76,"submap":"resize","key":"","keycode":272,"description":"","dispatcher":"movewindow","arg":""}]`
+{"locked":false,"mouse":false,"release":false,"repeat":false,"modmask":65,"submap":"","key":"Q","keycode":0,"description":"Close","dispatcher":"HL.Dispatcher(close)","arg":"9"},
+{"locked":false,"mouse":true,"release":false,"repeat":false,"modmask":76,"submap":"resize","key":"mouse:272","keycode":0,"description":"","dispatcher":"movewindow","arg":""},
+{"locked":false,"mouse":false,"release":false,"repeat":false,"modmask":64,"submap":"","key":"R","keycode":0,"description":"","dispatcher":"function: 0x5566b5fe3530","arg":""},
+{"locked":false,"mouse":false,"release":false,"repeat":false,"modmask":64,"submap":"","key":"T","keycode":0,"description":"","dispatcher":"exec, kitty --hold secret","arg":""}]`
 	devicesJSON = `{"mice":[{"address":"0x1","name":"06cb0001:00-06cb:ce78-mouse"},{"address":"0x2","name":"06cb0001:00-06cb:ce78-touchpad"}],
 "keyboards":[{"address":"0x3","name":"at-translated-set-2-keyboard","layout":"us,cz","active_layout_index":0,"active_keymap":"English (US)","main":false},
 {"address":"0x4","name":"hl-virtual-keyboard-fcitx5","layout":"us,cz","active_layout_index":0,"active_keymap":"English (US)","main":true}]}`
@@ -371,10 +373,10 @@ func TestReadsReturnWhatHyprlandSaid(t *testing.T) {
 		t.Errorf("%v", kb)
 	}
 	v, _ = do("hyprland.read.binds", nil)
-	if bs := v.([]any); len(bs) != 3 ||
+	if bs := v.([]any); len(bs) != 5 || bs[3].(map[string]any)["dispatcher"] != "" || bs[4].(map[string]any)["dispatcher"] != "" ||
 		!reflect.DeepEqual(bs[0], map[string]any{"keys": "XF86AudioRaiseVolume", "description": "Volume up", "dispatcher": "exec_cmd", "submap": "", "repeat": true, "locked": true, "release": false, "mouse": false}) ||
-		bs[1].(map[string]any)["keys"] != "SUPER + SHIFT + Q" || bs[1].(map[string]any)["dispatcher"] != "window.close" ||
-		bs[2].(map[string]any)["keys"] != "SUPER + CTRL + ALT + code:272" || bs[2].(map[string]any)["submap"] != "resize" || bs[2].(map[string]any)["mouse"] != true {
+		bs[1].(map[string]any)["keys"] != "SUPER + SHIFT + Q" || bs[1].(map[string]any)["dispatcher"] != "close" ||
+		bs[2].(map[string]any)["keys"] != "SUPER + CTRL + ALT + mouse:272" || bs[2].(map[string]any)["submap"] != "resize" || bs[2].(map[string]any)["mouse"] != true {
 		t.Errorf("%v", v)
 	}
 	v, _ = do("hyprland.read.workspaces", nil)

@@ -119,3 +119,23 @@ func TestTheDaemonStoppingIsSaidAsSuch(t *testing.T) {
 		t.Errorf("%+v", resp)
 	}
 }
+
+// --dismiss exits 0 when the daemon dismissed something, 1 when nothing
+// was there or no daemon runs, 3 when the daemon could not say (#71).
+func TestDismissExitStatus(t *testing.T) {
+	t.Setenv("SPOT_SOCKET", filepath.Join(t.TempDir(), "none.sock"))
+	if got := Control(protocol.OpDismiss); got != protocol.ExitCancelled {
+		t.Errorf("no daemon: %d", got)
+	}
+	for code, want := range map[int]int{0: 0, protocol.ExitCancelled: 1, protocol.ExitError: 3} {
+		fakeDaemon(t, func(c net.Conn, req protocol.Request) {
+			if req.Op != protocol.OpDismiss {
+				t.Errorf("op %q", req.Op)
+			}
+			json.NewEncoder(c).Encode(protocol.Response{Code: code, Stderr: "x"})
+		})
+		if got := Control(protocol.OpDismiss); got != want {
+			t.Errorf("daemon said %d: exit %d, want %d", code, got, want)
+		}
+	}
+}
