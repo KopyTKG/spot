@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- A menu page whose rows could not be had (a mod not running yet, a command that failed or timed out,
+  a cancelled password) asks again when it is opened again, rather than showing the same error until
+  the menu is closed; rows that came are still kept. F5 or Ctrl+R fetches the page shown again (#72).
+
 ## 0.14.3 — 2026-12-06
 
 - `hyprland.monitor.set`: `mirror = "none"` stops mirroring (Hyprland keeps a mirror until a rule

@@ -253,3 +253,45 @@ func TestMenuTerminalGetsTheRowInside(t *testing.T) {
 		t.Errorf("%q from %q", b, cmd)
 	}
 }
+
+// A page whose rows failed to come asks again when it is opened again, and
+// F5 asks again on the page shown; rows that came are kept (#72).
+func TestMenuFailedRowsAreAskedAgain(t *testing.T) {
+	mods := &menuMods{values: map[string]string{}}
+	m := openDyn(t, mods, "")
+	m.press(gdk.KEY_Return) // into Remote: m.groups cannot answer yet
+	m.waitRows("Custom")
+	if !strings.Contains(m.problem(), "not approved") {
+		t.Fatalf("%q", m.problem())
+	}
+	mods.Lock()
+	mods.values["m.groups"] = `[{"label":"Home","key":"home"}]`
+	mods.Unlock()
+	m.press(gdk.KEY_BackSpace, gdk.KEY_Return)
+	m.waitRows("Home | Custom")
+	if m.problem() != "" {
+		t.Errorf("the old failure stays: %q", m.problem())
+	}
+	// Kept once they came: Back and in again asks nothing.
+	m.press(gdk.KEY_BackSpace, gdk.KEY_Return)
+	m.waitRows("Home | Custom")
+	if n := strings.Count(mods.log(), "get m.groups"); n != 2 {
+		t.Errorf("fetched %d times: %s", n, mods.log())
+	}
+	// F5 asks again, and the rows stay shown until the new ones come.
+	mods.Lock()
+	mods.values["m.groups"] = `[{"label":"Home","key":"home"},{"label":"Cloud","key":"cloud"}]`
+	mods.Unlock()
+	m.press(gdk.KEY_F5)
+	m.waitRows("Home | Cloud | Custom")
+
+	// F5 on a page that failed, without leaving it.
+	mods = &menuMods{values: map[string]string{}}
+	m = openDyn(t, mods, "groups")
+	m.waitRows("Custom")
+	mods.Lock()
+	mods.values["m.groups"] = `[{"label":"Home","key":"home"}]`
+	mods.Unlock()
+	m.press(gdk.KEY_F5)
+	m.waitRows("Home | Custom")
+}

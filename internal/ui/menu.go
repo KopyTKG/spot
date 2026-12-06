@@ -63,6 +63,11 @@ type fetched struct {
 	done bool
 }
 
+// failed is a fetch that ended with no rows and a reason: it is not kept, so
+// that the page asks again when it is opened again (#72). A note with rows
+// (rows that are old) is kept with them.
+func (f *fetched) failed() bool { return f.done && len(f.rows) == 0 && f.note != "" }
+
 // menu is the state of a menu: where it is and what it shows.
 type menu struct {
 	cfg        *config.Config
@@ -493,7 +498,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		}
 		if !p.Live {
 			at := m.sourceOf(p, "")
-			if f := m.sources[at]; f != nil {
+			if f := m.sources[at]; f != nil && !f.failed() {
 				say(f.note)
 				return
 			}
@@ -510,7 +515,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		at := m.sourceOf(p, query)
-		if f := m.sources[at]; f != nil && f.done {
+		if f := m.sources[at]; f != nil && f.done && !f.failed() {
 			m.live = at
 			say(f.note)
 			return
@@ -886,6 +891,14 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		switch {
 		case keyval == gdk.KEY_Escape:
 			end(result{})
+		case keyval == gdk.KEY_F5 || keyval == gdk.KEY_r && state&gdk.ControlMask != 0:
+			// The page's rows fetched again, as the mod manager reads again;
+			// not while they are still being fetched.
+			if p := cfg.Pages[m.page]; p.Dynamic() {
+				if f := m.sources[m.sourceOf(p, m.live.query)]; f == nil || f.done {
+					switches.refetch() // the rows shown stay until the new ones come
+				}
+			}
 		case keyval == gdk.KEY_Left && state&gdk.AltMask != 0:
 			goBack()
 		case keyval == gdk.KEY_BackSpace && state&(gdk.ShiftMask|gdk.ControlMask|gdk.AltMask) == 0 && search.Text() == "":
