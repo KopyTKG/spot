@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.13.1 — 2026-12-06
 
 The launcher's ready-made sources are installed, so a config can use them without copying
 them onto the PATH ([launcher.md](docs/launcher.md#recipes)):
