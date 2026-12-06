@@ -133,8 +133,9 @@ func TestUnusedPermissions(t *testing.T) {
 	r := scanOf(`return 1`, &mod.Permissions{
 		Run: map[string]string{"ls": "r"}, Read: map[string]string{"/etc/hostname": "r"}, Write: map[string]string{"/tmp/x": "r"},
 		Env: map[string]string{"LANG": "r"}, Setenv: map[string]string{"TZ": "r"}, Netlink: map[string]string{"diag": "r"},
+		Size: map[string]string{"/tmp": "r"},
 	})
-	for _, kind := range []string{"run", "read", "write", "env", "setenv", "netlink"} {
+	for _, kind := range []string{"run", "read", "write", "env", "setenv", "netlink", "size"} {
 		if !has(r.Flagged, "unused permission "+kind) {
 			t.Errorf("%s: %+v", kind, r.Flagged)
 		}
@@ -236,6 +237,32 @@ func TestLaunchHistoryIsPrivate(t *testing.T) {
 	for _, p := range []string{"~/.local/state/spot", "~/.local/state/spot/frecency.json", "/home/x/.local/state/spot/approvals"} {
 		if PlaceRisk(p, false) == "" {
 			t.Errorf("%s is not counted as private", p)
+		}
+	}
+}
+
+// Counting and removing are checked against their own permissions.
+func TestSizeAndRemove(t *testing.T) {
+	r := scanOf(`
+local u = spot.size("~/.cache/yay")
+spot.remove("~/.cache/yay/pkg")
+spot.size("~/Documents")
+spot.remove("~/.ssh/id_ed25519")
+spot.remove(name)
+`, &mod.Permissions{Size: map[string]string{"~/.cache/yay": "r"}, Write: map[string]string{"~/.cache/yay": "w"}})
+	for _, want := range []string{`counts "~/Documents" without permission`, `removes "~/.ssh/id_ed25519" without permission`, "removes a computed path"} {
+		if !has(r.Flagged, want) {
+			t.Errorf("not flagged: %s", want)
+		}
+	}
+	for _, not := range []string{`unused permission size`, `unused permission write`, `"~/.cache/yay" without`, `"~/.cache/yay/pkg" without`} {
+		if has(r.Flagged, not) {
+			t.Errorf("flagged: %s", not)
+		}
+	}
+	if t.Failed() {
+		for _, n := range r.Flagged {
+			t.Logf("%s %s", n.Where(), n.What)
 		}
 	}
 }

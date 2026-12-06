@@ -361,6 +361,7 @@ window = "focus, close and pop windows"
 | `notify.mode` | mako's modes (do-not-disturb) | A mode can hide every notification, spot's own too: said at approval |
 | `audio` | the outputs, and which is the default | Through PipeWire's own tools; an output named only as PipeWire said it |
 | `brightness` | read backlights and LEDs; set a listed one | Through logind, as the session's user, never root nor a write to sysfs |
+| `disk` | read the filesystems mounted and how full each is | `/proc/self/mountinfo` and `statfs`, each mount within half a second; no program, nothing on the disks read |
 | `clipboard.write` | set it | Can plant a command you later paste |
 | `clipboard.read` | read it | Passwords pass through it: **dangerous**, typed |
 | `open` | a URL in the browser | A URL can carry data out: **dangerous**, listed hosts only |

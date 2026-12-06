@@ -68,7 +68,11 @@ func access(a Access) (bits uint64) {
 		bits |= fsReadFile | fsReadDir
 	}
 	if a&Write != 0 {
-		bits |= fsWriteSet
+		// Listing too: a folder is removed by taking away what is in it.
+		bits |= fsWriteSet | fsReadDir
+	}
+	if a&List != 0 {
+		bits |= fsReadDir
 	}
 	if a&Connect != 0 {
 		bits |= fsResolveUnix

@@ -104,6 +104,15 @@ func probes(e probeEnv) map[string]bool {
 		"a user namespace":            ok(unix.Unshare(unix.CLONE_NEWUSER)),
 		"io_uring":                    call(unix.SYS_IO_URING_SETUP, 4, uintptr(unsafe.Pointer(new([256]byte)))),
 	}
+	if len(e.Policy.Size) > 0 {
+		list := func(p string) bool { _, err := os.ReadDir(p); return ok(err) }
+		got["list a sized folder"] = list(e.Dir + "/sized")
+		got["read in a sized folder"] = read(e.Dir + "/sized/f")
+		got["write in a sized folder"] = write(e.Dir + "/sized/new")
+		got["remove in a sized folder"] = ok(os.Remove(e.Dir + "/sized/f"))
+		got["list a writable folder"] = list(e.Dir + "/writable")
+		got["list outside"] = list(e.Dir + "/outside")
+	}
 	if len(e.Policy.Read) > 1 { // the /proc and /sys cases
 		battery, _ := filepath.Glob("/sys/class/power_supply/*/type")
 		got["read /proc/net/dev"] = read("/proc/net/dev")
@@ -165,7 +174,7 @@ func sandboxed(t *testing.T, change func(*Policy)) map[string]bool {
 		t.Skipf("Landlock ABI %d here, %d needed", ABI(), MinABI)
 	}
 	d := t.TempDir()
-	for _, sub := range []string{"readable", "writable", "outside"} {
+	for _, sub := range []string{"readable", "writable", "outside", "sized"} {
 		os.Mkdir(filepath.Join(d, sub), 0o700)
 		os.WriteFile(filepath.Join(d, sub, "f"), []byte("x"), 0o600)
 	}
@@ -231,4 +240,10 @@ func TestUnsandboxedIsNotVerified(t *testing.T) {
 	if Verify() == nil {
 		t.Error("an unrestricted process passed")
 	}
+}
+
+// A folder to size is listed, never read, written or emptied.
+func TestSizeIsListingOnly(t *testing.T) {
+	got := sandboxed(t, func(p *Policy) { p.Size = []string{filepath.Dir(p.Read[0]) + "/sized"} })
+	expect(t, got, append([]string{"list a sized folder", "list a writable folder"}, always...)...)
 }

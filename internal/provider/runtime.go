@@ -570,6 +570,31 @@ func (r *Runtime) install(config json.RawMessage) error {
 		L.Push(t)
 		return 1
 	})
+	add("size", func(L *lua.LState) int {
+		path := L.CheckString(1)
+		u, err := r.sizeOf(r.ctx, path)
+		if err != nil {
+			return r.failed(L, "size", path, err)
+		}
+		r.audit("size", path)
+		entries := make([]any, len(u.Entries))
+		for i, e := range u.Entries {
+			entries[i] = map[string]any{"name": e.Name, "bytes": float64(e.Bytes), "dir": e.Dir}
+		}
+		return push(L, map[string]any{"bytes": float64(u.Bytes), "entries": entries, "unreadable": float64(u.Unreadable), "left": float64(u.Left)})
+	})
+	add("remove", func(L *lua.LState) int {
+		path := L.CheckString(1)
+		gone, err := r.remove(r.ctx, path)
+		if gone {
+			r.audit("remove", path)
+		}
+		if err != nil {
+			return r.failed(L, "remove", path, err)
+		}
+		L.Push(lua.LBool(gone))
+		return 1
+	})
 	add("exists", func(L *lua.LState) int {
 		path := L.CheckString(1)
 		kind, err := r.kindOf(path)

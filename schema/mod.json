@@ -33,6 +33,13 @@
           "description": "The clipboard: read (dangerous) or write, and why.",
           "type": "object"
         },
+        "disk": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Disks: read the filesystems mounted and how full each is (read), and why.",
+          "type": "object"
+        },
         "env": {
           "additionalProperties": {
             "type": "string"
@@ -164,6 +171,13 @@
             "type": "string"
           },
           "description": "Environment variables it sets for programs: what, and why.",
+          "type": "object"
+        },
+        "size": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Folders whose size it counts (spot.size): the names and sizes of what is in them, never what a file holds; and why.",
           "type": "object"
         },
         "socket": {
