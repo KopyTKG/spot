@@ -673,6 +673,12 @@ It returns **an id**, a number, once the command has started.
 - The program, its links followed, must be **root's alone**, as the escalator is (it and every folder
   above it owned by root and writable by nobody else): else anything running as you could change what
   your password runs. The path given to the escalator is the one the links lead to.
+- The escalator gets **root's `PATH`** (`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`), never the
+  daemon's, and the example sets it again itself. sudo keeps the caller's `PATH` unless sudoers sets
+  `secure_path`: Arch's default does, but an edited sudoers, another system's or another escalator
+  may not, and spot does not depend on it. A root command that is a script runs other programs by name
+  (`paccache` runs `find`, `xargs`, `rm`): with your `PATH`, a program in `~/.local/bin` or a shim folder
+  would run as root.
 - **No word may name a file a mod may write**: a full path, what follows `=` (`--rules=/x`, a list split
   at `:` and `,`), an option's path (`-I/x`) or a bare word as a file in `/`, as named or once its links
   are followed, in a folder **any approved mod** may write. It could have been put there to run or be
