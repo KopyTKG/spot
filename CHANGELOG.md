@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.14.4 — 2026-12-06
 
 - A menu page whose rows could not be had (a mod not running yet, a command that failed or timed out,
   a cancelled password) asks again when it is opened again, rather than showing the same error until
