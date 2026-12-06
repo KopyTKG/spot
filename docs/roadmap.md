@@ -164,6 +164,7 @@ Not tied to a release above:
 | 0.14.4 | A menu page whose rows failed asks again when opened again; F5 / Ctrl+R fetch the page shown again ([#72](https://github.com/KopyTKG/spot/issues/72)) |
 | 0.15.0 | Mods see the filesystems (`disk.read`), count a folder without reading it (`spot.size`, `[permissions.size]`) and remove inside a write grant (`spot.remove`) ([#70](https://github.com/KopyTKG/spot/issues/70)) |
 | 0.15.1 | Root commands run with root's `PATH`, whatever sudoers says (defence in depth; Arch's default sudoers already sets `secure_path`) |
+| 0.16.0 | `[menu] search = false`: a menu without a search box until you type |
 
 ## Not planned
 
