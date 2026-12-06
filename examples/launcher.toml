@@ -4,9 +4,9 @@
 #
 # Type to search the installed applications; Enter launches the selected one. A prefix
 # hands the search to a command instead, see [[sources]] below: "= 2+2" calculates,
-# ". report" finds files, "@ gtk4" searches the web, "> htop" runs a command. The four
-# commands are the scripts in examples/sources/: copy them somewhere on your PATH (or put
-# their full paths in `exec`). Without those scripts the launcher still lists apps.
+# ". report" finds files, "@ gtk4" searches the web, "> htop" runs a command. The
+# commands are the scripts in examples/sources/, which the package installs in
+# /usr/lib/spot/sources/. Without them the launcher still lists apps.
 
 title    = ""
 anchor   = "center"
@@ -51,26 +51,26 @@ terminal = "xdg-terminal-exec {exec}"      # wraps apps that declare Terminal=tr
 name     = "calc"
 prefix   = "="
 icon     = "accessories-calculator"
-exec     = "calc.sh {query}"
+exec     = "/usr/lib/spot/sources/calc.sh {query}"
 activate = "wl-copy -- {value}"
 
 [[sources]]
 name     = "files"
 prefix   = "."
 icon     = "system-file-manager"
-exec     = "files.sh {query}"
+exec     = "/usr/lib/spot/sources/files.sh {query}"
 activate = "xdg-open {value}"
 
 [[sources]]
 name     = "web"
 prefix   = "@"
 icon     = "web-browser"
-exec     = "web.sh {query}"
+exec     = "/usr/lib/spot/sources/web.sh {query}"
 activate = "xdg-open {value}"
 
 [[sources]]
 name     = "run"
 prefix   = ">"
 icon     = "utilities-terminal"
-exec     = "run.sh {query}"
-activate = "sh -c {value}"
+exec     = "/usr/lib/spot/sources/run.sh {query}"
+activate = "/usr/lib/spot/sources/run-command.sh {value}"   # a terminal program that fails at once gets a terminal

@@ -37,7 +37,7 @@ be run as they are: `spot examples/<name>.toml`. They share one stylesheet,
 |------|-------|
 | [`launcher.toml`](launcher.toml) | An **application launcher** with prefix sources: `=` calculator, `.` files, `@` web search, `>` run |
 | [`run.toml`](run.toml) | A **run bar**: just a search box (default source, `hide_empty`, positioned from the top) |
-| [`sources/`](sources/) | The four commands the launcher examples call: `calc.sh`, `files.sh`, `web.sh`, `run.sh`. Each header shows the `[[sources]]` entry that uses it |
+| [`sources/`](sources/) | The commands the launcher examples call: `calc.sh`, `files.sh`, `web.sh`, `run.sh` and `run-command.sh` (what a run row does on Enter). The package installs them in `/usr/lib/spot/sources/`; each header shows the `[[sources]]` entry that uses it |
 
 The guide for all of this is [`docs/launcher.md`](../docs/launcher.md).
 

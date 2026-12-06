@@ -4,18 +4,18 @@
 #   [[sources]]                      # in a launcher, behind a prefix:
 #   name     = "run"
 #   prefix   = ">"
-#   exec     = "run.sh {query}"
-#   activate = "sh -c {value}"
+#   exec     = "/usr/lib/spot/sources/run.sh {query}"
+#   activate = "/usr/lib/spot/sources/run-command.sh {value}"
 #
 #   [[sources]]                      # or as the default of a bare run bar (run.toml):
 #   name     = "run"
 #   default  = true
-#   exec     = "run.sh {query}"
-#   activate = "sh -c {value}"
+#   exec     = "/usr/lib/spot/sources/run.sh {query}"
+#   activate = "/usr/lib/spot/sources/run-command.sh {value}"
 #
 # First row: exactly what you typed. Below it: programs on your PATH that start with the
-# first word (arguments you typed are kept). A terminal program needs a terminal:
-# activate = "xdg-terminal-exec sh -c {value}" (or a wrapper that retries in one).
+# first word (arguments you typed are kept). run-command.sh starts it, and gives a terminal
+# program (one that fails at once) a terminal; "xdg-terminal-exec sh -c {value}" always does.
 q=$*
 [ -n "$q" ] || exit 0
 first=${q%% *}
