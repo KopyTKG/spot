@@ -49,6 +49,7 @@ func RunDaemon() int {
 		fmt.Fprintln(os.Stderr, "spot: daemon already running")
 		return protocol.ExitSubmitted
 	}
+	trimLog()
 
 	// A leftover from a crash; the lock says nobody is using it. Only a socket:
 	// a mistaken socket path must not delete a file.
@@ -255,5 +256,17 @@ func show(conn net.Conn, sh *ui.Shell, req protocol.Request, reply func(protocol
 		onMain(func() {
 			sh.Sched.Complete(j, protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version})
 		})
+	}
+}
+
+// maxLog is how large the log a client opened for this daemon may grow from
+// one daemon to the next; past it, the daemon that won the lock starts it
+// anew. (A client opens it to append: one that lost the race must not empty
+// the log of the one running.)
+const maxLog = 1 << 20
+
+func trimLog() {
+	if st, err := os.Stdout.Stat(); err == nil && st.Mode().IsRegular() && st.Size() > maxLog {
+		os.Stdout.Truncate(0)
 	}
 }

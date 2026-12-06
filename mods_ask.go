@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -124,8 +125,17 @@ func watchMod(req protocol.Request, how format) int {
 			return 0
 		case errors.Is(err, refused):
 			return protocol.ExitUsage
+		case stale && client.Outdated():
+			// This spot was upgraded under us: go on as the new one, which
+			// the daemon is (never stop it for being newer).
+			if exe, err := os.Executable(); err == nil {
+				err = syscall.Exec(exe, os.Args, os.Environ())
+				fmt.Fprintf(os.Stderr, "spot: watch: restarting as the new spot: %v\n", err)
+			}
+			return protocol.ExitError
 		case stale:
-			continue
+			// The daemon was the old one, and was stopped: the next one is
+			// ours. Not at once again, if it is not.
 		}
 		time.Sleep(pause)
 		pause = min(2*pause, 10*time.Second)

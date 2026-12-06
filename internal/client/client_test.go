@@ -2,11 +2,12 @@ package client
 
 import (
 	"encoding/json"
-	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -143,33 +144,83 @@ func TestDismissExitStatus(t *testing.T) {
 }
 
 // A daemon this client started that exits is reaped, not left a zombie of a
-// long-lived client (spot watch under waybar kept thousands).
+// long-lived client (spot watch under waybar kept thousands); and starting
+// one leaves this process's stdin open (a wrapper of fd 0 closed it once
+// collected, and the daemon connection that took fd 0 after).
 func TestASpawnedDaemonIsReaped(t *testing.T) {
 	dir := t.TempDir()
 	exe := filepath.Join(dir, "fake-spot")
-	if err := os.WriteFile(exe, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+	pids := filepath.Join(dir, "pids")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\necho $$ >> "+pids+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("XDG_STATE_HOME", dir)
-	t.Setenv("XDG_CONFIG_HOME", dir) // no log path of the real config
-	oldExe, oldExited := daemonExe, daemonExited
-	t.Cleanup(func() { daemonExe, daemonExited = oldExe, oldExited })
+	oldExe, oldLog := daemonExe, logPath
+	t.Cleanup(func() { daemonExe, logPath = oldExe, oldLog })
 	daemonExe = func() (string, error) { return exe, nil }
-	reaped := make(chan int, 4)
-	daemonExited = func(pid int) { reaped <- pid }
+	log := filepath.Join(dir, "daemon.log")
+	os.WriteFile(log, []byte("the running daemon's\n"), 0o600)
+	logPath = func() string { return log }
+	var before syscall.Stat_t
+	if err := syscall.Fstat(0, &before); err != nil {
+		t.Skip("no stdin to keep")
+	}
 	for range 3 {
 		if err := spawnDaemon(); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for range 3 {
-		select {
-		case pid := <-reaped:
-			if _, err := os.Stat(fmt.Sprintf("/proc/%d", pid)); err == nil {
-				t.Errorf("pid %d is still there", pid)
+	runtime.GC()
+	runtime.GC()
+	time.Sleep(50 * time.Millisecond) // finalizers run
+	var after syscall.Stat_t
+	if err := syscall.Fstat(0, &after); err != nil || after.Ino != before.Ino || after.Dev != before.Dev {
+		t.Errorf("stdin was closed or replaced: %v", err)
+	}
+	if b, _ := os.ReadFile(log); !strings.HasPrefix(string(b), "the running daemon's\n") {
+		t.Errorf("a spawn emptied the log: %q", b)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		b, _ := os.ReadFile(pids)
+		left := 0
+		for _, pid := range strings.Fields(string(b)) {
+			if _, err := os.Stat("/proc/" + pid); err == nil {
+				left++
 			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("a spawned daemon that exited was not reaped")
+		}
+		if len(strings.Fields(string(b))) == 3 && left == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("pids %q: %d not reaped", b, left)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// A stale answer stops the daemon, unless this client is the outdated one:
+// an old watch and a new daemon stopped each other without end after an
+// upgrade.
+func TestAnOutdatedClientLeavesTheDaemon(t *testing.T) {
+	for _, old := range []bool{false, true} {
+		quits := make(chan struct{}, 8)
+		fakeDaemon(t, func(c net.Conn, req protocol.Request) {
+			if req.Op == protocol.OpQuit {
+				quits <- struct{}{}
+				json.NewEncoder(c).Encode(protocol.Response{})
+				return
+			}
+			json.NewEncoder(c).Encode(protocol.Response{Stale: true})
+		})
+		was := outdated
+		outdated = func() bool { return old }
+		stale, err := Watch(protocol.Request{Op: protocol.OpWatch, Version: protocol.Version}, func(protocol.Response) error { return nil })
+		outdated = was
+		if !stale || err != nil {
+			t.Errorf("old=%v: stale %v, %v", old, stale, err)
+		}
+		if got := len(quits) > 0; got == old {
+			t.Errorf("old=%v: stopped the daemon: %v", old, got)
 		}
 	}
 }

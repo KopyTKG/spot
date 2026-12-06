@@ -5,8 +5,17 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 ## Unreleased
 
-- A daemon a client started is waited on: a long-lived `spot watch` (waybar's) no longer keeps
-  every daemon it started that exited as a zombie process.
+- **After an upgrade, an old client no longer stops the new daemon.** A `spot watch` (waybar's)
+  still running the replaced binary was told the daemon is of another version, stopped it, started
+  it again and was told the same, without end: thousands of daemons in minutes. A client whose own
+  binary was replaced leaves the daemon alone, and a watch restarts itself as the new spot.
+- Starting the daemon no longer closes the client's stdin: it wrapped fd 0 as "/dev/null", and Go
+  closed it once the wrapper was collected, then the daemon connection that took fd 0 after it. A
+  long-lived watch could hang, its waybar module frozen.
+- A daemon a client started is waited on: a long-lived `spot watch` no longer keeps every daemon it
+  started that exited as a zombie process.
+- A client that starts a daemon appends to the log instead of emptying it (one that lost the race
+  emptied the running daemon's); the daemon that runs starts the log anew past 1 MB.
 
 ## 0.14.1 — 2026-12-06
 
