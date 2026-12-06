@@ -125,6 +125,7 @@ var descriptions = map[string]string{
 	"MenuConfig.height":             "Height of the list in pixels.",
 	"MenuConfig.terminal":           "The command that opens a terminal. Default xdg-terminal-exec.",
 	"MenuConfig.columns":            "Show pages as tiles this many wide; 0 or 1 is a list.",
+	"MenuConfig.search":             "false: no search box until you type; typing still searches. Default true.",
 	"Page.title":                    "Heading of the page.",
 	"Page.entry":                    "The rows written here.",
 	"Page.columns":                  "Tiles wide, instead of [menu] columns.",

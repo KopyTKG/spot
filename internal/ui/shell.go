@@ -102,6 +102,8 @@ func (s *Shell) Init() {
 		}
 		s.fade.keyPressed()
 		s.win.SetFocusVisible(true) // whoever uses keys must see where they are
+		d.forward = func(w gtk.Widgetter) bool { return keys.Forward(w) }
+		defer func() { d.forward = nil }()
 		return d.onKey(keyval, state, s.win.Focus())
 	})
 	win.AddController(keys)

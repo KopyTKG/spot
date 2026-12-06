@@ -42,6 +42,9 @@ type dialog struct {
 	out, errOut bytes.Buffer // what `spot` prints to stdout / stderr when this ends
 
 	onKey func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool // window key press, capture phase
+	// forward gives the key press onKey is handling to another widget, as it
+	// came (a dead key, an input method's): nil outside a press, and in tests.
+	forward func(gtk.Widgetter) bool
 	// open shows another config in this window; failed is told why it did not
 	// happen. nil outside a shell.
 	open    func(name string, failed func(error))

@@ -536,6 +536,10 @@
           "description": "Grey text in the search box.",
           "type": "string"
         },
+        "search": {
+          "description": "false: no search box until you type; typing still searches. Default true.",
+          "type": "boolean"
+        },
         "start": {
           "description": "The first page. Default \"main\".",
           "type": "string"

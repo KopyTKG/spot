@@ -1094,6 +1094,7 @@ exec  = "hyprshot -m region"
 | `height` | `320` | Height of the list, px |
 | `terminal` | `xdg-terminal-exec` | The command that opens a terminal; spot adds `sh -c <command>` |
 | `columns` | `1` | Show pages as a grid of tiles this many wide (up to 12); `1` is a list. A page can set its own |
+| `search` | `true` | `false`: no search box while nothing is typed, for a small menu of tiles. Typing still searches: the box comes with the first key (a dead key, compose and an input method work as in a shown box) or a paste, and goes when it is empty again. Shortcuts and a space start no search. `placeholder` is then never seen, and a live page (`live = true`) shows no hint that it waits for typing |
 
 A page has a `title` (default: its name) and one or more `[[page.<name>.entry]]`. An entry has a
 `label` and **exactly one** of:

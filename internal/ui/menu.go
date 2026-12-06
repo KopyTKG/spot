@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -268,6 +269,22 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	root.Append(problem)
 	d.root = root
 	d.firstFocus = search
+	// search = false: the box only while something is typed. The keys reach
+	// onKey first whatever has focus, and the first printable one brings it.
+	hideSearch := !cfg.SearchShown()
+	if hideSearch {
+		search.SetVisible(false)
+		root.SetFocusable(true)
+		d.firstFocus = root
+	}
+	// focusSearch focuses the box, or the menu while the box is hidden.
+	focusSearch := func() {
+		if search.Visible() {
+			search.GrabFocus()
+		} else {
+			root.GrabFocus()
+		}
+	}
 
 	var stopEnd func() // gives up a live query when the menu ends
 	end := func(r result) {
@@ -698,7 +715,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 						}
 						if err != nil {
 							say(err.Error())
-							search.GrabFocus()
+							focusSearch()
 							return
 						}
 						end(result{submitted: true, then: thenNothing})
@@ -765,7 +782,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 						}
 						if err != nil {
 							say(err.Error())
-							search.GrabFocus()
+							focusSearch()
 							return
 						}
 						end(result{submitted: true, then: thenNothing})
@@ -859,6 +876,15 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 
 	d.hook(btn, btn.ConnectClicked(goBack))
 	d.hook(search, search.ConnectSearchChanged(func() {
+		switch text := search.Text(); {
+		case hideSearch && text == "" && search.Visible():
+			search.SetVisible(false)
+			root.GrabFocus()
+		case hideSearch && text != "" && !search.Visible(): // a paste that came late
+			search.SetVisible(true)
+			search.GrabFocus()
+			search.SetPosition(-1)
+		}
 		if search.Text() != m.query {
 			if cfg.Pages[m.page].Live {
 				want(0)
@@ -934,6 +960,24 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			step(-10)
 		case keyval == gdk.KEY_Page_Down:
 			step(10)
+		case hideSearch && !search.Visible() && d.forward != nil && func() bool { ok, _ := mayType(keyval, state); return ok }():
+			// The key itself to the box's text: a dead key, compose or an
+			// input method makes of it what typing into a shown box would.
+			// A paste comes later (search-changed shows the box then); a key
+			// the text did not take hides it again. A dead key waiting for
+			// its letter keeps it.
+			_, paste := mayType(keyval, state)
+			search.SetVisible(true)
+			search.GrabFocus()
+			if !d.forward(textOf(search)) || paste && search.Text() == "" {
+				search.SetVisible(false)
+				root.GrabFocus()
+			}
+		case hideSearch && !search.Visible() && typed(keyval, state) != 0: // no key press to forward
+			search.SetVisible(true)
+			search.GrabFocus()
+			search.SetText(string(typed(keyval, state)))
+			search.SetPosition(-1)
 		default:
 			return false
 		}
@@ -942,6 +986,47 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	want(0)
 	show(0)
 	return d
+}
+
+// shortcut is what a key held with these is: never typing.
+const shortcut = gdk.ControlMask | gdk.AltMask | gdk.SuperMask | gdk.MetaMask | gdk.HyperMask
+
+// mayType is whether a key press may start a search: a character (not a
+// space), a dead or compose key, which an input method turns into one, or a
+// paste (Ctrl+V, Shift+Insert). paste says it was a paste.
+func mayType(keyval uint, state gdk.ModifierType) (ok, paste bool) {
+	if (keyval == gdk.KEY_v || keyval == gdk.KEY_V) && state&shortcut == gdk.ControlMask ||
+		keyval == gdk.KEY_Insert && state&gdk.ShiftMask != 0 && state&shortcut == 0 {
+		return true, true
+	}
+	if state&shortcut != 0 {
+		return false, false
+	}
+	dead := keyval >= gdk.KEY_dead_grave && keyval <= gdk.KEY_dead_greek || keyval == gdk.KEY_Multi_key
+	return dead || typed(keyval, state) != 0, false
+}
+
+// textOf is the text widget inside a search box, which takes the keys.
+func textOf(search *gtk.SearchEntry) gtk.Widgetter {
+	for c := search.FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
+		if t, ok := c.(*gtk.Text); ok {
+			return t
+		}
+	}
+	return search
+}
+
+// typed is the character keyval types, 0 for none or for a shortcut (Ctrl,
+// Alt, Super held) or a space, which starts no search.
+func typed(keyval uint, state gdk.ModifierType) rune {
+	if state&shortcut != 0 {
+		return 0
+	}
+	r := rune(gdk.KeyvalToUnicode(keyval))
+	if r == ' ' || !unicode.IsPrint(r) {
+		return 0
+	}
+	return r
 }
 
 // entryTo is the row of page that leads to next.
