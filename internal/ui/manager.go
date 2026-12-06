@@ -433,7 +433,7 @@ func (m *Manager) key(keyval uint, state gdk.ModifierType) bool {
 		m.atTerminal("revoke")
 	case ctrl && (keyval == gdk.KEY_q || keyval == gdk.KEY_w):
 		m.win.Close()
-	case keyval == gdk.KEY_F5 || ctrl && keyval == gdk.KEY_r:
+	case keyval == gdk.KEY_F5 || ctrl && (keyval == gdk.KEY_r || keyval == gdk.KEY_R):
 		m.reload()
 	case keyval == gdk.KEY_Right && m.in(m.items):
 		m.focusPages()

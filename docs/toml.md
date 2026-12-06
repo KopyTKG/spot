@@ -1207,8 +1207,8 @@ them in double quotes. A key starting with `-` is refused unless the page allows
 
 Rows are fetched when the page is first opened and kept while the menu is open: once, or once per
 pick and per query (below). While they are on the way the page is empty. If they cannot be had, the page says why and its written entries still work, and they are not kept:
-the page asks again when it is opened again. F5 or Ctrl+R fetches the page shown again (the rows
-stay until the new ones come; not while they are still on the way). The search covers
+the page asks again when it is opened again. F5 or Ctrl+R fetches the page shown again, not while
+any are still on the way (the rows shown stay until the new ones come, unless you search meanwhile). The search covers
 a fed page's rows only while you are on it.
 
 **The pick before.** A page reached through `then` gets the row picked there: in `$SPOT_PICKED` (its

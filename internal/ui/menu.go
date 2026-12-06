@@ -460,6 +460,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				}
 				f.rows, f.note, f.done = rows, note, true
 				now := cfg.Pages[m.page]
+				if m.sources[at] != f { // fetched again since (F5, a switch): that one says
+					return
+				}
 				if d.done || m.sourceOf(now, at.query) != at || now.Live && strings.TrimSpace(search.Text()) != at.query {
 					return
 				}
@@ -515,7 +518,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		at := m.sourceOf(p, query)
-		if f := m.sources[at]; f != nil && f.done && !f.failed() {
+		// A query that failed is asked again when come back to from another,
+		// not for a space typed after it.
+		if f := m.sources[at]; f != nil && f.done && (!f.failed() || at == m.live) {
 			m.live = at
 			say(f.note)
 			return
@@ -891,11 +896,17 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		switch {
 		case keyval == gdk.KEY_Escape:
 			end(result{})
-		case keyval == gdk.KEY_F5 || keyval == gdk.KEY_r && state&gdk.ControlMask != 0:
+		case keyval == gdk.KEY_F5 || (keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&gdk.ControlMask != 0:
 			// The page's rows fetched again, as the mod manager reads again;
-			// not while they are still being fetched.
+			// not while any are still being fetched: a mod asked twice could
+			// ask for a password twice.
 			if p := cfg.Pages[m.page]; p.Dynamic() {
-				if f := m.sources[m.sourceOf(p, m.live.query)]; f == nil || f.done {
+				query := ""
+				if p.Live {
+					query = strings.TrimSpace(search.Text())
+				}
+				f := m.sources[m.sourceOf(p, query)]
+				if (f == nil || f.done) && liveTimer == 0 && !(p.Ask != "" && asking) {
 					switches.refetch() // the rows shown stay until the new ones come
 				}
 			}
