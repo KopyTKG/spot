@@ -160,6 +160,7 @@ Not tied to a release above:
 | 0.14.0 | Menu pages: the pick before, rows asked of a mod, ticked rows and live queries (#64) |
 | 0.14.1 | `--dismiss` exit status (#71); window and workspace focus, key bindings and `app.launch` for mods (#69) |
 | 0.14.2 | No stop/start storm after an upgrade, stdin kept, spawned daemons reaped, the daemon log appended to |
+| 0.14.3 | `hyprland.monitor.set` stops a mirror (`mirror = "none"`) and turns a monitor that is off on; a monitor named `none` is not taken for a mirror |
 
 ## Not planned
 
