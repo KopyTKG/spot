@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
@@ -248,17 +249,27 @@ func touched(ctx context.Context, verb, unit string) ([]map[string]string, error
 			active := p["ActiveState"] == "active" || p["ActiveState"] == "reloading"
 			how := i.how
 			if how == unneeded {
-				if p["StopWhenUnneeded"] == "yes" && p["ActiveState"] == "active" && !stopped[i.name] {
+				// Any state but stopped: one reloading or starting is stopped
+				// once that ends, if nothing needs it then.
+				st := p["ActiveState"]
+				if p["StopWhenUnneeded"] == "yes" && st != "inactive" && st != "failed" && !stopped[i.name] {
 					waiting[i.name] = p
 				}
 				continue
 			}
+			if how == stopping {
+				// Whatever its state: one starting now is stopped too, and
+				// needs nothing after. By the name asked and by its Id, which
+				// other units' lists use (an alias is asked by another name).
+				for _, n := range []string{i.name, p["Id"]} {
+					if n != "" {
+						stopped[n] = true
+						delete(waiting, n)
+					}
+				}
+			}
 			if !own && (how == starting && active || how == stopping && !active) {
 				continue // nothing changes for it
-			}
-			if how == stopping {
-				stopped[i.name] = true
-				delete(waiting, i.name)
 			}
 			if spotsUnit(i.name) || spotsUnit(p["Id"]) {
 				return nil, fmt.Errorf("%s %s would touch %s, which is spot's own", verb, unit, i.name)
@@ -309,7 +320,9 @@ func unneededNow(ctx context.Context, waiting map[string]map[string]string, stop
 			return nil, err
 		}
 		for n, u := range ask {
-			if st := blocks[n]["ActiveState"]; blocks[n]["LoadState"] == "loaded" && (st == "active" || st == "reloading" || st == "activating") {
+			// Running now: not one still starting, whose start may fail
+			// and let go of what it needed after this check.
+			if st := blocks[n]["ActiveState"]; blocks[n]["LoadState"] == "loaded" && (st == "active" || st == "reloading") {
 				running[u] = true
 			}
 		}
@@ -339,10 +352,18 @@ func serviceUnit(unit string) error {
 	return nil
 }
 
+// serviceMu makes service actions one at a time: what one checks (which unit
+// still needs another) must not be changed by another until it is done. Two
+// stops at once, of the only two units needing a third, would each see the
+// other still running.
+var serviceMu sync.Mutex
+
 func serviceDo(ctx context.Context, a action.Asker, verb, unit string) error {
 	if err := serviceUnit(unit); err != nil {
 		return fmt.Errorf("%s %w", verb, err)
 	}
+	serviceMu.Lock()
+	defer serviceMu.Unlock()
 	folders, err := writable(a)
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", verb, unit, err)

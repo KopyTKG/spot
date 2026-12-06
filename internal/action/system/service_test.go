@@ -326,3 +326,54 @@ func TestAUnitStillNeededStays(t *testing.T) {
 		t.Errorf("needed only by what stops along: %v", err)
 	}
 }
+
+// What the review of the still-needed rule found: each is refused, as before it.
+func TestAUnitNeededOnlyByWhatStopsStops(t *testing.T) {
+	home(t)
+	dir, _ := fakes(t)
+	target := []string{"ActiveState=active", "StopWhenUnneeded=yes", "ExecStart=", "ConsistsOf=spot.service"}
+	unit(t, dir, "spot.service", "ActiveState=active")
+	refused := func(what string, m action.Asker, verb, u string) {
+		t.Helper()
+		if _, err := do(m, "service."+verb, map[string]any{"unit": u}); err == nil || !strings.Contains(err.Error(), "spot's own") {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	allowed := func(what string, m action.Asker, verb, u string) {
+		t.Helper()
+		if _, err := do(m, "service."+verb, map[string]any{"unit": u}); err != nil {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	m := services("waybar.service", "bar-alias.service")
+
+	// A needer still starting that the stop stops along: it needs nothing after.
+	unit(t, dir, "waybar.service", "ActiveState=active", "RequiredBy=other.service", "Requires=t.target")
+	unit(t, dir, "other.service", "ActiveState=activating", "Requires=t.target")
+	unit(t, dir, "t.target", append(target, "RequiredBy=waybar.service other.service")...)
+	refused("a starting needer stopped along", m, "stop", "waybar.service")
+
+	// A needer still starting, not stopped: its start may fail, so it does not count.
+	unit(t, dir, "waybar.service", "ActiveState=active", "Requires=t.target")
+	unit(t, dir, "t.target", append(target, "RequiredBy=waybar.service other.service")...)
+	refused("a starting needer", m, "stop", "waybar.service")
+	unit(t, dir, "other.service", "ActiveState=active", "Requires=t.target")
+	allowed("a running needer", m, "stop", "waybar.service")
+	unit(t, dir, "other.service", "LoadState=not-found", "ActiveState=active")
+	refused("a needer not loaded", m, "stop", "waybar.service")
+
+	// Asked by an alias: other units list the unit by its Id.
+	unit(t, dir, "bar-alias.service", "Id=waybar.service", "ActiveState=active", "Requires=t.target")
+	unit(t, dir, "t.target", append(target, "RequiredBy=waybar.service")...)
+	refused("stopped by an alias", m, "stop", "bar-alias.service")
+
+	// Reloading now, stopped once that ends.
+	unit(t, dir, "t.target", "ActiveState=reloading", "StopWhenUnneeded=yes", "ExecStart=", "ConsistsOf=spot.service", "RequiredBy=waybar.service")
+	refused("a reloading unit", m, "stop", "waybar.service")
+
+	// Judged again as more stops: t1 is needed by t2, until t2 is found unneeded.
+	unit(t, dir, "waybar.service", "ActiveState=active", "Wants=t1.target t2.target")
+	unit(t, dir, "t2.target", "ActiveState=active", "StopWhenUnneeded=yes", "ExecStart=", "WantedBy=waybar.service", "Wants=t1.target")
+	unit(t, dir, "t1.target", append(target, "WantedBy=waybar.service t2.target")...)
+	refused("judged again", m, "stop", "waybar.service")
+}
