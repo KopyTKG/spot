@@ -455,7 +455,7 @@ func TestMenuHiddenSearchForwardsTheKey(t *testing.T) {
 		t.Errorf("a dead key taken: shown %v, %q", box.Visible(), box.Text())
 	}
 	m.search("x")
-	m.search("") // empty again: hidden
+	m.search("")                                             // empty again: hidden
 	m.d.forward = func(w gtk.Widgetter) bool { return true } // a paste with nothing to paste
 	m.d.onKey(gdk.KEY_v, gdk.ControlMask, nil)
 	if box.Visible() {
