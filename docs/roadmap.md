@@ -158,6 +158,7 @@ Not tied to a release above:
 | 0.13.0 | Built-in actions for audio outputs, brightness, the notification mode, a window's opacity and every window; a root command's output for its mod |
 | 0.13.1 | The launcher's ready-made sources are installed in /usr/lib/spot/sources, with run-command.sh |
 | 0.14.0 | Menu pages: the pick before, rows asked of a mod, ticked rows and live queries (#64) |
+| 0.14.1 | `--dismiss` exit status (#71); window and workspace focus, key bindings and `app.launch` for mods (#69) |
 
 ## Not planned
 
