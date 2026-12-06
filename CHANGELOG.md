@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.15.0 — 2026-12-06
 
 - Mods can tell where the disk space went, and clean caches (#70):
   - `disk.read` (`[permissions.disk] read`): the filesystems mounted, with size, used and free, as `df` shows them.

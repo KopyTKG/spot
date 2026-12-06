@@ -162,6 +162,7 @@ Not tied to a release above:
 | 0.14.2 | No stop/start storm after an upgrade, stdin kept, spawned daemons reaped, the daemon log appended to |
 | 0.14.3 | `hyprland.monitor.set` stops a mirror (`mirror = "none"`) and turns a monitor that is off on; a monitor named `none` is not taken for a mirror |
 | 0.14.4 | A menu page whose rows failed asks again when opened again; F5 / Ctrl+R fetch the page shown again ([#72](https://github.com/KopyTKG/spot/issues/72)) |
+| 0.15.0 | Mods see the filesystems (`disk.read`), count a folder without reading it (`spot.size`, `[permissions.size]`) and remove inside a write grant (`spot.remove`) ([#70](https://github.com/KopyTKG/spot/issues/70)) |
 
 ## Not planned
 
