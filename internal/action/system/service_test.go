@@ -422,7 +422,40 @@ func TestAProgramNamedWithoutAFolder(t *testing.T) {
 			t.Errorf("%s: allowed", prog)
 		}
 	}
-	if got, err := systemdFinds("kill", ""); err != nil || got != filepath.Join(sys, "kill") {
+	if got, _, err := systemdFinds("kill", ""); err != nil || len(got) != 1 || got[0] != filepath.Join(sys, "kill") {
 		t.Errorf("found %q, %v", got, err)
+	}
+
+	// systemctl says an ExecSearchPath with spaces between its folders.
+	unit(t, dir, "waybar.service", "ActiveState=active", "ExecReload=kill -SIGUSR2 $MAINPID", "ExecSearchPath="+filepath.Join(sys, "none")+" "+sys)
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err != nil {
+		t.Errorf("an ExecSearchPath of two folders: %v", err)
+	}
+	unit(t, dir, "waybar.service", "ActiveState=active", "ExecReload=kill -SIGUSR2 $MAINPID", "ExecSearchPath="+mine+" "+sys)
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err == nil || !strings.Contains(err.Error(), "may write") {
+		t.Errorf("two folders, one a mod may write: %v", err)
+	}
+
+	// A folder systemd looks in before the one it finds kill in, that a mod
+	// may write: a kill put there later would run. Refused, kill there or not.
+	unit(t, dir, "waybar.service", "ActiveState=active", "ExecReload=kill -SIGUSR2 $MAINPID")
+	empty := filepath.Join(h, "empty")
+	os.MkdirAll(empty, 0o755)
+	mayWrite(t, empty)
+	systemdSearch = []string{empty, sys}
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err == nil || !strings.Contains(err.Error(), "may write") {
+		t.Errorf("an earlier folder a mod may write: %v", err)
+	}
+	// Every file of the name is checked, not only the one systemd would run.
+	mayWrite(t, mine)
+	systemdSearch = []string{sys, mine}
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err == nil || !strings.Contains(err.Error(), "may write") {
+		t.Errorf("a later file a mod may write: %v", err)
+	}
+	// A file systemd cannot run is not found: not one to run.
+	os.Chmod(filepath.Join(sys, "kill"), 0o644)
+	systemdSearch = []string{sys}
+	if _, _, err := systemdFinds("kill", ""); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Errorf("not executable: %v", err)
 	}
 }

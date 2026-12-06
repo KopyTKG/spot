@@ -5,9 +5,10 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 ## Unreleased
 
-- A unit's program named without a folder (Waybar's unit reloads with `kill`) is found where systemd finds it (the
-  unit's `ExecSearchPath`, else systemd's fixed list of system folders, never your `PATH`), and that file is checked.
-  Restarting such a unit was refused as "not a full path".
+- A program a unit names without a folder (Waybar's unit reloads with `kill`) is checked where systemd may find it:
+  every folder of the unit's `ExecSearchPath`, else of systemd's built-in folders, never your `PATH`. Each folder must be
+  one no approved mod may write, and every file of that name in them is checked. Restarting such a unit was refused as
+  "not a full path".
 
 ## 0.16.1 — 2026-12-06
 
