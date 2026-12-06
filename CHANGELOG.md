@@ -5,11 +5,11 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 ## Unreleased
 
-- Root commands run with root's `PATH` (`/usr/local/sbin:/usr/local/bin:/usr/bin`), never the daemon's. sudo keeps the
-  caller's `PATH` unless sudoers sets `secure_path`, which Arch's does not: a root command that is a script (`paccache`
-  runs `find`, `xargs`, `rm` by name) would have run a program from `~/.local/bin` or a mise shim as root. spot now
-  gives the escalator root's `PATH`, an old one in `/etc/spot` too, and the example escalator sets it itself; installing
-  the new example again is still worth it.
+- Root commands run with root's `PATH` (`/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`), never the daemon's, whatever sudoers says:
+  spot gives it to the escalator, an old one in `/etc/spot` too, and the example escalator sets it itself. sudo keeps
+  the caller's `PATH` unless sudoers sets `secure_path`. Arch's default sudoers sets it, but an edited one, another
+  distribution or another escalator may not, and a root command that is a script (`paccache` runs `find`, `xargs`, `rm`
+  by name) would then run a program from `~/.local/bin` or a mise shim as root.
 
 ## 0.15.0 — 2026-12-06
 

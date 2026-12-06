@@ -64,11 +64,14 @@ func Command(need, requester, reason string, argv ...string) (*exec.Cmd, error) 
 }
 
 // RootPATH is the PATH a root command finds programs on: root's folders only.
-// sudo keeps the caller's PATH unless sudoers sets secure_path (Arch's does
-// not), and many root commands are scripts that run others by name
-// (paccache runs find, xargs, rm): with the daemon's PATH, a program you could
-// write (~/.local/bin, a mise shim) would run as root.
-const RootPATH = "/usr/local/sbin:/usr/local/bin:/usr/bin"
+// sudo keeps the caller's PATH unless sudoers sets secure_path. Arch's default
+// sudoers sets it, but an edited one, another distribution or another
+// escalator (doas) may not, and many root commands are scripts that run others
+// by name (paccache runs find, xargs, rm): with the daemon's PATH, a program
+// you could write (~/.local/bin, a mise shim) would run as root. spot does not
+// depend on secure_path. The sbin folders are for systems where they are
+// folders of their own; on Arch they lead to /usr/bin.
+const RootPATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 // Environ is env with PATH set to RootPATH, whatever it was: what the
 // escalator, and so sudo, gets.

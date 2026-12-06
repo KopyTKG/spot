@@ -127,7 +127,7 @@ func TestTheExampleEscalatorWithoutATerminal(t *testing.T) {
 // caller's PATH (sudo keeps it without secure_path).
 func rootPATH(t *testing.T, d string) {
 	t.Helper()
-	if b, _ := os.ReadFile(d + "/path"); string(b) != "/usr/local/sbin:/usr/local/bin:/usr/bin" {
+	if b, _ := os.ReadFile(d + "/path"); string(b) != "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" {
 		t.Errorf("sudo got PATH %q", b)
 	}
 }
