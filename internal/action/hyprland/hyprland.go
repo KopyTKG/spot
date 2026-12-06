@@ -527,14 +527,23 @@ func setOrToggle(c action.Checked, same func(any) bool) (any, error) {
 	return alts[0], nil
 }
 
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 func near(a, b float64, tolerance float64) bool { return math.Abs(a-b) <= tolerance }
 
-// monitorRule is hl.monitor for a monitor that stays on, from what is now
-// and what is asked.
-// noMirror is the mirror that stops mirroring: no monitor is called that
-// (a name Hyprland gives is a connector, DP-1, HDMI-A-1).
+// noMirror is the mirror that stops mirroring. It is also what Hyprland
+// reports in mirrorOf for a monitor that mirrors none, so a monitor that is
+// called that (a headless output can be) cannot be mirrored.
 const noMirror = "none"
 
+// monitorRule is hl.monitor for a monitor, from what is now and what is
+// asked; a monitor that is off is turned on. mirror is a monitor's name, ""
+// for none as now, or noMirror to stop mirroring.
 func monitorRule(m monitor, mode, position string, scale float64, transform int64, vrr *int64, mirror string) string {
 	var b strings.Builder
 	b.WriteString("/eval hl.monitor({ output = " + str(m.Name) + ", mode = " + str(mode) + ", position = " + quotedPosition(position) +
@@ -586,6 +595,9 @@ func currentMode(m monitor) string {
 // mirrorOf as that monitor's id; a name is taken only if it is one of ms.
 func currentMirror(m monitor, ms []monitor) string {
 	for _, o := range ms {
+		if m.MirrorOf == "" || m.MirrorOf == noMirror {
+			return ""
+		}
 		if o.Name != m.Name && (m.MirrorOf == strconv.FormatInt(o.ID, 10) || m.MirrorOf == o.Name) && action.PlainName(o.Name) {
 			return o.Name
 		}
@@ -752,7 +764,13 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		vrr = &v
 	}
 	mirror := currentMirror(m, ms)
+	stop := false // asked to stop mirroring
 	if v, ok := c.Values["mirror"].(string); ok && v == noMirror {
+		stop = true
+		_, named := c.Values["monitor"]
+		if mirror == "" && !m.Disabled && len(c.Values) == 1+btoi(named) {
+			return nil, nil // only "no mirror" asked, and it mirrors none
+		}
 		mirror = noMirror
 	} else if ok {
 		if v == m.Name {
@@ -775,7 +793,7 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		if v, ok := c.Values["mode"].(string); ok && v != "preferred" && n.mode() != v {
 			not = append(not, "mode "+v+" (it is "+n.mode()+")")
 		}
-		if _, ok := c.Values["position"]; ok && (mirror == "" || mirror == noMirror) && position(n) != pos {
+		if _, ok := c.Values["position"]; ok && (mirror == "" || stop) && position(n) != pos {
 			not = append(not, "position "+pos+" (it is "+position(n)+")")
 		}
 		if _, ok := c.Values["scale"]; ok && !near(n.Scale, scale, scaleTolerance) {
@@ -784,7 +802,7 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		if _, ok := c.Values["transform"]; ok && n.Transform != transform {
 			not = append(not, "transform "+integer(transform)+" (it is "+integer(n.Transform)+")")
 		}
-		if mirror == noMirror && currentMirror(n, ms) != "" {
+		if stop && currentMirror(n, ms) != "" {
 			not = append(not, "no mirror (it mirrors "+currentMirror(n, ms)+")")
 		}
 		if n.Disabled {

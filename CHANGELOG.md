@@ -6,8 +6,11 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 ## Unreleased
 
 - `hyprland.monitor.set`: `mirror = "none"` stops mirroring (Hyprland keeps a mirror until a rule
-  clears it), and a monitor that is off is turned on by the change (Hyprland kept it off). Both are
-  read back. For a display mod's Extend after Mirror or Laptop only.
+  clears it). A set on a monitor that is off used to fail with "it is off" (Hyprland kept it off)
+  and now turns it on; `disabled = false` alone does just that. Both are read back. A display mod
+  can now go from Mirror, or from the laptop screen alone, back to Extend.
+- A monitor named `none` (a headless output) no longer makes every other monitor read as mirroring
+  it, or a set mirror it.
 
 ## 0.14.2 — 2026-12-06
 

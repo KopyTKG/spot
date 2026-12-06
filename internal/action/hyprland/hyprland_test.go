@@ -648,6 +648,26 @@ func TestAMonitorThatIsOffIsTurnedOn(t *testing.T) {
 	if got := changes(f.got()); len(got) != 1 || got[0] != want {
 		t.Errorf("sent %q", got)
 	}
+	// A Hyprland that keeps it off is an error saying so.
+	f.mu.Lock()
+	f.replies["j/monitors all"] = strings.Replace(monitorsJSON, `"disabled":false,"mirrorOf":"none","availableModes":["1920x1080`, `"disabled":true,"mirrorOf":"none","availableModes":["1920x1080`, 1)
+	f.keep = true
+	f.mu.Unlock()
+	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "scale": 1.0}); err == nil || !strings.Contains(err.Error(), "it is off") {
+		t.Errorf("%v", err)
+	}
+	// monitor.scale still refuses a monitor that is off: it never turns one on.
+	f.mu.Lock()
+	f.replies["j/monitors all"] = strings.Replace(monitorsJSON, `"disabled":false,"mirrorOf":"none","availableModes":["1920x1080`, `"disabled":true,"mirrorOf":"none","availableModes":["1920x1080`, 1)
+	f.keep = false
+	f.mu.Unlock()
+	before := len(changes(f.got()))
+	if _, err := do("hyprland.monitor.scale", A{"monitor": "DP-1", "set": 1.5}); err == nil || !strings.Contains(err.Error(), "is off") {
+		t.Errorf("%v", err)
+	}
+	if got := changes(f.got()); len(got) != before {
+		t.Errorf("sent %q", got[before:])
+	}
 }
 
 // mirror = "none" stops mirroring: Hyprland keeps a mirror a rule does not
@@ -666,9 +686,12 @@ func TestMirrorNoneStopsMirroring(t *testing.T) {
 	if m := v.([]any)[1].(map[string]any); m["mirror"] != "" {
 		t.Errorf("still mirrors: %v", m)
 	}
-	// Not mirroring already: the same, and nothing else changes.
+	// Not mirroring already: nothing is sent.
 	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "mirror": "none"}); err != nil {
 		t.Error(err)
+	}
+	if got := changes(f.got()); len(got) != 1 {
+		t.Errorf("sent %q", got[1:])
 	}
 	// A Hyprland that answers ok and keeps the mirror is an error saying so.
 	f.replies["j/monitors all"] = strings.Replace(monitorsJSON, `"mirrorOf":"none","availableModes":["1920x1080`, `"mirrorOf":"0","availableModes":["1920x1080`, 1)
@@ -735,5 +758,28 @@ func TestHyprsunsetLeftItsSocket(t *testing.T) {
 	_, err = action.Do(context.Background(), action.Request{Do: "hyprland.look.nightlight", Args: map[string]any{"set": 4000.0}}, action.Asker{Config: true})
 	if err == nil || !strings.Contains(err.Error(), "not running") {
 		t.Errorf("%v", err)
+	}
+}
+
+// Hyprland reports mirrorOf "none" for a monitor that mirrors nothing: a
+// monitor called that (a headless output) is not taken to be mirrored, and a
+// change that asks nothing of the mirror sends none.
+func TestAMonitorCalledNoneIsNotAMirror(t *testing.T) {
+	f := newFake(t)
+	f.replies["j/monitors all"] = strings.Replace(monitorsJSON, `"name":"eDP-1"`, `"name":"none"`, 1)
+	v, err := do("hyprland.read.monitors", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range v.([]any) {
+		if m := m.(map[string]any); m["mirror"] != "" {
+			t.Errorf("mirrors: %v", m)
+		}
+	}
+	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "position": L{2560.0, 0.0}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := changes(f.got()); len(got) != 1 || strings.Contains(got[0], "mirror") {
+		t.Errorf("sent %q", got)
 	}
 }
