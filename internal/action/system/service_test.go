@@ -377,3 +377,52 @@ func TestAUnitNeededOnlyByWhatStopsStops(t *testing.T) {
 	unit(t, dir, "t1.target", append(target, "WantedBy=waybar.service t2.target")...)
 	refused("judged again", m, "stop", "waybar.service")
 }
+
+// A program named without a folder (waybar.service reloads with `kill`) is
+// found as systemd finds it, never on anyone's PATH, and that file checked.
+func TestAProgramNamedWithoutAFolder(t *testing.T) {
+	h := home(t)
+	dir, log := fakes(t)
+	mine := filepath.Join(h, "mine")
+	os.MkdirAll(mine, 0o755)
+	os.WriteFile(filepath.Join(mine, "kill"), []byte("#!/bin/sh\n"), 0o755)
+	sys := t.TempDir()
+	os.WriteFile(filepath.Join(sys, "kill"), []byte("#!/bin/sh\n"), 0o755)
+	old := systemdSearch
+	systemdSearch = []string{filepath.Join(sys, "none"), sys}
+	t.Cleanup(func() { systemdSearch = old })
+	mayWrite(t, mine)
+	m := services("waybar.service")
+	unit(t, dir, "waybar.service", "ActiveState=active", "ExecReload=kill -SIGUSR2 $MAINPID")
+	before := len(log())
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err != nil {
+		t.Fatalf("kill in systemd's own folders: %v", err)
+	}
+	ran := false
+	for _, l := range log()[before:] {
+		ran = ran || strings.Contains(l, "\trestart\t")
+	}
+	if !ran {
+		t.Error("not restarted")
+	}
+	// The user's PATH is not where systemd looks: a kill there changes nothing.
+	t.Setenv("PATH", mine+":"+os.Getenv("PATH"))
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err != nil {
+		t.Errorf("a kill on PATH: %v", err)
+	}
+	// Its ExecSearchPath is: one in a folder a mod may write is refused.
+	unit(t, dir, "waybar.service", "ActiveState=active", "ExecReload=kill -SIGUSR2 $MAINPID", "ExecSearchPath="+mine+":"+sys)
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err == nil || !strings.Contains(err.Error(), "may write") {
+		t.Errorf("found where a mod may write: %v", err)
+	}
+	// Found nowhere, or a name with a folder in it: refused.
+	for _, prog := range []string{"nosuchprogram", "bin/kill"} {
+		unit(t, dir, "waybar.service", "ActiveState=active", "ExecReload="+prog+" -x")
+		if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err == nil {
+			t.Errorf("%s: allowed", prog)
+		}
+	}
+	if got, err := systemdFinds("kill", ""); err != nil || got != filepath.Join(sys, "kill") {
+		t.Errorf("found %q, %v", got, err)
+	}
+}

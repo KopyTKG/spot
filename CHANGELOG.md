@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- A unit's program named without a folder (Waybar's unit reloads with `kill`) is found where systemd finds it (the
+  unit's `ExecSearchPath`, else systemd's fixed list of system folders, never your `PATH`), and that file is checked.
+  Restarting such a unit was refused as "not a full path".
+
 ## 0.16.1 — 2026-12-06
 
 - Restarting or stopping a service no longer counts a unit that stops when unneeded (`StopWhenUnneeded`, such as

@@ -518,6 +518,38 @@ func execs(ctx context.Context, unit string) ([][]string, error) {
 	return all, nil
 }
 
+// systemdSearch is where systemd finds a program a unit names without a
+// folder (`kill`), when the unit sets no ExecSearchPath: a fixed list, never
+// anyone's PATH (systemd.service(5), "Command lines"). A variable for tests.
+var systemdSearch = []string{"/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"}
+
+// systemdFinds is the program systemd runs for prog, as a unit names it: prog
+// itself when it is a full path; else the first executable file of that name
+// in the unit's ExecSearchPath, or in systemdSearch without one. The file found
+// is then checked as a full path would be.
+func systemdFinds(prog, searchPath string) (string, error) {
+	if filepath.IsAbs(prog) {
+		return prog, nil
+	}
+	if prog == "" || strings.ContainsRune(prog, '/') {
+		return "", fmt.Errorf("the program it runs %q is neither a full path nor a name", prog)
+	}
+	dirs := systemdSearch
+	if searchPath != "" {
+		dirs = strings.Split(searchPath, ":")
+	}
+	for _, d := range dirs {
+		if !filepath.IsAbs(d) {
+			continue // refused on its own, as the ExecSearchPath it is in
+		}
+		f := filepath.Join(d, prog)
+		if fi, err := os.Stat(f); err == nil && fi.Mode().IsRegular() && fi.Mode()&0o111 != 0 {
+			return f, nil
+		}
+	}
+	return "", fmt.Errorf("the program it runs %q is not found where systemd looks (%s)", prog, strings.Join(dirs, ":"))
+}
+
 // busLabel is a unit's name as a D-Bus object path holds it: letters and
 // digits, the rest as _ and two hex digits.
 func busLabel(s string) string {
@@ -566,7 +598,11 @@ func unitNotWritable(ctx context.Context, folders []string, p map[string]string)
 		return err
 	}
 	for _, line := range lines {
-		files = append(files, [2]string{"the program it runs", line[0]})
+		prog, err := systemdFinds(line[0], p["ExecSearchPath"])
+		if err != nil {
+			return fmt.Errorf("%s: %w", p["Id"], err)
+		}
+		files = append(files, [2]string{"the program it runs", prog})
 		for _, w := range line[1:] {
 			abs, rel := pathsIn(w)
 			if !strings.Contains(w, "/") && !strings.Contains(w, "=") {
