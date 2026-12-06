@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.16.1 — 2026-12-06
 
 - Restarting or stopping a service no longer counts a unit that stops when unneeded (`StopWhenUnneeded`, such as
   `graphical-session.target`) as stopped while a unit that keeps running still needs it. Restarting Waybar, which like
