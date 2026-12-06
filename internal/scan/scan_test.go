@@ -250,7 +250,7 @@ spot.size("~/Documents")
 spot.remove("~/.ssh/id_ed25519")
 spot.remove(name)
 `, &mod.Permissions{Size: map[string]string{"~/.cache/yay": "r"}, Write: map[string]string{"~/.cache/yay": "w"}})
-	for _, want := range []string{`counts "~/Documents" without permission`, `writes "~/.ssh/id_ed25519" without permission`, "writes a computed path"} {
+	for _, want := range []string{`counts "~/Documents" without permission`, `removes "~/.ssh/id_ed25519" without permission`, "removes a computed path"} {
 		if !has(r.Flagged, want) {
 			t.Errorf("not flagged: %s", want)
 		}

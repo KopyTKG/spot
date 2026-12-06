@@ -43,7 +43,13 @@ func danger(kind, what string) string {
 	case "read":
 		return scan.PlaceRisk(what, false)
 	case "write":
-		return scan.PlaceRisk(what, true)
+		if r := scan.PlaceRisk(what, true); r != "" {
+			return r + "; it may list and remove everything in it too"
+		}
+	case "size":
+		if scan.PlaceRisk(what, false) != "" {
+			return "sees the name and size of everything under it: what you keep there, never what a file holds"
+		}
 	case "env":
 		if secretName(what) {
 			return "its name says it holds a secret"

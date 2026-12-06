@@ -13,6 +13,8 @@ const sizing = `
 "~/sized" = "count it"
 [permissions.write]
 "~/writable" = "w"
+[permissions.read]
+"~/writable/held/inner" = "a read grant inside the write grant"
 `
 
 const sizingLua = `
@@ -41,6 +43,7 @@ func TestSize(t *testing.T) {
 	w := newWorld(t)
 	d := w.dir
 	big := strings.Repeat("x", 300_000)
+	w.file("writable/held/inner/f", "f")
 	w.file("sized/big/a", big)
 	w.file("sized/big/deep/b", big)
 	w.file("sized/small", "s")
@@ -94,6 +97,7 @@ func TestRemove(t *testing.T) {
 	w.file("writable/keep.json", "{}")
 	w.file("writable/one", "1")
 	w.file("sized/x", "x")
+	w.file("writable/held/inner/f", "f")
 	os.Symlink(d+"/outside", d+"/writable/pkg/out")      // a link inside: removed, not followed
 	os.Symlink(d+"/outside", d+"/writable/linked")       // a link itself
 	os.Link(d+"/outside/secret", d+"/writable/pkg/hard") // a second name: only the name goes
@@ -120,6 +124,11 @@ func TestRemove(t *testing.T) {
 	l.expect("outside", "remove", "!no permission", "~/outside/secret")
 	l.expect("by dots", "remove", "!no permission", "~/writable/../outside")
 	l.expect("where it may only count", "remove", "!no permission", "~/sized")
+	l.expect("a folder another grant holds", "remove", "!no permission", "~/writable/held/inner")
+	l.expect("one that holds it", "remove", "!no permission", "~/writable/held")
+	if _, err := os.Stat(d + "/writable/held/inner/f"); err != nil {
+		t.Errorf("the held folder: %v", err)
+	}
 	os.Symlink(d+"/outside", d+"/writable/again")
 	l.expect("into a linked folder", "remove", "!no permission", "~/writable/again/secret")
 	if _, err := os.Stat(filepath.Join(d, "outside/secret")); err != nil {

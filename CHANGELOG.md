@@ -10,7 +10,10 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
   - `spot.size(path)` with a new `[permissions.size]` table: what a folder takes on disk and its biggest entries, as
     `du` counts it. The kernel lets the mod list such a folder and nothing more, so no file there is read.
   - `spot.remove(path)`: a file, a link or a folder with all in it, inside a folder of `write`; never a granted folder
-    itself. A `write` grant may now list its folder too.
+    itself, never across a mount. A `write` grant may now list its folder too, and mods approved before get both
+    without being asked again: the approval now says so of a write grant in a sensitive place.
+  - `disk.read` looks at each mount for at most half a second (a hung network mount cannot hold the daemon), never at
+    an automount point, and leaves out a mount hidden under another.
 
 ## 0.14.4 — 2026-12-06
 
