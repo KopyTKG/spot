@@ -3,6 +3,20 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- **After an upgrade, an old client no longer stops the new daemon.** A `spot watch` (waybar's)
+  still running the replaced binary was told the daemon is of another version, stopped it, started
+  it again and was told the same, without end: thousands of daemons in minutes. A client whose own
+  binary was replaced leaves the daemon alone, and a watch restarts itself as the new spot.
+- Starting the daemon no longer closes the client's stdin: it wrapped fd 0 as "/dev/null", and Go
+  closed it once the wrapper was collected, then the daemon connection that took fd 0 after it. A
+  long-lived watch could hang, its waybar module frozen.
+- A daemon a client started is waited on: a long-lived `spot watch` no longer keeps every daemon it
+  started that exited as a zombie process.
+- A client that starts a daemon appends to the log instead of emptying it (one that lost the race
+  emptied the running daemon's); the daemon that runs starts the log anew past 1 MB.
+
 ## 0.14.1 — 2026-12-06
 
 - **`spot --dismiss` says whether it closed anything** ([#71](https://github.com/KopyTKG/spot/issues/71)):
