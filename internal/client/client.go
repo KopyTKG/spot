@@ -167,9 +167,15 @@ var startUnit = func() bool {
 	return c.Run() == nil
 }
 
+// daemonExe is the program spawnDaemon starts: this one. A test swaps it.
+var daemonExe = os.Executable
+
 // spawnDaemon starts `spot daemon` detached from this process and terminal.
+// It is waited on, not released: a long-lived client (spot watch, which
+// waybar keeps running) would otherwise keep every daemon it started that
+// exited, one that lost the race for the socket among them, as a zombie.
 func spawnDaemon() error {
-	exe, err := os.Executable()
+	exe, err := daemonExe()
 	if err != nil {
 		return err
 	}
@@ -188,8 +194,15 @@ func spawnDaemon() error {
 	if err := c.Start(); err != nil {
 		return err
 	}
-	return c.Process.Release()
+	go func() {
+		c.Wait()
+		daemonExited(c.Process.Pid)
+	}()
+	return nil
 }
+
+// daemonExited is told of a spawned daemon reaped. A test swaps it.
+var daemonExited = func(int) {}
 
 // stopDaemon asks the daemon to exit once idle and waits until its socket is gone.
 func stopDaemon() {

@@ -2,11 +2,13 @@ package client
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
@@ -136,6 +138,38 @@ func TestDismissExitStatus(t *testing.T) {
 		})
 		if got := Control(protocol.OpDismiss); got != want {
 			t.Errorf("daemon said %d: exit %d, want %d", code, got, want)
+		}
+	}
+}
+
+// A daemon this client started that exits is reaped, not left a zombie of a
+// long-lived client (spot watch under waybar kept thousands).
+func TestASpawnedDaemonIsReaped(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "fake-spot")
+	if err := os.WriteFile(exe, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir) // no log path of the real config
+	oldExe, oldExited := daemonExe, daemonExited
+	t.Cleanup(func() { daemonExe, daemonExited = oldExe, oldExited })
+	daemonExe = func() (string, error) { return exe, nil }
+	reaped := make(chan int, 4)
+	daemonExited = func(pid int) { reaped <- pid }
+	for range 3 {
+		if err := spawnDaemon(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		select {
+		case pid := <-reaped:
+			if _, err := os.Stat(fmt.Sprintf("/proc/%d", pid)); err == nil {
+				t.Errorf("pid %d is still there", pid)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a spawned daemon that exited was not reaped")
 		}
 	}
 }
