@@ -1193,17 +1193,80 @@ exec  = 'xdg-terminal-exec ssh "$SPOT_VALUE"'
 
 | Key | |
 |-----|---|
-| `from`, or `run` (with or without `parse`) | Where the rows come from. Without `parse` each line of `run` is a row; `LABEL<TAB>KEY` gives it a key of its own |
+| `from`, `ask`, or `run` (with or without `parse`) | Where the rows come from: a mod's value; what a mod's request returns; your command. Without `parse` each line of `run` is a row; `LABEL<TAB>KEY` gives it a key of its own |
 | `then`, `exec`, `terminal` or `call` | **Exactly one:** go to a page; run a command; run it in a terminal (`hold` works); make a mod's request with the row's key |
 | `group` | Show only the rows whose `group` is the key picked on the page before |
+| `check` | Tick several rows (below). Not with `then` |
+| `live` | What is typed is a query for `run` or `ask`, not a filter (below). `delay` (ms, default 150) and `min_chars` (default 1) go with it |
+| `timeout` | ms before `run` or `ask` is given up: 10000, on a live page 5000; for `ask` at most 5000, the time a mod's request may take |
 | `allow_leading_dash` | Let a key that starts with `-` reach the action |
 
 **A row never becomes part of a command.** It is in `$SPOT_VALUE` (its key) and `$SPOT_LABEL`; write
 them in double quotes. A key starting with `-` is refused unless the page allows it.
 
-Rows are fetched when the page is first opened, once per menu. While they are on the way the page is
-empty. If they cannot be had, the page says why and its written entries still work. The search covers
+Rows are fetched when the page is first opened and kept while the menu is open: once, or once per
+pick and per query (below). While they are on the way the page is empty. If they cannot be had, the page says why and its written entries still work. The search covers
 a fed page's rows only while you are on it.
+
+**The pick before.** A page reached through `then` gets the row picked there: in `$SPOT_PICKED` (its
+key) and `$SPOT_PICKED_LABEL`, for its `run` and for its `exec` and `terminal`; as the first argument
+of its `ask`. Its rows are fetched for each pick (once each: Back and the same pick again shows them at
+once). A `group` page instead fetches once, with no pick, and shows the rows of the pick. The entries
+written on such a page get `$SPOT_PICKED` and `$SPOT_PICKED_LABEL` too ("Install every version of
+it").
+
+```toml
+[page.tools]
+run  = "mise registry"
+then = "versions"
+
+[page.versions]
+run      = 'mise ls-remote -- "$SPOT_PICKED"'
+terminal = 'mise use --global -- "$SPOT_PICKED@$SPOT_VALUE"'
+```
+
+**`ask`** is the mod side of `run`: the rows are what the mod's request returns (a list of rows, as a
+value), asked with the pick before as `args[1]` (`""` on a page reached otherwise) and, on a live
+page, the query as `args[2]`. A request that a later `call` needs the pick for can put it in its keys
+(`"node@22.1.0"`).
+
+**Ticks.** With `check = true`, Tab ticks a row and moves on, and Space ticks one while the search is
+empty; a click on the box does too. Ticks stay while you search, and the line under the list says what
+is ticked. Enter acts on the ticked rows, or on the selected one when none is ticked:
+
+- `exec` and `terminal` get every key in `$SPOT_VALUES` and every label in `$SPOT_LABELS`, one a line,
+  in the order ticked; `$SPOT_VALUE` stays the selected row. Read them into a list, not as words:
+  `mapfile -t keys <<<"$SPOT_VALUES"; pacman -Rs -- "${keys[@]}"`. Several keys of which one has more
+  than a line are refused.
+- `call` gets every key as an argument.
+
+`mapfile` and `<<<` are bash's; `sh` is bash on Arch, elsewhere write `bash -c '…'` or read the
+lines with `while read -r`. Switch rows are not ticked.
+
+A page with ticks, or a live one, is shown as a list, whatever `columns` says.
+
+**Live pages.** With `live = true` the search box asks: what you type goes to `run` (in
+`$SPOT_QUERY`, never pasted into the command) or to `ask`, `delay` ms after the last key and once at
+least `min_chars` (at least 1) are typed, and the rows are its answer as it is, not filtered. Until
+the rows of what is typed are there, Enter picks nothing: not a row of the query before, nor a
+written entry. A run still going when
+you type again is stopped, with what it started. Ticks stay from one query to the next, so you can
+search, tick, and search again. `exec` and `terminal`, and the entries written on the page, also get
+the query in `$SPOT_QUERY`. A mod answers one request at a time and one typed over still runs in
+it, so a live `ask` page asks once at a time: what is typed meanwhile is asked when the answer
+comes. Not with
+`from` (a value takes no query) or `group`.
+
+```toml
+[page.aur]
+title     = "Install from the AUR"
+run       = 'yay -Ssq -- "$SPOT_QUERY" | head -n 200'
+live      = true
+min_chars = 2
+check     = true
+terminal  = 'mapfile -t p <<<"$SPOT_VALUES"; yay -S -- "${p[@]}"'
+hold      = true
+```
 
 ## `[submit]`
 

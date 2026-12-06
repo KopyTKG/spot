@@ -22,6 +22,8 @@ type ModSource interface {
 	// Get is a value; warning says why it is an old one.
 	Get(full string) (result json.RawMessage, warning string, err error)
 	Call(full string, args []string) error
+	// Ask is a request whose answer is wanted: rows of a menu page.
+	Ask(full string, args []string) (json.RawMessage, error)
 	Parse(parser string, input []byte) (json.RawMessage, error)
 }
 
@@ -57,7 +59,7 @@ func (c *Config) UsesMods() bool {
 		return true
 	}
 	for _, p := range c.Pages {
-		if p.From != "" || p.Parse != "" || p.Call != "" {
+		if p.From != "" || p.Parse != "" || p.Call != "" || p.Ask != "" {
 			return true
 		}
 	}

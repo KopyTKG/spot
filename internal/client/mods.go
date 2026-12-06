@@ -35,6 +35,12 @@ func (Mods) Call(full string, args []string) error {
 	return err
 }
 
+// Ask makes a request and returns what it answered.
+func (Mods) Ask(full string, args []string) (json.RawMessage, error) {
+	r, err := ask(protocol.Request{Op: protocol.OpCall, Name: full, Args: args})
+	return r.Result, err
+}
+
 // Parse runs a parser.
 func (Mods) Parse(parser string, input []byte) (json.RawMessage, error) {
 	r, err := ask(protocol.Request{Op: protocol.OpParse, Name: parser, Stdin: string(input)})

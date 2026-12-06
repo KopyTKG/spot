@@ -38,6 +38,10 @@ func (f *fakeMods) Get(full string) (json.RawMessage, string, error) {
 	return json.RawMessage(f.values[full]), f.warning, nil
 }
 
+func (f *fakeMods) Ask(full string, args []string) (json.RawMessage, error) {
+	return nil, errors.New("no requests here")
+}
+
 func (f *fakeMods) Call(full string, args []string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

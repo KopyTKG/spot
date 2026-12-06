@@ -3,6 +3,7 @@ package scheduler
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -166,6 +167,107 @@ func fetch(check shell.Check, it *config.Item, req protocol.Request, mods config
 	}
 }
 
+// Asked is what a page's rows are fetched for: the row picked on the page
+// before (empty on a page reached otherwise), and a live page's query.
+type Asked struct {
+	Picked, PickedLabel, Query string
+}
+
+// FetchPage gets the rows of a menu page. A command sees the pick in
+// $SPOT_PICKED and $SPOT_PICKED_LABEL and a live page's query in $SPOT_QUERY;
+// a mod's request gets them as its arguments: the pick, then the query. They
+// are never pasted into a command. ctx gives the fetch up (a live page's
+// query typed over); it is then not said why there are no rows.
+func FetchPage(ctx context.Context, check shell.Check, p *config.Page, a Asked, env []string, dir string, mods config.ModSource) (rows []config.Row, note string) {
+	if p.Run != "" {
+		// What the caller had from another dialog's rows is not this page's.
+		env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+			for _, k := range []string{"SPOT_VALUE", "SPOT_LABEL", "SPOT_PICKED", "SPOT_QUERY="} {
+				if strings.HasPrefix(kv, k) {
+					return true
+				}
+			}
+			return false
+		})
+		env = append(env, "SPOT_PICKED="+a.Picked, "SPOT_PICKED_LABEL="+a.PickedLabel)
+		if p.Live {
+			env = append(env, "SPOT_QUERY="+a.Query)
+		}
+	}
+	if p.Ask == "" {
+		if p.Run == "" {
+			return Fetch(check, p.From, "", "", env, dir, mods)
+		}
+		out, err := outputCtx(ctx, check, p.Run, env, dir, p.FetchTimeout())
+		switch {
+		case ctx.Err() != nil:
+			return nil, ""
+		case err != nil:
+			return nil, fmt.Sprintf("%s: %v", p.Run, err)
+		case p.Parse == "":
+			return lineRows(out), ""
+		case mods == nil:
+			return nil, "mods are not available here"
+		}
+		raw, err := mods.Parse(p.Parse, out)
+		if err == nil {
+			rows, err = config.Rows(raw)
+		}
+		if err != nil {
+			return nil, err.Error()
+		}
+		return rows, ""
+	}
+	if mods == nil {
+		return nil, "mods are not available here"
+	}
+	args := []string{a.Picked}
+	if p.Live {
+		args = append(args, a.Query)
+	}
+	type answer struct {
+		raw json.RawMessage
+		err error
+	}
+	got := make(chan answer, 1)
+	go func() {
+		raw, err := mods.Ask(p.Ask, args)
+		got <- answer{raw, err}
+	}()
+	limit := time.NewTimer(p.FetchTimeout())
+	defer limit.Stop()
+	select {
+	case <-ctx.Done():
+		return nil, ""
+	case <-limit.C:
+		return nil, p.Ask + ": took too long"
+	case g := <-got:
+		if g.err == nil {
+			rows, g.err = config.Rows(g.raw)
+		}
+		if g.err != nil {
+			return nil, g.err.Error()
+		}
+		return rows, ""
+	}
+}
+
+// lineRows are a command's lines as rows; "LABEL<TAB>KEY" gives one a key of
+// its own.
+func lineRows(out []byte) (rows []config.Row) {
+	for _, line := range stdinLines(string(out)) {
+		if line == "" || strings.ContainsRune(line, 0) {
+			continue
+		}
+		label, key, ok := strings.Cut(line, "\t")
+		if !ok || key == "" {
+			key = label
+		}
+		rows = append(rows, config.Row{Label: label, Key: key})
+	}
+	return rows
+}
+
 // Fetch gets the rows of a menu page: of a mod's value, or of a parser reading
 // what a command prints. note says why there are none, or that they are old.
 func Fetch(check shell.Check, from, run, parse string, env []string, dir string, mods config.ModSource) (rows []config.Row, note string) {
@@ -176,17 +278,7 @@ func Fetch(check shell.Check, from, run, parse string, env []string, dir string,
 		if err != nil {
 			return nil, fmt.Sprintf("%s: %v", run, err)
 		}
-		for _, line := range stdinLines(string(out)) {
-			if line == "" || strings.ContainsRune(line, 0) {
-				continue
-			}
-			label, key, ok := strings.Cut(line, "\t")
-			if !ok || key == "" {
-				key = label
-			}
-			rows = append(rows, config.Row{Label: label, Key: key})
-		}
-		return rows, ""
+		return lineRows(out), ""
 	}
 	fetch(check, &it, protocol.Request{Env: env, Dir: dir}, mods)
 	return it.Rows, it.Note
@@ -195,7 +287,12 @@ func Fetch(check shell.Check, from, run, parse string, env []string, dir string,
 // output is what the dialog's own command prints. It runs as you, like state
 // and exec; only the parser that reads it is sandboxed.
 func output(check shell.Check, cmd string, env []string, dir string, limit time.Duration) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	return outputCtx(context.Background(), check, cmd, env, dir, limit)
+}
+
+// outputCtx is output, given up when ctx is.
+func outputCtx(parent context.Context, check shell.Check, cmd string, env []string, dir string, limit time.Duration) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	var out, errs capture.Buffer
 	c, err := shell.Command(ctx, check, cmd, env, dir)
@@ -208,6 +305,8 @@ func output(check shell.Check, cmd string, env []string, dir string, limit time.
 	c.WaitDelay = 300 * time.Millisecond
 	err = c.Run()
 	switch {
+	case parent.Err() != nil:
+		return nil, parent.Err()
 	case ctx.Err() != nil:
 		return nil, errors.New("took too long")
 	case err != nil && !errors.Is(err, exec.ErrWaitDelay):

@@ -325,6 +325,24 @@ end)
 Arguments arrive as a list of strings. A Lua error becomes a failed call: non-zero exit status, the
 message on stderr, and in a dialog the control goes back to what it showed.
 
+A request can also give the rows of a menu page that asks for it (`ask = "mod.versions"`,
+[toml.md](toml.md#pages-fed-by-mods)): it returns a list of rows, as a value does, and gets the row
+picked on the page before as `args[1]` (`""` when there was none) and, on a live page, what is typed
+as `args[2]`. Unlike a value it is asked again for each pick and each query, so rows can depend on
+them:
+
+```lua
+spot.on("versions", function(args)       -- [page.versions] ask = "mise.versions"
+  local tool = args[1]
+  local r = spot.run({ "mise", "ls-remote", "--", tool })
+  local rows = {}
+  for v in r.stdout:gmatch("[^\n]+") do
+    rows[#rows + 1] = { label = v, key = tool .. "@" .. v }   -- what a later call needs
+  end
+  return rows
+end)
+```
+
 The Hyprland actions a mod can ask the daemon for, and their parameters, are in
 [hyprland-actions.md](hyprland-actions.md).
 
