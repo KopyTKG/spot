@@ -3,6 +3,14 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- Root commands run with root's `PATH` (`/usr/local/sbin:/usr/local/bin:/usr/bin`), never the daemon's. sudo keeps the
+  caller's `PATH` unless sudoers sets `secure_path`, which Arch's does not: a root command that is a script (`paccache`
+  runs `find`, `xargs`, `rm` by name) would have run a program from `~/.local/bin` or a mise shim as root. spot now
+  gives the escalator root's `PATH`, an old one in `/etc/spot` too, and the example escalator sets it itself; installing
+  the new example again is still worth it.
+
 ## 0.15.0 — 2026-12-06
 
 - Mods can tell where the disk space went, and clean caches (#70):

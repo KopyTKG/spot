@@ -16,6 +16,12 @@
 # -p above: bash reads no BASH_ENV and takes no functions from the environment.
 set -u
 
+# Root's folders only, whoever calls: sudo keeps the caller's PATH unless
+# sudoers sets secure_path (Arch's does not), and a root command that is a
+# script runs others by name (paccache runs find, xargs, rm). With your PATH, a
+# program in ~/.local/bin or a shim folder would run as root.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+
 if (($# < 4)) || [[ $3 != -- || $4 != /* ]]; then
 	echo 'usage: escalate <requester> <reason> -- <program> <arguments...>' >&2
 	exit 2

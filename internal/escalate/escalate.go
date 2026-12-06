@@ -13,8 +13,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"gitlab.com/KopyTKG/spot/internal/rootonly"
 )
@@ -56,5 +58,26 @@ func Command(need, requester, reason string, argv ...string) (*exec.Cmd, error) 
 	if len(argv) == 0 || !filepath.IsAbs(argv[0]) {
 		return nil, errors.New("a root command is run by its full path")
 	}
-	return exec.Command(Escalator, append([]string{requester, reason, "--"}, argv...)...), nil
+	cmd := exec.Command(Escalator, append([]string{requester, reason, "--"}, argv...)...)
+	cmd.Env = Environ(os.Environ())
+	return cmd, nil
+}
+
+// RootPATH is the PATH a root command finds programs on: root's folders only.
+// sudo keeps the caller's PATH unless sudoers sets secure_path (Arch's does
+// not), and many root commands are scripts that run others by name
+// (paccache runs find, xargs, rm): with the daemon's PATH, a program you could
+// write (~/.local/bin, a mise shim) would run as root.
+const RootPATH = "/usr/local/sbin:/usr/local/bin:/usr/bin"
+
+// Environ is env with PATH set to RootPATH, whatever it was: what the
+// escalator, and so sudo, gets.
+func Environ(env []string) []string {
+	out := make([]string, 0, len(env)+1)
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "PATH=") {
+			out = append(out, kv)
+		}
+	}
+	return append(out, "PATH="+RootPATH)
 }

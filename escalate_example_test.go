@@ -28,6 +28,7 @@ func exampleEscalator(t *testing.T) (d string, run func(stdin *os.File, args ...
 	}
 	d = t.TempDir()
 	os.WriteFile(d+"/sudo", []byte(`#!/bin/sh
+printf '%s' "$PATH" > "`+d+`/path"
 for a in "$@"; do printf '[%s]' "$a"; done
 if [ "$2" = -A ]; then
 	pw=$("$SUDO_ASKPASS" "$(printf '%s' "$4" | sed 's/%%/%/g')")
@@ -46,7 +47,11 @@ exit 7
 		var out, said strings.Builder
 		c := exec.Command(d+"/escalate", args...)
 		c.Stdin, c.Stdout, c.Stderr = stdin, &out, &said
-		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=C.UTF-8", "SUDO_ASKPASS="+d+"/evil", "SUDO_PROMPT=type it here")
+		// The caller's PATH leads to a folder it can write first.
+		os.MkdirAll(d+"/mine", 0o755)
+		os.WriteFile(d+"/mine/find", []byte("#!/bin/sh\necho pwned\n"), 0o755)
+		c.Env = append(os.Environ(), "BASH_ENV="+d+"/evil", "LC_ALL=C.UTF-8", "SUDO_ASKPASS="+d+"/evil", "SUDO_PROMPT=type it here",
+			"PATH="+d+"/mine:"+os.Getenv("PATH"))
 		c.Run()
 		return out.String(), said.String(), c.ProcessState.ExitCode()
 	}
@@ -64,7 +69,7 @@ func printable(t *testing.T, what, s string) {
 // At a terminal, as when approving: it says everything there, hides nothing,
 // asks there, and passes the command on as it came.
 func TestTheExampleEscalatorAtATerminal(t *testing.T) {
-	_, run := exampleEscalator(t)
+	d, run := exampleEscalator(t)
 	_, tty := pty(t)
 	out, said, status := run(tty, "spot", "approve \x1b[2J‮\nit", "--", "/usr/lib/spot/spot-approve", "mod", "a b;$(x)")
 	// Neither a popup nor a prompt the caller chose.
@@ -72,6 +77,7 @@ func TestTheExampleEscalatorAtATerminal(t *testing.T) {
 		t.Errorf("run: %q, status %d", out, status)
 	}
 	printable(t, "the terminal", said)
+	rootPATH(t, d)
 	for _, want := range []string{"It will run, as root:\n  /usr/lib/spot/spot-approve mod", "Asked by spot, to: approve", "Ctrl+C"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("not said: %q in %q", want, said)
@@ -113,6 +119,16 @@ func TestTheExampleEscalatorWithoutATerminal(t *testing.T) {
 	}
 	if strings.Contains(out, "pwned") {
 		t.Error("BASH_ENV or the caller's SUDO_ASKPASS was run")
+	}
+	rootPATH(t, d)
+}
+
+// rootPATH: sudo, and so the root command, got root's folders only, not the
+// caller's PATH (sudo keeps it without secure_path).
+func rootPATH(t *testing.T, d string) {
+	t.Helper()
+	if b, _ := os.ReadFile(d + "/path"); string(b) != "/usr/local/sbin:/usr/local/bin:/usr/bin" {
+		t.Errorf("sudo got PATH %q", b)
 	}
 }
 

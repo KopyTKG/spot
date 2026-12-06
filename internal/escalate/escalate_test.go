@@ -28,6 +28,9 @@ func TestTheCommandIsSeparateWords(t *testing.T) {
 	if want := []string{Escalator, "firewall", "delete a rule", "--", "/usr/bin/ufw", "delete", "allow", "22/tcp"}; c.Path != Escalator || !slices.Equal(c.Args, want) {
 		t.Errorf("%q", c.Args)
 	}
+	if !slices.Contains(c.Env, "PATH="+RootPATH) {
+		t.Errorf("the escalator does not get root's PATH: %q", c.Env)
+	}
 	for _, argv := range [][]string{nil, {"ufw", "reload"}} {
 		if _, err := Command("x", "m", "r", argv...); err == nil {
 			t.Errorf("%q: passed", argv)
