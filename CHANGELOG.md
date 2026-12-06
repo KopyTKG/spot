@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- `hyprland.monitor.set`: `mirror = "none"` stops mirroring (Hyprland keeps a mirror until a rule
+  clears it), and a monitor that is off is turned on by the change (Hyprland kept it off). Both are
+  read back. For a display mod's Extend after Mirror or Laptop only.
+
 ## 0.14.2 — 2026-12-06
 
 - **After an upgrade, an old client no longer stops the new daemon.** A `spot watch` (waybar's)

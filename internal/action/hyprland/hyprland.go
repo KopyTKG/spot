@@ -141,7 +141,7 @@ func specs() []def {
 				{Name: "scale", Type: action.Number, Min: 0.5, Max: 4, Optional: true},
 				{Name: "transform", Type: action.Int, Min: 0, Max: 7, Optional: true},
 				{Name: "vrr", Type: action.Int, Min: 0, Max: 2, Optional: true},
-				{Name: "mirror", Type: action.Name, Optional: true, About: "another monitor, as read said it"},
+				{Name: "mirror", Type: action.Name, Optional: true, About: "another monitor, as read said it; none stops mirroring"},
 				{Name: "disabled", Type: action.Bool, Optional: true, About: "true turns it off; never the last one"}}}, locked(doMonitorSet)},
 
 		{action.Spec{Do: "hyprland.look.gaps", Kind: Kind, Grant: "look", About: "gaps [in, out] in pixels: in 0–50, out 0–100",
@@ -531,6 +531,10 @@ func near(a, b float64, tolerance float64) bool { return math.Abs(a-b) <= tolera
 
 // monitorRule is hl.monitor for a monitor that stays on, from what is now
 // and what is asked.
+// noMirror is the mirror that stops mirroring: no monitor is called that
+// (a name Hyprland gives is a connector, DP-1, HDMI-A-1).
+const noMirror = "none"
+
 func monitorRule(m monitor, mode, position string, scale float64, transform int64, vrr *int64, mirror string) string {
 	var b strings.Builder
 	b.WriteString("/eval hl.monitor({ output = " + str(m.Name) + ", mode = " + str(mode) + ", position = " + quotedPosition(position) +
@@ -538,7 +542,14 @@ func monitorRule(m monitor, mode, position string, scale float64, transform int6
 	if vrr != nil {
 		b.WriteString(", vrr = " + integer(*vrr))
 	}
-	if mirror != "" {
+	if m.Disabled {
+		b.WriteString(", disabled = false") // else Hyprland keeps it off
+	}
+	switch mirror {
+	case "":
+	case noMirror:
+		b.WriteString(`, mirror = ""`) // Hyprland keeps a mirror a rule does not clear
+	default:
 		b.WriteString(", mirror = " + str(mirror))
 	}
 	b.WriteString(" })")
@@ -741,7 +752,9 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		vrr = &v
 	}
 	mirror := currentMirror(m, ms)
-	if v, ok := c.Values["mirror"].(string); ok {
+	if v, ok := c.Values["mirror"].(string); ok && v == noMirror {
+		mirror = noMirror
+	} else if ok {
 		if v == m.Name {
 			return nil, fmt.Errorf("hyprland: %s cannot mirror itself", m.Name)
 		}
@@ -762,7 +775,7 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		if v, ok := c.Values["mode"].(string); ok && v != "preferred" && n.mode() != v {
 			not = append(not, "mode "+v+" (it is "+n.mode()+")")
 		}
-		if _, ok := c.Values["position"]; ok && mirror == "" && position(n) != pos {
+		if _, ok := c.Values["position"]; ok && (mirror == "" || mirror == noMirror) && position(n) != pos {
 			not = append(not, "position "+pos+" (it is "+position(n)+")")
 		}
 		if _, ok := c.Values["scale"]; ok && !near(n.Scale, scale, scaleTolerance) {
@@ -770,6 +783,9 @@ func doMonitorSet(ctx context.Context, c action.Checked) (any, error) {
 		}
 		if _, ok := c.Values["transform"]; ok && n.Transform != transform {
 			not = append(not, "transform "+integer(transform)+" (it is "+integer(n.Transform)+")")
+		}
+		if mirror == noMirror && currentMirror(n, ms) != "" {
+			not = append(not, "no mirror (it mirrors "+currentMirror(n, ms)+")")
 		}
 		if n.Disabled {
 			not = append(not, "anything: it is off")

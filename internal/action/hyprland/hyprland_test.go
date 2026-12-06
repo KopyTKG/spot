@@ -67,7 +67,7 @@ type fake struct {
 	held    []net.Conn
 }
 
-var ruleField = regexp.MustCompile(`(output|mode|position|scale|transform|disabled) = ("[^"]*"|[^ ,]+)`)
+var ruleField = regexp.MustCompile(`(output|mode|position|scale|transform|disabled|mirror) = ("[^"]*"|[^ ,]+)`)
 
 // apply changes j/monitors all as Hyprland applies a monitor rule. f.mu is held.
 func (f *fake) apply(msg string) {
@@ -86,8 +86,14 @@ func (f *fake) apply(msg string) {
 		if m["name"] != rule["output"] {
 			continue
 		}
-		if rule["disabled"] == "true" {
-			m["disabled"] = true
+		if v, ok := rule["disabled"]; ok {
+			m["disabled"] = v == "true"
+		}
+		if v, ok := rule["mirror"]; ok {
+			m["mirrorOf"] = v
+			if v == "" {
+				m["mirrorOf"] = "none"
+			}
 		}
 		if v, ok := rule["scale"]; ok {
 			m["scale"], _ = strconv.ParseFloat(v, 64)
@@ -627,6 +633,48 @@ func TestANegativePositionAndAMirrorById(t *testing.T) {
 	}
 	if got := changes(f.got()); len(got) == 0 || !strings.Contains(got[len(got)-1], `position = "-1920x-5"`) {
 		t.Errorf("sent %q", got)
+	}
+}
+
+// A monitor that is off is set up and turned on: Hyprland keeps it off until
+// a rule says disabled = false.
+func TestAMonitorThatIsOffIsTurnedOn(t *testing.T) {
+	f := newFake(t)
+	f.replies["j/monitors all"] = strings.Replace(monitorsJSON, `"disabled":false,"mirrorOf":"none","availableModes":["1920x1080`, `"disabled":true,"mirrorOf":"none","availableModes":["1920x1080`, 1)
+	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "position": L{2560.0, 0.0}}); err != nil {
+		t.Fatal(err)
+	}
+	want := `/eval hl.monitor({ output = "DP-1", mode = "preferred", position = "2560x0", scale = 1, transform = 0, disabled = false })`
+	if got := changes(f.got()); len(got) != 1 || got[0] != want {
+		t.Errorf("sent %q", got)
+	}
+}
+
+// mirror = "none" stops mirroring: Hyprland keeps a mirror a rule does not
+// clear, so the rule says mirror = "", and it is read back.
+func TestMirrorNoneStopsMirroring(t *testing.T) {
+	f := newFake(t)
+	f.replies["j/monitors all"] = strings.Replace(monitorsJSON, `"mirrorOf":"none","availableModes":["1920x1080`, `"mirrorOf":"0","availableModes":["1920x1080`, 1)
+	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "mirror": "none", "position": L{2560.0, 0.0}}); err != nil {
+		t.Fatal(err)
+	}
+	want := `/eval hl.monitor({ output = "DP-1", mode = "1920x1080@60.00", position = "2560x0", scale = 1, transform = 0, mirror = "" })`
+	if got := changes(f.got()); len(got) != 1 || got[0] != want {
+		t.Errorf("sent %q", got)
+	}
+	v, _ := do("hyprland.read.monitors", nil)
+	if m := v.([]any)[1].(map[string]any); m["mirror"] != "" {
+		t.Errorf("still mirrors: %v", m)
+	}
+	// Not mirroring already: the same, and nothing else changes.
+	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "mirror": "none"}); err != nil {
+		t.Error(err)
+	}
+	// A Hyprland that answers ok and keeps the mirror is an error saying so.
+	f.replies["j/monitors all"] = strings.Replace(monitorsJSON, `"mirrorOf":"none","availableModes":["1920x1080`, `"mirrorOf":"0","availableModes":["1920x1080`, 1)
+	f.keep = true
+	if _, err := do("hyprland.monitor.set", A{"monitor": "DP-1", "mirror": "none"}); err == nil || !strings.Contains(err.Error(), "no mirror (it mirrors eDP-1)") {
+		t.Errorf("%v", err)
 	}
 }
 
