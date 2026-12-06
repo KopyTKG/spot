@@ -190,6 +190,10 @@ func fakeRoot(t *testing.T, escalator string) (d string, lines chan string) {
 	mine := t.TempDir()
 	was, wasBy, wasAudit, wasWritable, wasEnded := escalate.Escalator, escalate.By, Audit, system.Writable, Ended
 	t.Cleanup(func() {
+		// A command's last audit line comes just before it lets the next
+		// one run: the next test waits until it has.
+		busy.Lock()
+		busy.Unlock()
 		escalate.Escalator, escalate.By, Audit, system.Writable, Ended = was, wasBy, wasAudit, wasWritable, wasEnded
 	})
 	escalate.Escalator, escalate.By = d+"/escalate", rootonly.Check{Owner: os.Getuid(), Top: d}
