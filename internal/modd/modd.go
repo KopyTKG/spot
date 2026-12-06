@@ -842,7 +842,7 @@ func (m *Manager) record(name string, r channel.Reply) {
 }
 
 // actionTables are the permissions tables that grant built-in actions (#36).
-var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal", "audio", "brightness", "app", "root"}
+var actionTables = []string{"hyprland", "service", "process", "notify", "clipboard", "open", "terminal", "audio", "brightness", "disk", "app", "root"}
 
 // Asker is who a provider is when it asks for a built-in action: what its
 // approval record grants, read by the daemon (F1). Nothing its host says

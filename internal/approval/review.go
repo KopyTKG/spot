@@ -84,8 +84,8 @@ func danger(kind, what string) string {
 	return ""
 }
 
-var kinds = []string{"root", "terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "env", "setenv",
-	"service", "process", "hyprland", "notify", "audio", "brightness", "app"}
+var kinds = []string{"root", "terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "size", "env", "setenv",
+	"service", "process", "hyprland", "notify", "audio", "brightness", "disk", "app"}
 
 // Items are the permissions of m: what is new first, then what is dangerous.
 func Items(m *Mod, old *Record) []Item {

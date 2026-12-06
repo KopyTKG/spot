@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -231,4 +233,291 @@ func (r *Runtime) kindOf(asked string) (string, error) {
 		return "dir", nil
 	}
 	return "file", nil
+}
+
+// Counting and removing are bounded: a folder of millions of files must not
+// hold the host past its call's time.
+const (
+	maxCounted = 2_000_000 // entries spot.size looks at
+	maxRemoved = 1_000_000 // entries spot.remove takes away
+	maxDepth   = 256       // folders within folders spot.remove goes into
+	maxEntries = 10_000    // the biggest entries of a folder spot.size returns
+)
+
+// sized is one direct entry of a folder spot.size counted.
+type sized struct {
+	Name  string `json:"name"`
+	Bytes int64  `json:"bytes"`
+	Dir   bool   `json:"dir"`
+}
+
+// usage is what spot.size returns.
+type usage struct {
+	Bytes   int64   `json:"bytes"`
+	Entries []sized `json:"entries"`
+	// Left are the smaller entries left out past maxEntries.
+	Left int `json:"left"`
+	// Unreadable are the folders it could not look into (another user's, or
+	// on another filesystem): what is in them is not counted.
+	Unreadable int `json:"unreadable"`
+}
+
+// sizeOf counts a folder the mod may size as du does: the space each file
+// takes on disk, a file of several names once, without going into another
+// filesystem, never reading what a file holds. Only names and sizes.
+func (r *Runtime) sizeOf(ctx context.Context, asked string) (usage, error) {
+	real, err := r.real(asked, r.grants.Size)
+	if err != nil {
+		return usage{}, err
+	}
+	root, err := open(real, unix.O_RDONLY|unix.O_DIRECTORY)
+	if err != nil {
+		if errors.Is(err, unix.ENOTDIR) {
+			return usage{}, errors.New("not a folder")
+		}
+		return usage{}, err
+	}
+	defer root.Close()
+	var st unix.Stat_t
+	if err := unix.Fstat(int(root.Fd()), &st); err != nil {
+		return usage{}, err
+	}
+	c := counter{ctx: ctx, dev: st.Dev, root: int(root.Fd()), seen: map[[2]uint64]bool{}}
+	u := usage{Bytes: st.Blocks * 512}
+	top, err := c.read(root)
+	if err != nil {
+		return usage{}, err
+	}
+	for _, e := range top {
+		b := e.bytes
+		if e.dir {
+			n, err := c.folder(e.name)
+			if err != nil {
+				return usage{}, err
+			}
+			b += n
+		}
+		u.Bytes += b
+		u.Entries = append(u.Entries, sized{Name: e.name, Bytes: b, Dir: e.dir})
+	}
+	sort.SliceStable(u.Entries, func(i, j int) bool { return u.Entries[i].Bytes > u.Entries[j].Bytes })
+	if len(u.Entries) > maxEntries {
+		u.Left = len(u.Entries) - maxEntries
+		u.Entries = u.Entries[:maxEntries]
+	}
+	u.Unreadable = c.unreadable
+	if u.Entries == nil {
+		u.Entries = []sized{}
+	}
+	return u, nil
+}
+
+type counter struct {
+	ctx        context.Context
+	dev        uint64
+	root       int
+	seen       map[[2]uint64]bool
+	n          int
+	unreadable int
+}
+
+type entry struct {
+	name  string // relative to the folder counted
+	bytes int64
+	dir   bool // a folder of the same filesystem, to go into
+}
+
+// read is a folder's entries with their own sizes: what is in a folder is
+// counted when it is gone into.
+func (c *counter) read(f *os.File) ([]entry, error) {
+	dfd := int(f.Fd())
+	var out []entry
+	for {
+		names, err := f.Readdirnames(1024)
+		for _, name := range names {
+			if c.n++; c.n > maxCounted {
+				return nil, fmt.Errorf("more than %d files", maxCounted)
+			}
+			if c.n%1024 == 0 && c.ctx.Err() != nil {
+				return nil, errors.New("took too long")
+			}
+			var st unix.Stat_t
+			if unix.Fstatat(dfd, name, &st, unix.AT_SYMLINK_NOFOLLOW) != nil {
+				continue // gone since it was listed
+			}
+			e := entry{name: name}
+			id := [2]uint64{st.Dev, st.Ino}
+			switch {
+			case st.Mode&unix.S_IFMT == unix.S_IFDIR:
+				e.bytes = st.Blocks * 512
+				if st.Dev == c.dev {
+					e.dir = true
+				} else {
+					c.unreadable++ // a filesystem mounted here
+				}
+			case st.Nlink > 1 && c.seen[id]:
+			default:
+				if st.Nlink > 1 {
+					c.seen[id] = true
+				}
+				e.bytes = st.Blocks * 512
+			}
+			out = append(out, e)
+		}
+		if errors.Is(err, io.EOF) || err == nil && len(names) == 0 {
+			return out, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+}
+
+// folder is the size of what is in a folder below the root, by its path from
+// there: opened beneath the root without following a link or leaving the
+// filesystem, so one swapped in since it was listed is not gone into. One
+// folder is open at a time.
+func (c *counter) folder(rel string) (int64, error) {
+	var total int64
+	todo := []string{rel}
+	for len(todo) > 0 {
+		dir := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		fd, err := unix.Openat2(c.root, dir, &unix.OpenHow{
+			Flags:   unix.O_RDONLY | unix.O_DIRECTORY | unix.O_CLOEXEC,
+			Resolve: unix.RESOLVE_BENEATH | unix.RESOLVE_NO_SYMLINKS | unix.RESOLVE_NO_XDEV | unix.RESOLVE_NO_MAGICLINKS,
+		})
+		if err != nil {
+			c.unreadable++
+			continue
+		}
+		f := os.NewFile(uintptr(fd), dir)
+		entries, err := c.read(f)
+		f.Close()
+		if err != nil {
+			return 0, err
+		}
+		for _, e := range entries {
+			total += e.bytes
+			if e.dir {
+				todo = append(todo, dir+"/"+e.name)
+			}
+		}
+	}
+	return total, nil
+}
+
+// remove takes away a file, a link (not what it leads to) or a folder with
+// all that is in it, in a folder the mod may write; never a granted folder
+// itself, never across into another filesystem. Nothing there is no error:
+// it reports whether something was removed.
+func (r *Runtime) remove(ctx context.Context, asked string) (bool, error) {
+	p, err := modperm.Expand(asked, r.grants.Vars)
+	if err != nil {
+		return false, err
+	}
+	p = filepath.Clean(p)
+	dir, name := filepath.Split(p)
+	real, err := r.real(dir, r.grants.Write)
+	if err != nil {
+		return false, err
+	}
+	if within(real, "/proc") || within(real, "/sys") || name == "" || name == "." || name == ".." {
+		return false, errRefused
+	}
+	target := filepath.Join(real, name)
+	for _, g := range append(slices.Clip(r.grants.Write), append(r.grants.Read, r.grants.Size...)...) {
+		// A granted folder is held by what it is when the host starts: one
+		// made again in its place is another, not granted.
+		if rg, err := filepath.EvalSymlinks(g); err == nil && within(rg, target) || filepath.Clean(g) == p {
+			return false, errors.New("a granted folder, or one that holds one, is not removed")
+		}
+	}
+	d, err := open(real, unix.O_RDONLY|unix.O_DIRECTORY)
+	if err != nil {
+		return false, err
+	}
+	defer d.Close()
+	var st unix.Stat_t
+	switch err := unix.Fstatat(int(d.Fd()), name, &st, unix.AT_SYMLINK_NOFOLLOW); {
+	case errors.Is(err, unix.ENOENT):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFDIR {
+		return true, unix.Unlinkat(int(d.Fd()), name, 0)
+	}
+	rm := remover{ctx: ctx, dev: st.Dev}
+	if err := rm.all(int(d.Fd()), name, 0); err != nil {
+		return rm.n > 0, err
+	}
+	return true, nil
+}
+
+type remover struct {
+	ctx context.Context
+	dev uint64
+	n   int
+}
+
+// all removes the folder name of the folder dfd and everything in it.
+func (rm *remover) all(dfd int, name string, depth int) error {
+	if depth > maxDepth {
+		return fmt.Errorf("folders more than %d deep", maxDepth)
+	}
+	fd, err := unix.Openat(dfd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	f := os.NewFile(uintptr(fd), name)
+	defer f.Close()
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return err
+	}
+	if st.Dev != rm.dev {
+		return errors.New("a filesystem is mounted inside: nothing of it is removed")
+	}
+	for {
+		names, rerr := f.Readdirnames(1024)
+		for _, n := range names {
+			if rm.n++; rm.n > maxRemoved {
+				return fmt.Errorf("more than %d files", maxRemoved)
+			}
+			if rm.n%1024 == 0 && rm.ctx.Err() != nil {
+				return errors.New("took too long")
+			}
+			var est unix.Stat_t
+			if err := unix.Fstatat(fd, n, &est, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+				if errors.Is(err, unix.ENOENT) {
+					continue
+				}
+				return err
+			}
+			if est.Mode&unix.S_IFMT == unix.S_IFDIR {
+				if err := rm.all(fd, n, depth+1); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := unix.Unlinkat(fd, n, 0); err != nil && !errors.Is(err, unix.ENOENT) {
+				return err
+			}
+		}
+		if errors.Is(rerr, io.EOF) || rerr == nil && len(names) == 0 {
+			break
+		}
+		if rerr != nil {
+			return rerr
+		}
+		// Names taken away shift what is left: read from the start again.
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+	}
+	if err := unix.Unlinkat(dfd, name, unix.AT_REMOVEDIR); err != nil && !errors.Is(err, unix.ENOENT) {
+		return err
+	}
+	return nil
 }

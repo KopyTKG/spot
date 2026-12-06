@@ -356,6 +356,8 @@ The Hyprland actions a mod can ask the daemon for, and their parameters, are in
 | `spot.lines(path)` | Iterate over a file line by line |
 | `spot.list(path)` | The names in a folder |
 | `spot.exists(path)` | `"file"`, `"dir"` or `nil` |
+| `spot.size(path)` | What a folder of [`size`](#permissions) takes on disk, as `du` counts it: `{ bytes, entries, unreadable, left }`. `entries` are its direct entries, the biggest first (at most 10000; `left` is how many smaller ones were left out), each `{ name, bytes, dir }`. A file with several names is counted once, a link as itself, a filesystem mounted inside not at all; `unreadable` is how many folders it could not look into. Never reads a file. `nil, message` on failure |
+| `spot.remove(path)` | Removes a file, a link (not what it leads to) or a folder with everything in it, inside a folder of `write`; `true`, or `false` when nothing was there. Never a granted folder itself, nor one that holds one; never into a filesystem mounted inside. At most 1000000 entries within the call's time: what took longer is partly removed, and an error. `nil, message` on failure |
 | `spot.every(ms, fn)`, `spot.after(ms, fn)` | Timers |
 | `spot.json.encode(v)`, `spot.json.decode(s)` | JSON. A `null` is left out, in a list too, so that lists never have holes |
 | `spot.env(name)`, `spot.time()` | An environment variable; seconds since 1970 |
@@ -414,6 +416,7 @@ The permissions tables, each entry with its reason like any permission:
 | `notify` | `send`; `mode` (mako's modes, which can hide notifications) | see below |
 | `audio` | `read`, `output` | see below |
 | `brightness` | `read`; a backlight or LED, by its name or its function (`kbd_backlight`) | see below |
+| `disk` | `read` | see below |
 | `clipboard` | `read` (dangerous), `write` | see below |
 | `open` | a host whose pages it may open (dangerous) | see below |
 | `terminal` | a command in full, run in your terminal (dangerous) | see below |
@@ -489,7 +492,7 @@ under it. What bounds those programs is the limit of the mod's scope.
 | Reading each other | Mod hosts set `PR_SET_DUMPABLE` to 0. The daemon **cannot**: tested, the desktop portal then refuses it the desktop's settings. The sandbox already keeps a mod's programs from reading it (tested for a parent process) |
 | Environment | Hosts start with the small environment of S11 |
 
-### Built-in actions: service, process, notify, clipboard, open, terminal, app, audio, brightness
+### Built-in actions: service, process, notify, clipboard, open, terminal, app, audio, brightness, disk
 
 Reference for the actions spot does for a mod outside Hyprland ([#36](https://github.com/KopyTKG/spot/issues/36),
 [#67](https://github.com/KopyTKG/spot/issues/67)):
@@ -511,6 +514,7 @@ values as words of their own (for `app.launch`, the path of the entry it checked
 | `audio.output.default` | `[permissions.audio]` `output = "why"` | one of `id` (a number), `name`, as `audio.read.outputs` says them, or `step`: `"next"` or `"prev"`, the output after or before the default one by id, around | the output it made the default, as `audio.read.outputs` says it |
 | `brightness.read` | `[permissions.brightness]` `read = "why"` | none | a list of every backlight and LED: `name`, `subsystem` (`"backlight"` or `"leds"`), `brightness`, `max` |
 | `brightness.set` | `[permissions.brightness]` the device: `kbd_backlight = "why"` | `device`: as listed; one of `set` (0 to its max), `percent` (0–100), `step`: `"up"`, `"down"` or `"cycle"` (up, and off after the max), with `steps`, how many from off to the max (1–100, 10 if not given; a step is at least 1) | `device` (its full name), `brightness`, `max`, `percent` |
+| `disk.read` | `[permissions.disk]` `read = "why"` | none | a list of the filesystems mounted, as `df` shows them: `mount`, `device`, `type`, `size`, `used`, `free` (bytes; `free` is what you may use, as `df`'s Avail), `id` (the same for every mount of one filesystem: a btrfs's subvolumes share it; the block device when there is one, else the filesystem's id) |
 | `clipboard.write` | `[permissions.clipboard]` `write = "why"` | `text`: one line | nothing |
 | `clipboard.read` (**dangerous**) | `[permissions.clipboard]` `read = "why"` | none | the text on the clipboard |
 | `open.url` (**dangerous**) | `[permissions.open]` the host: `"github.com" = "why"` | `host`: as listed; `path`: from the `/` after the host, may be left out; `scheme`: `"https"` (the default) or `"http"` | nothing |
@@ -546,6 +550,7 @@ planted; they cannot see everything a program reads.
 | `notify.mode` | mako's modes, through `makoctl mode` (`-a` or `-r` and the mode, one word; a toggle reads the modes first, so it works with a mako older than `-t`), and the modes read again after. First the notification daemon is asked its name (`busctl --user call org.freedesktop.Notifications … GetServerInformation`): with another one (dunst, swaync, …) it fails, `the notification daemon is dunst, not mako`, and with none, `no notification daemon answers`; makoctl is not run. **The trap, said at approval: a mode can hide every notification, spot's own among them** (a mod that changed and waits for approval, a mod that fails). spot's are sent with the app name `spot`, those of `notify.send` too; to keep them in a do-not-disturb mode, say so in mako's config after the mode's section: `[mode=do-not-disturb app-name=spot]` `invisible=0` |
 | `audio.*` | PipeWire's own tools: `pw-dump` (package pipewire) is read for its sinks (`media.class` `Audio/Sink`: the object's `id`, `node.name`, `node.description` or else `node.nick`) and the default one (`default.audio.sink` of the `default` metadata, what WirePlumber uses now). `wpctl set-default <id>` (package wireplumber) sets it, with an id pw-dump just said is a sink: a name is matched against what pw-dump said, never passed on. Without PipeWire running: `PipeWire does not answer`; without its tools, which package is missing |
 | `brightness.*` | Read from `/sys/class/backlight` and `/sys/class/leds` (`brightness`, `max_brightness`; a device whose name is not plain is left out). Set through logind, as the user of the session, without root: `busctl --system call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session SetBrightness ssu <subsystem> <device> <value>`. `auto` is the session spot runs in, or, for a daemon started outside one (by `spot.service`), your graphical session; logind refuses a session that is not active. spot writes nothing to sysfs. An entry is a device's full name (`intel_backlight`, `asus::kbd_backlight`), or the function at the end of an LED's name: `kbd_backlight` is a device called that, or one whose name ends in `:kbd_backlight` (LEDs are named `device:colour:function`). It must be **exactly one** device when the action runs: two keyboard lights fail, and want an entry of their full name. `read` is never a device: it grants `brightness.read` |
+| `disk.read` | No program runs: the mounts are read from `/proc/self/mounts` (as the daemon sees them), each one's numbers from `statfs`. What holds nothing (`proc`, `sysfs`, `cgroup2` and the like) is left out, and a mount hidden under another counts as the one on top. Nothing on the filesystems is read |
 | `clipboard.write` | `wl-copy`, the text on its input. One line only, on purpose: a line with a new line at its end, pasted into a terminal, runs at once. Even one line can be a command you later paste |
 | `clipboard.read` | `wl-paste`, text only, at most 64 KiB; passwords pass through the clipboard. What a password manager marks as its own (`x-kde-passwordManagerHint`, as KeePassXC does) is refused; others' are not seen. What is on it is never in an error |
 | `open.url` | spot builds the URL from the scheme, the host and the path, parses it again and opens it with `xdg-open` only if its host is exactly the listed one. The host is a name with an optional `:port` (1–65535), no user; of any case, and taken in small letters, both in the URL and when it is matched with the listed host (`GitHub.com` is `github.com`). The path starts with one `/` and holds only what RFC 3986 lets stand in a URL, the rest percent-encoded. A URL can carry data out in its path and query. `xdg-open` runs with `PATH` of system folders only (`/usr/local/sbin:/usr/local/bin:/usr/bin:/var/lib/flatpak/exports/bin`): it and the browser find what they run by name, never in one of your folders. Refused while a mod may write what chooses the browser or what it runs (below) |
@@ -1061,7 +1066,12 @@ systemctl = "start and stop the idle lock"
 [permissions.read]                   # files and folders
 "~/.ssh/config" = "list your SSH hosts"
 
-[permissions.write]
+[permissions.write]                  # folders it may write in, and remove from
+"~/.cache/my-mod" = "keep its state"
+
+[permissions.size]                   # folders it may count (spot.size): names and sizes only
+"~/.cache/yay" = "show what the build cache costs"
+
 [permissions.env]                    # variables spot.env may read
 XDG_CURRENT_DESKTOP = "know which compositor runs"
 
@@ -1085,7 +1095,11 @@ diag = "list the open sockets"
   after symlinks and `..` are resolved. The same rules hold for `spot.run` and
   for every command of `spot.pipe`.
 - A `write` entry names a **folder**: a file is written by renaming a new one over it, which takes
-  rights on the folder.
+  rights on the folder. It may also list it, and remove what is in it (`spot.remove`).
+- A `size` entry names a folder that exists when the mod starts. The kernel lets the mod **list**
+  it and every folder below, nothing more: no file there is opened, read or written (Landlock's
+  `READ_DIR` alone). `spot.size` counts it without `read`: the names and sizes of what is in it
+  are all it learns. `spot.list` and `spot.read` still need `read`.
 - **`read` and `write` bind the programs too.** A mod allowed to run `cat` reads only what it may
   read. A grant of a folder covers everything below it.
 - The `env` option of `spot.run` / `spot.pipe` sets only variables listed in `setenv`. `LANG`,

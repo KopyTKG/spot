@@ -50,6 +50,7 @@ type Policy struct {
 	Programs []string `json:"programs,omitempty"` // [permissions.run], as full paths
 	Read     []string `json:"read,omitempty"`
 	Write    []string `json:"write,omitempty"`
+	Size     []string `json:"size,omitempty"`  // folders listed only: names and sizes, no file read
 	Ports    []uint16 `json:"ports,omitempty"` // [permissions.net]
 	Netlink  []string `json:"netlink,omitempty"`
 	Sockets  []string `json:"sockets,omitempty"`
@@ -63,6 +64,7 @@ const (
 	Read                       // read files, list folders
 	Write                      // create, change and remove
 	Connect                    // connect to a Unix socket
+	List                       // list folders only: no file is read
 )
 
 // Rule allows Access on Path. An Optional path that does not exist is skipped.
@@ -203,7 +205,7 @@ func (p Policy) Check(pr Protected) error {
 	for _, g := range []struct {
 		kind  string
 		paths []string
-	}{{"read", p.Read}, {"write", p.Write}, {"socket", p.Sockets}} {
+	}{{"read", p.Read}, {"write", p.Write}, {"size", p.Size}, {"socket", p.Sockets}} {
 		for _, asked := range g.paths {
 			path, err := resolve(asked)
 			if err != nil {
@@ -280,6 +282,7 @@ func (p Policy) Rules() ([]Rule, error) {
 		add(Read, true, sysTargets(path)...)
 	}
 	add(Write, true, p.Write...)
+	add(List, true, p.Size...)
 	// Connecting needs no more than that; the folder of a socket is listed too,
 	// which programs do to find it.
 	add(Connect|Read, true, p.Sockets...)

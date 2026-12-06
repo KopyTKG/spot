@@ -340,8 +340,10 @@ func (s *scanner) call(n *ast.FuncCallExpr, line int) {
 		}
 	case "read", "lines", "list", "exists":
 		s.access(n, line, "read", s.perms.Read)
-	case "write":
+	case "write", "remove":
 		s.access(n, line, "write", s.perms.Write)
+	case "size":
+		s.access(n, line, "count", s.perms.Size)
 	case "env":
 		if len(n.Args) > 0 {
 			if v, ok := literal(n.Args[0]); !ok {
@@ -524,8 +526,14 @@ func (s *scanner) permissions() {
 		s.wide(p, "write")
 		s.path(0, p, false)
 		s.flag(0, "changes files; honest use: its own state", "may write %s", Quote(p))
-		if !runs && !s.calls["write"] {
+		if !runs && !s.calls["write"] && !s.calls["remove"] {
 			unused("write", p)
+		}
+	})
+	each(s.perms.Size, func(p string) {
+		s.path(0, p, true)
+		if !s.calls["size"] {
+			unused("size", p)
 		}
 	})
 	each(s.perms.Env, func(v string) {

@@ -22,6 +22,7 @@ type Grants struct {
 	Programs map[string]string `json:"programs,omitempty"` // as asked for -> the file
 	Read     []string          `json:"read,omitempty"`
 	Write    []string          `json:"write,omitempty"`
+	Size     []string          `json:"size,omitempty"`      // folders whose size may be counted
 	Env      map[string]string `json:"env,omitempty"`       // permitted variables that are set
 	EnvNames []string          `json:"env_names,omitempty"` // all permitted ones
 	Setenv   []string          `json:"setenv,omitempty"`
@@ -110,7 +111,7 @@ func Resolve(perms *mod.Permissions, env func(string) string) (Grants, error) {
 		}
 		g.Programs[name] = path
 	}
-	for kind, from := range map[string]map[string]string{"read": perms.Read, "write": perms.Write, "socket": perms.Socket} {
+	for kind, from := range map[string]map[string]string{"read": perms.Read, "write": perms.Write, "size": perms.Size, "socket": perms.Socket} {
 		for _, asked := range keys(from) {
 			p, err := Expand(asked, g.Vars)
 			if err != nil {
@@ -126,6 +127,12 @@ func Resolve(perms *mod.Permissions, env func(string) string) (Grants, error) {
 					return g, fmt.Errorf("write %q: name a folder that exists", asked)
 				}
 				g.Write = append(g.Write, p)
+			case "size":
+				// Landlock holds a folder by what it is when the host starts.
+				if st, err := os.Stat(p); err != nil || !st.IsDir() {
+					return g, fmt.Errorf("size %q: name a folder that exists", asked)
+				}
+				g.Size = append(g.Size, p)
 			case "socket":
 				g.Sockets = append(g.Sockets, p)
 			}
@@ -174,7 +181,7 @@ func Protected(sockets []string, vars ...map[string]string) sandbox.Protected {
 
 // Policy is the sandbox for a host at self running with these grants.
 func (g Grants) Policy(self string) sandbox.Policy {
-	p := sandbox.Policy{Self: self, Read: g.Read, Write: g.Write, Ports: g.Ports, Netlink: g.Netlink, Sockets: g.Sockets}
+	p := sandbox.Policy{Self: self, Read: g.Read, Write: g.Write, Size: g.Size, Ports: g.Ports, Netlink: g.Netlink, Sockets: g.Sockets}
 	for _, name := range keys(g.Programs) {
 		p.Programs = append(p.Programs, g.Programs[name])
 	}

@@ -32,9 +32,12 @@ const (
 
 // Permissions are what a provider asks for, each with its reason.
 type Permissions struct {
-	Run     map[string]string `toml:"run" json:"run,omitempty"`
-	Read    map[string]string `toml:"read" json:"read,omitempty"`
-	Write   map[string]string `toml:"write" json:"write,omitempty"`
+	Run   map[string]string `toml:"run" json:"run,omitempty"`
+	Read  map[string]string `toml:"read" json:"read,omitempty"`
+	Write map[string]string `toml:"write" json:"write,omitempty"`
+	// Size: folders whose size the mod may count (spot.size): the names and
+	// sizes of what is in them, never what a file holds.
+	Size    map[string]string `toml:"size" json:"size,omitempty"`
 	Env     map[string]string `toml:"env" json:"env,omitempty"`
 	Setenv  map[string]string `toml:"setenv" json:"setenv,omitempty"`
 	Net     map[string]string `toml:"net" json:"net,omitempty"`
@@ -56,6 +59,7 @@ type Permissions struct {
 	Terminal   map[string]string `toml:"terminal" json:"terminal,omitempty"`
 	Audio      map[string]string `toml:"audio" json:"audio,omitempty"`
 	Brightness map[string]string `toml:"brightness" json:"brightness,omitempty"`
+	Disk       map[string]string `toml:"disk" json:"disk,omitempty"`
 	App        map[string]string `toml:"app" json:"app,omitempty"`
 
 	// Root commands (#37): each in full, with typed holes, run as root
@@ -65,11 +69,11 @@ type Permissions struct {
 
 // Kinds are the permissions by their table's name.
 func (p *Permissions) Kinds() map[string]map[string]string {
-	return map[string]map[string]string{"run": p.Run, "read": p.Read, "write": p.Write, "env": p.Env,
+	return map[string]map[string]string{"run": p.Run, "read": p.Read, "write": p.Write, "size": p.Size, "env": p.Env,
 		"setenv": p.Setenv, "net": p.Net, "netlink": p.Netlink, "socket": p.Socket,
 		"hyprland": p.Hyprland, "service": p.Service, "process": p.Process, "notify": p.Notify,
 		"clipboard": p.Clipboard, "open": p.Open, "terminal": p.Terminal, "audio": p.Audio, "brightness": p.Brightness,
-		"app":  p.App,
+		"disk": p.Disk, "app": p.App,
 		"root": p.rootKinds()}
 }
 
