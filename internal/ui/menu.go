@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"slices"
@@ -30,6 +31,11 @@ type menuRow struct {
 	at    int         // which of the page's entries it is
 }
 
+// rowLabel is the label of a menu row's box: after its tick box.
+func rowLabel(box *gtk.Box) *gtk.Label {
+	return gtk.BaseWidget(box.FirstChild()).NextSibling().(*gtk.Label)
+}
+
 // heading is the title of a section; nothing can be done with it.
 func (r menuRow) heading() bool {
 	if r.given != nil {
@@ -41,13 +47,15 @@ func (r menuRow) heading() bool {
 // menuStep is a page left behind, the row to come back to, and the key that
 // had been picked to get to that page.
 type menuStep struct {
-	page   string
-	row    int
-	picked string
+	page               string
+	row                int
+	picked, pickedName string
 }
 
-// source is where the rows of a page come from: pages with the same one share them.
-type source struct{ from, run, parse string }
+// source is where the rows of a page come from: pages with the same one share
+// them. A page whose rows depend on the pick before has them per pick, a live
+// page per query.
+type source struct{ from, run, parse, ask, picked, query string }
 
 type fetched struct {
 	rows []config.Row
@@ -57,14 +65,46 @@ type fetched struct {
 
 // menu is the state of a menu: where it is and what it shows.
 type menu struct {
-	cfg     *config.Config
-	page    string
-	history []menuStep
-	rows    []menuRow
-	query   string // what rows were made for
-	picked  string // the key picked on the page before, for a page with group
-	sources map[source]*fetched
-	best    int // the row a search would pick
+	cfg        *config.Config
+	page       string
+	history    []menuStep
+	rows       []menuRow
+	query      string // what rows were made for
+	picked     string // the key picked on the page before: a group's, or what the page's rows are fetched for
+	pickedName string // its label
+	sources    map[source]*fetched
+	best       int // the row a search would pick
+
+	ticked []config.Row // a check page's ticked rows, in the order ticked
+	live   source       // a live page: the query whose rows are shown
+}
+
+// sourceOf is where the rows of p come from now; query is a live page's.
+func (m *menu) sourceOf(p *config.Page, query string) source {
+	s := source{from: p.From, run: p.Run, parse: p.Parse, ask: p.Ask}
+	if p.Picks() {
+		s.picked = m.picked
+	}
+	if p.Live {
+		s.query = query
+	}
+	return s
+}
+
+// isTicked reports whether the row with key is ticked.
+func (m *menu) isTicked(key string) bool {
+	return slices.ContainsFunc(m.ticked, func(r config.Row) bool { return r.Key == key })
+}
+
+// tick ticks or unticks a row.
+func (m *menu) tick(r config.Row, on bool) {
+	i := slices.IndexFunc(m.ticked, func(t config.Row) bool { return t.Key == r.Key })
+	switch {
+	case on && i < 0:
+		m.ticked = append(m.ticked, r)
+	case !on && i >= 0:
+		m.ticked = slices.Delete(m.ticked, i, i+1)
+	}
 }
 
 // newMenu builds a menu: one list whose pages are swapped in place. page, when
@@ -136,6 +176,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	var rowItems []*gtk.ListItem
 	var onRow func(gtk.Widgetter, *gtk.ListItem) // set once the action menu exists
 	var drawRow func(*gtk.ListItem)              // set once there are rows to draw
+	var tickRow func(config.Row, bool)           // tick a row of a check page, or not
+	var showTicks func()
+	drawing := false // a tick box is set from code, not ticked
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		if li, ok := obj.Cast().(*gtk.ListItem); ok {
@@ -147,6 +190,20 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			lbl.SetEllipsize(pango.EllipsizeEnd)
 			box := gtk.NewBox(gtk.OrientationHorizontal, 12)
 			box.AddCSSClass("spot-menu-row")
+			// The tick box of a check page's rows; hidden on other rows.
+			cb := gtk.NewCheckButton()
+			cb.AddCSSClass("spot-check")
+			cb.SetName("tick")
+			cb.SetFocusable(false)
+			cb.SetVAlign(gtk.AlignCenter)
+			cb.SetVisible(false)
+			d.hook(cb, cb.ConnectToggled(func() {
+				i := int(li.Position())
+				if !drawing && i >= 0 && i < len(m.rows) && m.rows[i].given != nil {
+					tickRow(*m.rows[i].given, cb.Active())
+				}
+			}))
+			box.Append(cb)
 			box.Append(lbl)
 			li.SetChild(box)
 			rowItems = append(rowItems, li)
@@ -165,8 +222,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if !ok || !ok2 {
 			return
 		}
-		lbl := box.FirstChild().(*gtk.Label)
-		lbl.SetText(so.String())
+		rowLabel(box).SetText(so.String())
 		drawRow(li)
 	}))
 	lv := gtk.NewListView(selection, &factory.ListItemFactory)
@@ -184,6 +240,13 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	row.Append(search)
 	row.Append(scrolled)
 	row.Append(grid.scrolled)
+	// What is ticked, on a check page: also what a search has moved away.
+	ticks := gtk.NewLabel("")
+	ticks.AddCSSClass("spot-checked")
+	ticks.SetXAlign(0)
+	ticks.SetEllipsize(pango.EllipsizeEnd)
+	ticks.SetVisible(false)
+	row.Append(ticks)
 	root.Append(row)
 	// Why a mod's rows are not there, or are old; or why a request failed.
 	problem := gtk.NewLabel("")
@@ -201,11 +264,15 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	d.root = root
 	d.firstFocus = search
 
+	var stopEnd func() // gives up a live query when the menu ends
 	end := func(r result) {
 		if d.done {
 			return
 		}
 		d.done = true
+		if stopEnd != nil {
+			stopEnd()
+		}
 		d.endActions()
 		d.finish(r)
 	}
@@ -223,7 +290,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		r := m.rows[i]
-		lbl := box.FirstChild().(*gtk.Label)
+		lbl := rowLabel(box)
 		classOn(lbl, "spot-heading", r.heading())
 		li.SetSelectable(!r.heading())
 		li.SetActivatable(!r.heading())
@@ -234,6 +301,12 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if switches.is(r) {
 			box.Append(switches.mark(r))
 		}
+		cb := box.FirstChild().(*gtk.CheckButton)
+		tickable := r.given != nil && !r.given.Heading && cfg.Pages[r.page].Check
+		cb.SetVisible(tickable)
+		drawing = true
+		cb.SetActive(tickable && m.isTicked(r.given.Key))
+		drawing = false
 	}
 	rowWidget := func(i int) gtk.Widgetter {
 		for _, li := range rowItems {
@@ -279,6 +352,32 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		problem.SetVisible(text != "")
 	}
 	runner.say = say
+	// showTicks says what is ticked, on a check page.
+	showTicks = func() {
+		on := cfg.Pages[m.page].Check
+		ticks.SetVisible(on) // there from the start: appearing, it would move the rows
+		text := ""
+		if len(m.ticked) > 0 {
+			names := make([]string, len(m.ticked))
+			for i, t := range m.ticked {
+				names[i] = t.Label
+			}
+			text = fmt.Sprintf("%d ticked: %s", len(m.ticked), strings.Join(names, ", "))
+		}
+		ticks.SetText(text)
+	}
+	tickRow = func(r config.Row, on bool) {
+		if m.isTicked(r.Key) == on {
+			return
+		}
+		m.tick(r, on)
+		showTicks()
+		for _, li := range rowItems {
+			if li.Item() != nil {
+				drawRow(li)
+			}
+		}
+	}
 	acts.current = func(gtk.Widgetter) (target, bool) {
 		i := int(selection.Selected())
 		if grid.on {
@@ -312,33 +411,87 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}
 	// show puts the rows for what is typed on screen, with row sel selected.
 	var show func(int)
-	// want asks for the rows of the page shown, once for each source.
+	// fetch gets the rows of at, once, and shows them if they are still wanted.
+	var liveStop context.CancelFunc // gives up the live query being fetched
+	fetch := func(p *config.Page, at source, sel int, ctx context.Context) {
+		f := &fetched{}
+		m.sources[at] = f
+		asked := scheduler.Asked{Picked: m.picked, PickedLabel: m.pickedName, Query: at.query}
+		go func() {
+			rows, note := scheduler.FetchPage(ctx, cfg.Check, p, asked, env, dir, mods)
+			coreglib.IdleAdd(func() {
+				if ctx.Err() != nil { // typed over, or the page left
+					delete(m.sources, at)
+					return
+				}
+				f.rows, f.note, f.done = rows, note, true
+				now := cfg.Pages[m.page]
+				if d.done || m.sourceOf(now, at.query) != at {
+					return
+				}
+				if now.Live {
+					if m.live != at {
+						delete(m.sources, m.live) // one query's rows are kept: the one shown
+					}
+					m.live = at
+				}
+				say(f.note)
+				show(sel)
+			})
+		}()
+	}
+	var liveTimer coreglib.SourceHandle
+	// stopLive gives up the live query waiting or being fetched.
+	stopLive := func() {
+		if liveTimer != 0 {
+			coreglib.SourceRemove(liveTimer)
+			liveTimer = 0
+		}
+		if liveStop != nil {
+			liveStop()
+			liveStop = nil
+		}
+	}
+	stopEnd = stopLive
+	// want asks for the rows of the page shown, once for each source; on a
+	// live page for what is typed, a moment after the last key.
 	want := func(sel int) {
 		p := cfg.Pages[m.page]
 		if !p.Dynamic() {
 			say("")
 			return
 		}
-		at := source{p.From, p.Run, p.Parse}
-		if f := m.sources[at]; f != nil {
+		if !p.Live {
+			at := m.sourceOf(p, "")
+			if f := m.sources[at]; f != nil {
+				say(f.note)
+				return
+			}
+			say("")
+			fetch(p, at, sel, context.Background())
+			return
+		}
+		stopLive()
+		query := strings.TrimSpace(search.Text())
+		if len([]rune(query)) < p.MinQuery() {
+			delete(m.sources, m.live)
+			m.live = source{}
+			say("")
+			return
+		}
+		at := m.sourceOf(p, query)
+		if f := m.sources[at]; f != nil && f.done {
+			m.live = at
 			say(f.note)
 			return
 		}
-		f := &fetched{}
-		m.sources[at] = f
-		say("")
-		go func() {
-			rows, note := scheduler.Fetch(cfg.Check, at.from, at.run, at.parse, env, dir, mods)
-			coreglib.IdleAdd(func() {
-				f.rows, f.note, f.done = rows, note, true
-				now := cfg.Pages[m.page]
-				if d.done || (source{now.From, now.Run, now.Parse}) != at {
-					return
-				}
-				say(f.note)
-				show(sel)
-			})
-		}()
+		ctx, stop := context.WithCancel(context.Background())
+		liveStop = stop
+		liveTimer = coreglib.TimeoutAdd(uint(p.Debounce().Milliseconds()), func() bool {
+			liveTimer = 0
+			fetch(p, at, 0, ctx)
+			return false
+		})
 	}
 	show = func(sel int) {
 		m.query = search.Text()
@@ -357,6 +510,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			sel++
 		}
 		cols := cfg.PageColumns(m.page)
+		if p := cfg.Pages[m.page]; p.Check || p.Live {
+			cols = 1 // ticks and a query are the list's
+		}
 		grid.on = cols > 1 && strings.TrimSpace(m.query) == ""
 		scrolled.SetVisible(!grid.on)
 		grid.scrolled.SetVisible(grid.on)
@@ -382,9 +538,12 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		titled.SetText(title)
 		plain.SetVisible(!deeper && title != "")
 		header.SetVisible(deeper)
+		showTicks()
 	}
-	enter := func(page, picked string, sel int) {
-		m.page, m.picked = page, picked
+	enter := func(page, picked, pickedName string, sel int) {
+		m.page, m.picked, m.pickedName = page, picked, pickedName
+		m.ticked, m.live = nil, source{}
+		stopLive()
 		switches.forget()
 		search.SetText("")
 		want(sel)
@@ -397,7 +556,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if n := len(m.history); n > 0 {
 			step := m.history[n-1]
 			m.history = m.history[:n-1]
-			enter(step.page, step.picked, step.row)
+			enter(step.page, step.picked, step.pickedName, step.row)
 			return
 		}
 		if back == nil {
@@ -434,14 +593,31 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if r.given != nil {
 			p := cfg.Pages[r.page]
 			if p.Then != "" {
-				m.history = append(m.history, menuStep{m.page, i, m.picked})
-				enter(p.Then, r.given.Key, 0)
+				m.history = append(m.history, menuStep{m.page, i, m.picked, m.pickedName})
+				enter(p.Then, r.given.Key, r.given.Label, 0)
 				return
 			}
-			// Nothing from outside may pass for an option of the command.
-			if strings.HasPrefix(r.given.Key, "-") && !p.AllowLeadingDash {
-				say(fmt.Sprintf("%q starts with a dash and would be read as an option (allow_leading_dash = true if that is meant)", r.given.Key))
-				return
+			// What is acted on: the ticked rows, else the one picked.
+			chosen := []config.Row{*r.given}
+			if p.Check && len(m.ticked) > 0 {
+				chosen = slices.Clone(m.ticked)
+			}
+			for _, c := range chosen {
+				// Nothing from outside may pass for an option of the command.
+				if strings.HasPrefix(c.Key, "-") && !p.AllowLeadingDash {
+					say(fmt.Sprintf("%q starts with a dash and would be read as an option (allow_leading_dash = true if that is meant)", c.Key))
+					return
+				}
+				// One a line: a key of several lines would read as more than one.
+				if strings.ContainsAny(c.Key, "\n\r") && len(chosen) > 1 {
+					say(fmt.Sprintf("%q is more than one line: it cannot be one of several", c.Key))
+					return
+				}
+			}
+			keys := make([]string, len(chosen))
+			names := make([]string, len(chosen))
+			for j, c := range chosen {
+				keys[j], names[j] = c.Key, c.Label
 			}
 			if p.Call != "" {
 				if mods == nil {
@@ -450,8 +626,8 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				}
 				d.busy = true
 				root.SetSensitive(false)
-				go func(key string) {
-					err := mods.Call(p.Call, []string{key})
+				go func(keys []string) {
+					err := mods.Call(p.Call, keys)
 					coreglib.IdleAdd(func() {
 						d.busy = false
 						root.SetSensitive(true)
@@ -465,11 +641,16 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 						}
 						end(result{submitted: true, then: thenNothing})
 					})
-				}(r.given.Key)
+				}(keys)
 				return
 			}
 			r.entry = config.Entry{Exec: p.Exec, Terminal: p.Terminal, Hold: p.Hold}
-			given = []string{"SPOT_VALUE=" + r.given.Key, "SPOT_LABEL=" + r.given.Label}
+			given = []string{"SPOT_VALUE=" + r.given.Key, "SPOT_LABEL=" + r.given.Label,
+				"SPOT_VALUES=" + strings.Join(keys, "\n"), "SPOT_LABELS=" + strings.Join(names, "\n"),
+				"SPOT_PICKED=" + m.picked, "SPOT_PICKED_LABEL=" + m.pickedName}
+			if p.Live {
+				given = append(given, "SPOT_QUERY="+m.live.query)
+			}
 		}
 		if r.entry.Page != "" {
 			// Back leads up the pages it is really on, each with its row.
@@ -479,7 +660,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				m.history = append(m.history, menuStep{page: at, row: sel})
 				at = next
 			}
-			enter(at, "", 0)
+			enter(at, "", "", 0)
 			return
 		}
 		perform := func() {
@@ -568,7 +749,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if grid.on {
 			sel = grid.at
 		}
-		delete(m.sources, source{p.From, p.Run, p.Parse})
+		delete(m.sources, m.sourceOf(p, m.live.query))
 		want(sel)
 	}
 	// step moves the selection, past headings.
@@ -603,6 +784,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	d.hook(btn, btn.ConnectClicked(goBack))
 	d.hook(search, search.ConnectSearchChanged(func() {
 		if search.Text() != m.query {
+			if cfg.Pages[m.page].Live {
+				want(0)
+			}
 			show(0)
 		}
 	}))
@@ -642,6 +826,15 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			goBack()
 		case keyval == gdk.KEY_Return || keyval == gdk.KEY_KP_Enter:
 			activate()
+		case cfg.Pages[m.page].Check && (keyval == gdk.KEY_Tab && state&(gdk.ShiftMask|gdk.ControlMask|gdk.AltMask) == 0 ||
+			keyval == gdk.KEY_space && search.Text() == ""):
+			i := int(selection.Selected())
+			if i >= 0 && i < len(m.rows) && m.rows[i].given != nil && !m.rows[i].heading() {
+				tickRow(*m.rows[i].given, !m.isTicked(m.rows[i].given.Key))
+				if keyval == gdk.KEY_Tab {
+					step(1)
+				}
+			}
 		case grid.on && grid.key(keyval, state, search.Text() == ""):
 		case keyval == gdk.KEY_Up || keyval == gdk.KEY_KP_Up:
 			step(-1)
@@ -681,7 +874,7 @@ func (m *menu) find(query string) []menuRow {
 		return nil
 	}
 	m.best = 0
-	if strings.TrimSpace(query) == "" {
+	if strings.TrimSpace(query) == "" || page.Live { // a live page's rows are its query's answer
 		return all
 	}
 	type hit struct {
@@ -780,7 +973,14 @@ func (m *menu) find(query string) []menuRow {
 func (m *menu) here() (rows []menuRow, ready bool) {
 	p := m.cfg.Pages[m.page]
 	if p.Dynamic() {
-		f := m.sources[source{p.From, p.Run, p.Parse}]
+		at := m.sourceOf(p, "")
+		if p.Live {
+			at = m.live
+		}
+		f := m.sources[at]
+		if p.Live && f == nil { // nothing asked yet: no rows, the written ones work
+			f = &fetched{done: true}
+		}
 		if f == nil || !f.done {
 			return nil, false
 		}
@@ -822,7 +1022,8 @@ func menuCommand(cfg *config.Config, path string, r menuRow, env, given []string
 	env = withoutEnv(env, "SPOT_BACK")
 	// What the caller inherited from another dialog is not this row's.
 	env = slices.DeleteFunc(env, func(kv string) bool {
-		return strings.HasPrefix(kv, "SPOT_VALUE") || strings.HasPrefix(kv, "SPOT_LABEL=")
+		return strings.HasPrefix(kv, "SPOT_VALUE") || strings.HasPrefix(kv, "SPOT_LABEL=") || strings.HasPrefix(kv, "SPOT_LABELS=") ||
+			strings.HasPrefix(kv, "SPOT_PICKED") || strings.HasPrefix(kv, "SPOT_QUERY=")
 	})
 	env = append(env, given...)
 	e := r.entry

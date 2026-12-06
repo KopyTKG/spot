@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/pelletier/go-toml/v2"
@@ -34,9 +35,16 @@ type Page struct {
 	Columns int // of this page, instead of [menu] columns
 
 	From  string // <mod>.<value>
-	Run   string `spot:"command"` // a command whose output Parse reads
+	Run   string `spot:"command"` // a command whose output Parse reads; $SPOT_PICKED and, live, $SPOT_QUERY
 	Parse string // a parser mod
+	Ask   string // <mod>.<request>: the rows it returns, asked with the pick before (and the query, live)
 	Group bool   // show only the rows of the group picked on the page before
+
+	Check    bool // tick several rows: exec and terminal get them in $SPOT_VALUES, call as its arguments
+	Live     bool // what is typed is the query of run or ask, not a filter of the rows
+	Delay    *int `toml:"delay"`     // live: ms after the last key (default 150)
+	MinChars int  `toml:"min_chars"` // live: the shortest query asked (default 1)
+	Timeout  int  // ms before run or ask is given up (default 10000; live 5000)
 
 	Actions string // the name of a set in [actions], for the rows of this page
 
@@ -50,8 +58,39 @@ type Page struct {
 	AllowLeadingDash bool `toml:"allow_leading_dash"`
 }
 
-// Dynamic reports whether a mod gives rows of the page.
-func (p *Page) Dynamic() bool { return p.From != "" || p.Parse != "" || p.Run != "" }
+// Dynamic reports whether a mod or a command gives rows of the page.
+func (p *Page) Dynamic() bool { return p.From != "" || p.Parse != "" || p.Run != "" || p.Ask != "" }
+
+// Picks reports whether the page's rows depend on what was picked before it:
+// they are fetched again for each pick. A group page filters one fetch instead.
+func (p *Page) Picks() bool { return (p.Run != "" || p.Ask != "") && !p.Group }
+
+// Debounce is how long a live page waits after the last key.
+func (p *Page) Debounce() time.Duration {
+	if p.Delay == nil {
+		return 150 * time.Millisecond
+	}
+	return time.Duration(*p.Delay) * time.Millisecond
+}
+
+// MinQuery is the shortest query a live page asks for.
+func (p *Page) MinQuery() int {
+	if p.MinChars <= 0 {
+		return 1
+	}
+	return p.MinChars
+}
+
+// FetchTimeout is how long run or ask may take.
+func (p *Page) FetchTimeout() time.Duration {
+	switch {
+	case p.Timeout > 0:
+		return time.Duration(p.Timeout) * time.Millisecond
+	case p.Live:
+		return 5 * time.Second
+	}
+	return 10 * time.Second
+}
 
 // leads are the pages that picking something on p goes to.
 func (p *Page) leads() []string {
@@ -358,18 +397,42 @@ func (c *Config) checkDynamic(name string, p *Page) error {
 		}
 	}
 	if !p.Dynamic() {
-		if actions > 0 || p.Group || p.Hold || p.AllowLeadingDash {
-			return fail("then, exec, terminal, call, group, hold and allow_leading_dash go with from, or run and parse")
+		if actions > 0 || p.Group || p.Hold || p.AllowLeadingDash || p.Check || p.Live || p.Delay != nil || p.MinChars != 0 || p.Timeout != 0 {
+			return fail("then, exec, terminal, call, group, hold, allow_leading_dash, check, live, delay, min_chars and timeout go with from, ask, or run and parse")
 		}
 		return nil
 	}
+	sources := 0
+	for _, s := range []string{p.From, p.Run, p.Ask} {
+		if s != "" {
+			sources++
+		}
+	}
 	switch {
-	case p.From != "" && (p.Run != "" || p.Parse != ""):
-		return fail("from, or run and parse, not both")
-	case p.From == "" && p.Run == "":
+	case sources > 1:
+		return fail("one of from, ask, or run (with or without parse)")
+	case p.Run == "" && p.Parse != "":
 		return fail("parse reads what run prints: say run")
 	case p.From != "" && !modItem.MatchString(p.From):
 		return fail("from: say <mod>.<value>")
+	case p.Ask != "" && !modItem.MatchString(p.Ask):
+		return fail("ask: say <mod>.<request>")
+	case p.Check && p.Then != "":
+		return fail("check goes with exec, terminal or call: a page leads to one page")
+	case p.Live && p.From != "":
+		return fail("live goes with run or ask: a value takes no query")
+	case p.Live && p.Group:
+		return fail("live and group: a live page's rows are its query's, not a group's")
+	case !p.Live && (p.Delay != nil || p.MinChars != 0):
+		return fail("delay and min_chars go with live")
+	case p.Delay != nil && (*p.Delay < 0 || *p.Delay > 5000):
+		return fail("delay: from 0 to 5000 ms")
+	case p.MinChars < 0 || p.MinChars > 100:
+		return fail("min_chars: from 0 to 100")
+	case p.Timeout < 0 || p.Timeout > 60000:
+		return fail("timeout: from 0 to 60000 ms")
+	case p.Timeout != 0 && p.From != "":
+		return fail("timeout goes with run or ask")
 	case p.Parse != "" && !modName.MatchString(p.Parse):
 		return fail("parse: say the name of a parser")
 	case actions != 1:

@@ -3,6 +3,25 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+Menu pages fed by mods or commands can do what took a picker script before
+([#64](https://github.com/KopyTKG/spot/issues/64), [toml.md](docs/toml.md#pages-fed-by-mods)):
+
+- **The pick before:** a page reached through `then` gets the row picked there in `$SPOT_PICKED`
+  and `$SPOT_PICKED_LABEL` (for its `run`, `exec` and `terminal`), and its rows are fetched for
+  each pick. A `group` page keeps one fetch, filtered.
+- **`ask = "<mod>.<request>"`:** the rows are what a mod's request returns, asked with the pick
+  (`args[1]`) and a live page's query (`args[2]`) ([modding.md](docs/modding.md#requests)).
+- **`check = true`:** Tab and Space tick rows, which stay while you search; `exec` and `terminal`
+  get their keys in `$SPOT_VALUES` and labels in `$SPOT_LABELS`, one a line, and `call` gets them as
+  its arguments.
+- **`live = true`:** the search box is a query for `run` (`$SPOT_QUERY`) or `ask`, after `delay`
+  (150 ms) once `min_chars` (1) are typed; a run typed over is stopped. `timeout` sets how long
+  `run` or `ask` may take.
+- What a mod or a command gives is still never pasted into a command: the picks, keys and query
+  are only in the environment or a request's arguments.
+
 ## 0.13.1 — 2026-12-06
 
 The launcher's ready-made sources are installed, so a config can use them without copying

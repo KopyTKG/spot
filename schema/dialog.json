@@ -576,12 +576,24 @@
           "description": "Let a row's value start with a dash.",
           "type": "boolean"
         },
+        "ask": {
+          "description": "A mod's request whose answer gives rows, as <mod>.<request>; asked with the pick before (and the query, live).",
+          "type": "string"
+        },
         "call": {
           "description": "Picking a row makes this mod request.",
           "type": "string"
         },
+        "check": {
+          "description": "Tick several rows: exec and terminal get their keys in $SPOT_VALUES, call as its arguments.",
+          "type": "boolean"
+        },
         "columns": {
           "description": "Tiles wide, instead of [menu] columns.",
+          "type": "integer"
+        },
+        "delay": {
+          "description": "Live: ms after the last key before asking. Default 150.",
           "type": "integer"
         },
         "entry": {
@@ -607,6 +619,14 @@
           "description": "terminal: wait for Enter before it closes.",
           "type": "boolean"
         },
+        "live": {
+          "description": "What is typed is the query of run ($SPOT_QUERY) or ask, not a filter of the rows.",
+          "type": "boolean"
+        },
+        "min_chars": {
+          "description": "Live: the shortest query asked. Default 1.",
+          "type": "integer"
+        },
         "parse": {
           "description": "A parser mod for what run prints.",
           "type": "string"
@@ -622,6 +642,10 @@
         "then": {
           "description": "Picking a row goes to this page.",
           "type": "string"
+        },
+        "timeout": {
+          "description": "ms before run or ask is given up. Default 10000; live 5000.",
+          "type": "integer"
         },
         "title": {
           "description": "Heading of the page.",

@@ -207,6 +207,14 @@ func (dialogMods) Call(full string, args []string) error {
 	return err
 }
 
+func (dialogMods) Ask(full string, args []string) (json.RawMessage, error) {
+	m, err := manager()
+	if err != nil {
+		return nil, err
+	}
+	return m.Call(full, args)
+}
+
 func (dialogMods) Parse(parser string, input []byte) (json.RawMessage, error) {
 	m, err := manager()
 	if err != nil {

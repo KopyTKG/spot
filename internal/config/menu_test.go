@@ -134,6 +134,10 @@ func TestMenuDynamicPages(t *testing.T) {
 		"to a page":      "from='m.v'\nthen='main'",
 		"a call":         "from='m.v'\ncall='m.do'",
 		"a group's rows": "from='m.v'\ngroup=true\nexec='x'",
+		"asked of a mod": "ask='m.rows'\nexec='x'",
+		"ticked rows":    "from='m.v'\ncheck=true\ncall='m.do'",
+		"a live run":     "run='x'\nparse='p'\nlive=true\nmin_chars=2\ndelay=0\ntimeout=900\ncheck=true\nterminal='x'",
+		"a live ask":     "ask='m.find'\nlive=true\nexec='x'",
 	} {
 		c, err := ParseConfig([]byte(page(ok)), noEnv)
 		if err != nil || !c.UsesMods() {
@@ -143,7 +147,16 @@ func TestMenuDynamicPages(t *testing.T) {
 	for name, c := range map[string]struct{ body, want string }{
 		"no action":        {"from='m.v'", "exactly one"},
 		"two actions":      {"from='m.v'\nexec='x'\nthen='main'", "exactly one"},
-		"both sources":     {"from='m.v'\nrun='x'\nparse='p'\nexec='x'", "not both"},
+		"both sources":     {"from='m.v'\nrun='x'\nparse='p'\nexec='x'", "one of from, ask"},
+		"ask and run":      {"ask='m.r'\nrun='x'\nexec='x'", "one of from, ask"},
+		"a bad ask":        {"ask='m'\nexec='x'", "<mod>.<request>"},
+		"ticks to a page":  {"from='m.v'\ncheck=true\nthen='main'", "check goes with"},
+		"a live value":     {"from='m.v'\nlive=true\nexec='x'", "a value takes no query"},
+		"a live group":     {"ask='m.r'\nlive=true\ngroup=true\nexec='x'", "live and group"},
+		"delay, not live":  {"run='x'\ndelay=100\nexec='x'", "go with live"},
+		"a long delay":     {"run='x'\nlive=true\ndelay=9000\nexec='x'", "delay: from 0"},
+		"a value's time":   {"from='m.v'\ntimeout=100\nexec='x'", "timeout goes with run"},
+		"check, no rows":   {"check=true\n[[page.d.entry]]\nlabel='a'\nexec='x'", "go with from"},
 		"parse alone":      {"parse='p'\nexec='x'", "say run"},
 		"a bad from":       {"from='m'\nexec='x'", "<mod>.<value>"},
 		"a parser path":    {"run='x'\nparse='../p'\nexec='x'", "name of a parser"},

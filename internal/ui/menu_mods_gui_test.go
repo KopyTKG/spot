@@ -25,6 +25,7 @@ type menuMods struct {
 	held   chan struct{} // Call waits for it
 	asked  []string
 	fail   error
+	answer func(full string, args []string) string // what Ask returns
 }
 
 func (m *menuMods) Get(full string) (json.RawMessage, string, error) {
@@ -49,6 +50,16 @@ func (m *menuMods) Call(full string, args []string) error {
 	defer m.Unlock()
 	m.asked = append(m.asked, full+"("+strings.Join(args, ",")+")")
 	return m.fail
+}
+
+func (m *menuMods) Ask(full string, args []string) (json.RawMessage, error) {
+	m.Lock()
+	defer m.Unlock()
+	m.asked = append(m.asked, "ask "+full+"("+strings.Join(args, ",")+")")
+	if m.answer == nil {
+		return nil, errors.New("no answer")
+	}
+	return json.RawMessage(m.answer(full, args)), nil
 }
 
 func (m *menuMods) Parse(string, []byte) (json.RawMessage, error) { return nil, errors.New("no") }
