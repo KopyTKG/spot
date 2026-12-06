@@ -25,6 +25,9 @@ const (
 {"id":1,"name":"DP-1","width":1920,"height":1080,"refreshRate":60.0,"x":1920,"y":0,"scale":1,"transform":0,"focused":false,"dpmsStatus":true,"vrr":false,"disabled":false,"mirrorOf":"none","availableModes":["1920x1080@60.00Hz","1280x720@60.00Hz"]}]`
 	activeJSON  = `{"address":"0x5647c577c110","class":"kitty","title":"a title","floating":false,"pinned":false,"monitor":0,"at":[11,42],"size":[1898,1147],"workspace":{"id":1}}`
 	clientsJSON = `[` + activeJSON + `,{"address":"0xabc","class":"chromium","title":"t","floating":true,"pinned":true,"monitor":1,"at":[2000,10],"size":[800,600],"workspace":{"id":2},"fullscreen":1}]`
+	bindsJSON   = `[{"locked":true,"mouse":false,"release":false,"repeat":true,"modmask":0,"submap":"","key":"XF86AudioRaiseVolume","keycode":0,"description":"Volume up","dispatcher":"HL.Dispatcher(exec_cmd)","arg":"7"},
+{"locked":false,"mouse":false,"release":false,"repeat":false,"modmask":65,"submap":"","key":"Q","keycode":0,"description":"Close","dispatcher":"HL.Dispatcher(window.close)","arg":"9"},
+{"locked":false,"mouse":true,"release":false,"repeat":false,"modmask":76,"submap":"resize","key":"","keycode":272,"description":"","dispatcher":"movewindow","arg":""}]`
 	devicesJSON = `{"mice":[{"address":"0x1","name":"06cb0001:00-06cb:ce78-mouse"},{"address":"0x2","name":"06cb0001:00-06cb:ce78-touchpad"}],
 "keyboards":[{"address":"0x3","name":"at-translated-set-2-keyboard","layout":"us,cz","active_layout_index":0,"active_keymap":"English (US)","main":false},
 {"address":"0x4","name":"hl-virtual-keyboard-fcitx5","layout":"us,cz","active_layout_index":0,"active_keymap":"English (US)","main":true}]}`
@@ -38,6 +41,7 @@ func replies() map[string]string {
 		"j/activeworkspace":                       `{"id":1,"name":"1","monitor":"eDP-1","tiledLayout":"dwindle"}`,
 		"j/workspaces":                            `[{"id":1,"name":"1","monitor":"eDP-1","tiledLayout":"dwindle"},{"id":2,"name":"2","monitor":"DP-1","tiledLayout":"scrolling"}]`,
 		"j/devices":                               devicesJSON,
+		"j/binds":                                 bindsJSON,
 		"j/getoption general:gaps_in":             `{"option": "general:gaps_in", "css": "5 5 5 5", "set": true }`,
 		"j/getoption general:gaps_out":            `{"option": "general:gaps_out", "css": "10 10 10 10", "set": true }`,
 		"j/getoption decoration:active_opacity":   `{"option": "decoration:active_opacity", "float": 1.000000, "set": true }`,
@@ -232,6 +236,18 @@ var cases = []struct {
 		`/dispatch hl.dsp.window.set_prop({ window = ` + active + `, prop = "opaque", value = "1" })`}, ""},
 	{"opaque of a window not there", "hyprland.window.opaque", A{"window": "0xdead", "state": "off"}, []string{"j/clients"}, "no window 0xdead"},
 	{"close a window not there", "hyprland.window.close", A{"window": "0xdead"}, []string{"j/clients"}, "no window 0xdead"},
+	{"focus", "hyprland.window.focus", A{"window": "0xabc"}, []string{"j/clients", `/dispatch hl.dsp.focus({ window = "address:0xabc" })`}, ""},
+	{"focus nothing given", "hyprland.window.focus", nil, nil, "window"},
+	{"focus a window not there", "hyprland.window.focus", A{"window": "0xdead"}, []string{"j/clients"}, "no window 0xdead"},
+	{"workspace by id", "hyprland.workspace.focus", A{"id": 3.0}, []string{`/dispatch hl.dsp.focus({ workspace = 3 })`}, ""},
+	{"workspace by name", "hyprland.workspace.focus", A{"name": "web"}, []string{`/dispatch hl.dsp.focus({ workspace = "name:web" })`}, ""},
+	{"workspace next", "hyprland.workspace.focus", A{"step": "next"}, []string{`/dispatch hl.dsp.focus({ workspace = "e+1" })`}, ""},
+	{"workspace prev", "hyprland.workspace.focus", A{"step": "prev"}, []string{`/dispatch hl.dsp.focus({ workspace = "e-1" })`}, ""},
+	{"workspace none", "hyprland.workspace.focus", nil, nil, "one of them"},
+	{"workspace two", "hyprland.workspace.focus", A{"id": 1.0, "step": "next"}, nil, "one of them"},
+	{"workspace zero", "hyprland.workspace.focus", A{"id": 0.0}, nil, "id"},
+	{"workspace a hostile name", "hyprland.workspace.focus", A{"name": `x" }) hl.exec("y`}, nil, "name"},
+	{"binds", "hyprland.read.binds", nil, []string{"j/binds"}, ""},
 
 	{"scale set", "hyprland.monitor.scale", A{"set": 1.25}, []string{"j/monitors all",
 		`/eval hl.monitor({ output = "eDP-1", mode = "2560x1600@60.00", position = "0x0", scale = 1.25, transform = 0 })`, "j/monitors all"}, ""},
@@ -354,9 +370,23 @@ func TestReadsReturnWhatHyprlandSaid(t *testing.T) {
 	if kb := d["keyboards"].([]any)[1].(map[string]any); kb["main"] != true || !reflect.DeepEqual(kb["layouts"], L{"us", "cz"}) {
 		t.Errorf("%v", kb)
 	}
+	v, _ = do("hyprland.read.binds", nil)
+	if bs := v.([]any); len(bs) != 3 ||
+		!reflect.DeepEqual(bs[0], map[string]any{"keys": "XF86AudioRaiseVolume", "description": "Volume up", "dispatcher": "exec_cmd", "submap": "", "repeat": true, "locked": true, "release": false, "mouse": false}) ||
+		bs[1].(map[string]any)["keys"] != "SUPER + SHIFT + Q" || bs[1].(map[string]any)["dispatcher"] != "window.close" ||
+		bs[2].(map[string]any)["keys"] != "SUPER + CTRL + ALT + code:272" || bs[2].(map[string]any)["submap"] != "resize" || bs[2].(map[string]any)["mouse"] != true {
+		t.Errorf("%v", v)
+	}
 	v, _ = do("hyprland.read.workspaces", nil)
 	if ws := v.([]any); ws[0].(map[string]any)["active"] != true || ws[1].(map[string]any)["layout"] != "scrolling" {
 		t.Errorf("%v", ws)
+	}
+	f := newFake(t)
+	f.replies["j/workspaces"] = `[{"id":1,"name":"1"},{"id":null,"name":"web"},{"id":null,"name":"mail"}]`
+	f.replies["j/activeworkspace"] = `{"id":null,"name":"mail"}`
+	v, _ = do("hyprland.read.workspaces", nil)
+	if ws := v.([]any); ws[1].(map[string]any)["active"] != false || ws[2].(map[string]any)["active"] != true {
+		t.Errorf("named workspaces: %v", ws)
 	}
 }
 

@@ -32,7 +32,8 @@ is sent.
 | `hyprland.read.monitors` | read | | list of monitors: `name`, `mode`, `modes`, `scale`, `transform`, `position` [x, y], `enabled`, `dpms`, `focused`, `vrr`, `mirror` |
 | `hyprland.read.window` | read | | the active window: `address`, `class`, `title`, `floating`, `pinned`; nothing when there is none. **The title is private** (what you are reading): said at approval |
 | `hyprland.read.clients` | read | | list of every window: `address`, `class`, `title`, `workspace` (its id), `floating`, `pinned`, `fullscreen` (0 none, 1 maximized, 2 fullscreen, 3 both, as Hyprland says it). **The titles are private**, as for `read.window` |
-| `hyprland.read.workspaces` | read | | list: `id`, `name`, `monitor`, `layout`, `active` |
+| `hyprland.read.workspaces` | read | | list: `id`, `name`, `monitor`, `layout`, `active`. A named workspace's `id` is 0: tell them apart by `name` |
+| `hyprland.read.binds` | read | | list of every key binding: `keys` (`"SUPER + SHIFT + Q"`; a key with no name is `code:<n>`), `description`, `dispatcher` (`exec_cmd`, `window.close`, …), `submap`, `repeat`, `locked`, `release`, `mouse`. Never what a binding runs: Hyprland keeps that as Lua |
 | `hyprland.read.devices` | read | | `keyboards` (`name`, `layouts`, `index`, `keymap`, `main`), `touchpads` (`name`, `enabled` as far as spot knows) |
 | `hyprland.read.look` | read | | `gaps` [in, out], `opacity` [active, inactive], `nightlight`: hyprsunset's temperature, 0 when it is off (identity); left out when hyprsunset is not running |
 | `hyprland.window.float` | window | `window`?, `state` | `on`/`off` |
@@ -40,6 +41,8 @@ is sent.
 | `hyprland.window.size` | window | `window`?, `width`, `height`: 1–16384, at most the monitor's size | |
 | `hyprland.window.move` | window | `window`?, `x`, `y`: 0–16384 from the monitor's top left corner, inside the monitor | |
 | `hyprland.window.close` | window | `window`? | |
+| `hyprland.window.focus` | window | `window` (required) | Focuses it and goes to its workspace. With `hyprland.read.clients` and `app.launch`, "focus it if it is open, else start it" |
+| `hyprland.workspace.focus` | window | one of `id` (1–1000), `name` (a named workspace; made when it is not there) or `step`: `next`, `prev` (among the workspaces that have windows, around) | |
 | `hyprland.window.opaque` | window | `window`?, `state` | `on`/`off`. An opaque window is drawn at full opacity whatever `look.opacity` says. A toggle reads the window's `opaque` first |
 | `hyprland.monitor.scale` | monitor | `monitor`?, `set` or `toggle`: 0.5–4 | the scale Hyprland made it, read back (see below) |
 | `hyprland.monitor.dpms` | monitor | `monitor`?, `state` | `on`/`off` |

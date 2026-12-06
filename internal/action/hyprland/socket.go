@@ -63,9 +63,9 @@ func signature(s string) bool {
 // Requests to Hyprland are made only of these beginnings and a tail spot
 // built. send refuses anything else: the last guard before the socket.
 var prefixes = []string{
-	"j/monitors all", "j/activewindow", "j/activeworkspace", "j/workspaces", "j/clients", "j/devices",
+	"j/monitors all", "j/activewindow", "j/activeworkspace", "j/workspaces", "j/clients", "j/devices", "j/binds",
 	"j/getoption ", "/getprop address:",
-	"/dispatch hl.dsp.window.", "/dispatch hl.dsp.dpms(",
+	"/dispatch hl.dsp.window.", "/dispatch hl.dsp.dpms(", "/dispatch hl.dsp.focus({ ",
 	"/eval hl.config(", "/eval hl.monitor(", "/eval hl.device(", "/eval hl.workspace_rule(",
 	"/switchxkblayout ", "/reload",
 }

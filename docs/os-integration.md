@@ -134,8 +134,9 @@ exec spot daemon
 
 - **Put `toggle = true` in the dialog's config** so the key closes what it opened and a held key does
   not queue a pile of windows.
-- **Close from anywhere** with `spot --dismiss` (a "close the top thing" key can try it first and fall
-  back to closing the window).
+- **Close from anywhere** with `spot --dismiss`. It exits 1 when there was nothing to close, so a
+  "close the top thing" key can try it first and fall back to closing the window:
+  `spot --dismiss || hyprctl dispatch 'hl.dsp.window.close()'`.
 - **systemd users** can run the daemon as a service instead: see [`daemon.md`](daemon.md).
 - A keybind's environment is not your terminal's. Give scripts absolute paths or put them on the
   `PATH` the compositor exports.

@@ -43,6 +43,8 @@ const (
 	makoctl        = "makoctl"
 	pwDump         = "pw-dump"
 	wpctl          = "wpctl"
+	uwsmApp        = "uwsm-app"
+	gio            = "gio"
 )
 
 // waitDelay is how long what a program left behind may hold its output once

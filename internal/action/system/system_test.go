@@ -465,7 +465,7 @@ func TestTerminalRunsTheListedCommandOnly(t *testing.T) {
 // a request gives their arguments only. Every call of command names one of
 // the constants, and nothing else here starts a program.
 func TestNoActionHereRunsAProgramItIsGiven(t *testing.T) {
-	fixed := []string{"systemctl", "systemdAnalyze", "busctl", "wlCopy", "wlPaste", "xdgOpen", "terminalStart", "makoctl", "pwDump", "wpctl"}
+	fixed := []string{"systemctl", "systemdAnalyze", "busctl", "wlCopy", "wlPaste", "xdgOpen", "terminalStart", "makoctl", "pwDump", "wpctl", "uwsmApp", "gio"}
 	files, _ := filepath.Glob("*.go")
 	calls := 0
 	defer func() {

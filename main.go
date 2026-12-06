@@ -54,7 +54,7 @@ flags:
                    this one closes (without it, the request waits its turn)
   --oneshot        do not use the daemon (also: SPOT_NO_DAEMON=1)
   --dismiss        cancel every dialog the daemon is showing or holding, and
-                   release the window
+                   release the window; exit 0 if there was one, 1 if not
   --quit           stop the daemon once it is idle
   --status         report whether the daemon is running
 

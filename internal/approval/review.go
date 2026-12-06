@@ -57,6 +57,8 @@ func danger(kind, what string) string {
 		return rootDanger(what)
 	case "terminal":
 		return "runs this command in your terminal, outside the sandbox"
+	case "app":
+		return "starts this app, outside the sandbox"
 	case "open":
 		return "opens pages of this host in your browser: a URL can carry data out"
 	case "clipboard":
@@ -83,7 +85,7 @@ func danger(kind, what string) string {
 }
 
 var kinds = []string{"root", "terminal", "open", "clipboard", "socket", "net", "netlink", "run", "write", "read", "env", "setenv",
-	"service", "process", "hyprland", "notify", "audio", "brightness"}
+	"service", "process", "hyprland", "notify", "audio", "brightness", "app"}
 
 // Items are the permissions of m: what is new first, then what is dangerous.
 func Items(m *Mod, old *Record) []Item {

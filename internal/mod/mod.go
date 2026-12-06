@@ -45,7 +45,8 @@ type Permissions struct {
 	// entry is what is granted (hyprland: read, window, monitor, look, input;
 	// clipboard: read, write; notify: send, mode; audio: read, output;
 	// brightness: read) or the target itself (a service's unit, a process's
-	// name, an open host, a terminal's command in full, a brightness device).
+	// name, an open host, a terminal's command in full, a brightness device, an
+	// app's desktop entry id).
 	Hyprland   map[string]string `toml:"hyprland" json:"hyprland,omitempty"`
 	Service    map[string]string `toml:"service" json:"service,omitempty"`
 	Process    map[string]string `toml:"process" json:"process,omitempty"`
@@ -55,6 +56,7 @@ type Permissions struct {
 	Terminal   map[string]string `toml:"terminal" json:"terminal,omitempty"`
 	Audio      map[string]string `toml:"audio" json:"audio,omitempty"`
 	Brightness map[string]string `toml:"brightness" json:"brightness,omitempty"`
+	App        map[string]string `toml:"app" json:"app,omitempty"`
 
 	// Root commands (#37): each in full, with typed holes, run as root
 	// through the user's escalator after their password each time.
@@ -67,6 +69,7 @@ func (p *Permissions) Kinds() map[string]map[string]string {
 		"setenv": p.Setenv, "net": p.Net, "netlink": p.Netlink, "socket": p.Socket,
 		"hyprland": p.Hyprland, "service": p.Service, "process": p.Process, "notify": p.Notify,
 		"clipboard": p.Clipboard, "open": p.Open, "terminal": p.Terminal, "audio": p.Audio, "brightness": p.Brightness,
+		"app":  p.App,
 		"root": p.rootKinds()}
 }
 

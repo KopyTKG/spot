@@ -182,8 +182,15 @@ func handle(conn net.Conn, sh *ui.Shell) {
 		onMain(sh.Sched.Quit)
 		reply(protocol.Response{})
 	case protocol.OpDismiss:
-		onMain(sh.Sched.DismissAll)
-		reply(protocol.Response{})
+		// Whether anything was showing or waiting: a key can close a dialog
+		// if there is one, else do what it does otherwise (#71).
+		dismissed := make(chan bool, 1)
+		onMain(func() { dismissed <- sh.Sched.DismissAll() })
+		if <-dismissed {
+			reply(protocol.Response{})
+		} else {
+			reply(protocol.Response{Code: protocol.ExitCancelled})
+		}
 	case protocol.OpShow:
 		show(conn, sh, req, reply)
 	default:

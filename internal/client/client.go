@@ -213,11 +213,14 @@ func stopDaemon() {
 func Control(op string) int {
 	conn, err := dialDaemon(false)
 	if err != nil {
-		if op == protocol.OpPing {
+		switch op {
+		case protocol.OpPing:
 			fmt.Println("spot daemon: not running")
 			return protocol.ExitCancelled
+		case protocol.OpDismiss:
+			return protocol.ExitCancelled // nothing was showing
 		}
-		return protocol.ExitSubmitted // nothing to dismiss or stop
+		return protocol.ExitSubmitted // nothing to stop
 	}
 	defer conn.Close()
 	resp, err := protocol.RoundTrip(conn, protocol.Request{Op: op, Version: protocol.Version})
@@ -227,6 +230,9 @@ func Control(op string) int {
 	}
 	if op == protocol.OpPing {
 		fmt.Printf("spot daemon: running (%s), client %s\n", resp.Version, protocol.Version)
+	}
+	if op == protocol.OpDismiss && resp.Code == protocol.ExitCancelled {
+		return protocol.ExitCancelled
 	}
 	return protocol.ExitSubmitted
 }
