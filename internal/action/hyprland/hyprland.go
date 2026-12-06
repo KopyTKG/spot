@@ -101,6 +101,7 @@ func specs() []def {
 		read("hyprland.read.clients", "every window: address, class, title (private: what you are looking at), workspace, floating, pinned, fullscreen", readClients),
 		read("hyprland.read.workspaces", "workspaces: id, name, monitor, layout, which is active", readWorkspaces),
 		read("hyprland.read.devices", "keyboards with their layouts, and touchpads", readDevices),
+		read("hyprland.read.binds", "every key binding: keys (\"SUPER + SHIFT + Q\"), description, dispatcher (exec_cmd, focus, …; never its command), submap, and whether it repeats, works when locked, on release, or is the mouse's", readBinds),
 		read("hyprland.read.look", "gaps (in, out), opacity (active, inactive) and the nightlight (hyprsunset's temperature, 0 for off; left out when it is not running)", readLook),
 
 		{action.Spec{Do: "hyprland.window.float", Kind: Kind, Grant: "window", About: "float a window or tile it",
@@ -117,6 +118,13 @@ func specs() []def {
 				{Name: "y", Type: action.Int, Min: 0, Max: 16384}}}, locked(doMove)},
 		{action.Spec{Do: "hyprland.window.close", Kind: Kind, Grant: "window", About: "close a window, as its close button does",
 			Params: []action.Param{win}}, locked(doClose)},
+		{action.Spec{Do: "hyprland.window.focus", Kind: Kind, Grant: "window", About: "focus a window, and go to its workspace",
+			Params: []action.Param{{Name: "window", Type: action.Name, About: "address (0x…) as hyprland.read said it"}}}, locked(doFocus)},
+		{action.Spec{Do: "hyprland.workspace.focus", Kind: Kind, Grant: "window", About: "go to a workspace: by number, by name, or the next or previous one that has windows",
+			OneOf: [][]string{{"id", "name", "step"}}, Params: []action.Param{
+				{Name: "id", Type: action.Int, Min: 1, Max: 1000, Optional: true},
+				{Name: "name", Type: action.Name, Optional: true, About: "a named workspace: made when it is not there"},
+				{Name: "step", Type: action.Choice, Choices: []string{"next", "prev"}, Optional: true, About: "among the workspaces that have windows, around"}}}, locked(doWorkspace)},
 		{action.Spec{Do: "hyprland.window.opaque", Kind: Kind, Grant: "window", About: "make a window opaque, whatever the opacity of windows, or not; a toggle reads it first",
 			Params: []action.Param{win, state}}, locked(doOpaque)},
 
@@ -218,6 +226,61 @@ func readClients(ctx context.Context) (any, error) {
 	return out, nil
 }
 
+// bind is a key binding as hyprctl binds says it.
+type bind struct {
+	Locked, Mouse, Release, Repeat bool
+	Modmask                        int
+	Submap, Key, Description       string
+	Keycode                        int
+	Dispatcher                     string
+}
+
+// modNames are Hyprland's modifier bits, in the order a binding names them.
+var modNames = []struct {
+	bit  int
+	name string
+}{{64, "SUPER"}, {4, "CTRL"}, {8, "ALT"}, {1, "SHIFT"}, {2, "CAPS"}, {16, "MOD2"}, {32, "MOD3"}, {128, "MOD5"}}
+
+// dispatcherName is the dispatcher of a binding without Lua's wrapping:
+// "HL.Dispatcher(exec_cmd)" is exec_cmd.
+var dispatcherName = regexp.MustCompile(`^HL\.Dispatcher\(([A-Za-z0-9_.]+)\)$`)
+
+// plainDispatcher is one named as hyprlang configs name them: "movewindow".
+var plainDispatcher = regexp.MustCompile(`^[a-z][a-z0-9_.]{0,63}$`)
+
+func readBinds(ctx context.Context) (any, error) {
+	var bs []bind
+	if err := read(ctx, "binds", &bs); err != nil {
+		return nil, err
+	}
+	out := []any{}
+	for _, b := range bs {
+		var keys []string
+		for _, m := range modNames {
+			if b.Modmask&m.bit != 0 {
+				keys = append(keys, m.name)
+			}
+		}
+		key := b.Key
+		if key == "" {
+			key = "code:" + strconv.Itoa(b.Keycode)
+		}
+		keys = append(keys, key)
+		// Only a dispatcher's name: anything else Hyprland may say there
+		// (a function of a Lua config) is not passed on, whatever it holds.
+		d := ""
+		if m := dispatcherName.FindStringSubmatch(b.Dispatcher); m != nil {
+			d = m[1]
+		} else if plainDispatcher.MatchString(b.Dispatcher) {
+			d = b.Dispatcher
+		}
+		out = append(out, map[string]any{"keys": shown(strings.Join(keys, " + ")), "description": shown(b.Description),
+			"dispatcher": shown(d), "submap": shown(b.Submap),
+			"repeat": b.Repeat, "locked": b.Locked, "release": b.Release, "mouse": b.Mouse})
+	}
+	return out, nil
+}
+
 func readWorkspaces(ctx context.Context) (any, error) {
 	var ws []workspace
 	if err := read(ctx, "workspaces", &ws); err != nil {
@@ -229,7 +292,9 @@ func readWorkspaces(ctx context.Context) (any, error) {
 	}
 	out := []any{}
 	for _, w := range ws {
-		out = append(out, map[string]any{"id": w.ID, "name": w.Name, "monitor": w.Monitor, "layout": w.Layout, "active": w.ID == active.ID})
+		out = append(out, map[string]any{"id": w.ID, "name": w.Name, "monitor": w.Monitor, "layout": w.Layout,
+			// A named workspace's id is null: 0 for all of them, told apart by name.
+			"active": w.ID == active.ID && w.Name == active.Name})
 	}
 	return out, nil
 }
@@ -376,6 +441,29 @@ func doClose(ctx context.Context, c action.Checked) (any, error) {
 		return nil, err
 	}
 	return nil, done(request(ctx, "/dispatch hl.dsp.window.close({ window = "+str("address:"+w.Address)+" })"))
+}
+
+func doFocus(ctx context.Context, c action.Checked) (any, error) {
+	w, err := target(ctx, address(c))
+	if err != nil {
+		return nil, err
+	}
+	return nil, done(request(ctx, "/dispatch hl.dsp.focus({ window = "+str("address:"+w.Address)+" })"))
+}
+
+func doWorkspace(ctx context.Context, c action.Checked) (any, error) {
+	var ws string
+	switch {
+	case c.Values["id"] != nil:
+		ws = strconv.FormatInt(c.Values["id"].(int64), 10)
+	case c.Values["name"] != nil:
+		ws = str("name:" + c.Values["name"].(string))
+	case c.Values["step"] == "prev":
+		ws = `"e-1"`
+	default:
+		ws = `"e+1"`
+	}
+	return nil, done(request(ctx, "/dispatch hl.dsp.focus({ workspace = "+ws+" })"))
 }
 
 // opaque is whether a window is opaque now, as getprop says it.

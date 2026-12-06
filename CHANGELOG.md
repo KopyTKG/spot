@@ -3,6 +3,25 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- **`spot --dismiss` says whether it closed anything** ([#71](https://github.com/KopyTKG/spot/issues/71)):
+  exit 0 when a dialog was shown or waiting, 1 when there was none or no daemon runs (it was 0 for both),
+  3 when a quitting daemon could not say. It no longer waits without end on a daemon that does not answer.
+  A key can close a dialog if one is open, else the window: `spot --dismiss || hyprctl dispatch 'hl.dsp.window.close()'`.
+- **Focus, workspaces, bindings and apps for mods** ([#69](https://github.com/KopyTKG/spot/issues/69)):
+  - `hyprland.window.focus` focuses a window by address, and goes to its workspace (grant `window`).
+  - `hyprland.workspace.focus` goes to a workspace by `id`, `name`, or `step` next/prev (grant `window`).
+  - `hyprland.read.binds` lists key bindings: keys, description, dispatcher's name, submap and flags,
+    never what a binding runs (grant `read`).
+  - `app.launch` (dangerous) starts an app by its desktop entry's id, listed in the new
+    `[permissions.app]`: the entry file spot found and checked, through `uwsm-app` or `gio launch`.
+    Refused while a mod may write the entry, the program its `Exec` runs or a file it names, where
+    D-Bus activation finds what it starts, or what chooses programs. With `hyprland.read.clients` and `hyprland.window.focus`, a mod can focus an
+    app if it is open and start it if not ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness)).
+- `hyprland.read.workspaces`: a named workspace (whose id Hyprland gives as null) is no longer said to
+  be active whenever another named one is.
+
 ## 0.14.0 — 2026-12-06
 
 Menu pages fed by mods or commands can do what took a picker script before
@@ -41,7 +60,7 @@ them onto the PATH ([launcher.md](docs/launcher.md#recipes)):
 ## 0.13.0 — 2026-12-06
 
 More built-in actions ([#67](https://github.com/KopyTKG/spot/issues/67)), so that the last of
-hypr-setup's scripts can be mods ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-audio-brightness),
+hypr-setup's scripts can be mods ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness),
 [hyprland-actions.md](docs/hyprland-actions.md)):
 
 - `audio.read.outputs` and `audio.output.default`: PipeWire's outputs, and the default one, set by

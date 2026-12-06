@@ -208,6 +208,7 @@ var descriptions = map[string]string{
 	"Permissions.process":           "Processes spot checks or signals for it, by name, and why.",
 	"Permissions.notify":            "Notifications spot sends for it (send), mako's modes it reads and changes (mode, which can hide notifications), and why.",
 	"Permissions.audio":             "Audio outputs: read them (read), choose the default one (output), and why.",
+	"Permissions.app":               "Apps it may start (app.launch), each by its desktop entry's id (firefox.desktop), and why. Each runs outside the sandbox, as its entry says.",
 	"Permissions.brightness":        "Brightness: read every backlight and LED (read), and each device it may set, by its name or the function at the end of an LED's name (kbd_backlight), and why.",
 	"Permissions.clipboard":         "The clipboard: read (dangerous) or write, and why.",
 	"Permissions.open":              "Hosts whose pages spot opens in your browser for it (dangerous), and why.",

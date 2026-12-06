@@ -361,7 +361,9 @@ func TestDismissAllCancelsEverything(t *testing.T) {
 	s.Enqueue(b)
 	s.Enqueue(q)
 	p.take()
-	s.DismissAll()
+	if !s.DismissAll() {
+		t.Error("dialogs were showing and waiting: it says none were")
+	}
 	for _, j := range []*Job{a, b, q} {
 		if got := (<-j.Reply).Code; got != protocol.ExitCancelled {
 			t.Errorf("%s: code %d, want %d", j.req.Config, got, protocol.ExitCancelled)
@@ -385,7 +387,9 @@ func TestDismissReleasesAWindowHeldForAChain(t *testing.T) {
 	s.Enqueue(a)
 	s.Complete(a, protocol.Response{}) // closed; window held for the next dialog
 	p.take()
-	s.DismissAll()
+	if s.DismissAll() {
+		t.Error("a window held for a chain is no dialog showing")
+	}
 	if got := p.take(); got != "unmap" {
 		t.Fatalf("got %q", got)
 	}
@@ -514,5 +518,12 @@ func TestWithoutToggleRepeatsStillQueue(t *testing.T) {
 	}
 	if len(s.queue) != 2 {
 		t.Fatalf("default behaviour changed: queue = %d, want 2", len(s.queue))
+	}
+}
+
+func TestDismissWithNothingShowing(t *testing.T) {
+	s, _, _ := newTestScheduler()
+	if s.DismissAll() {
+		t.Error("nothing was showing")
 	}
 }

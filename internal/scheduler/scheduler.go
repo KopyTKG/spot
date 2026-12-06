@@ -201,9 +201,10 @@ func (s *Scheduler) stopGrace() {
 // DismissAll cancels the dialog on screen, everything under it and
 // everything waiting, and releases the window at once, also when it was only
 // being held open for a --chain that never came.
-func (s *Scheduler) DismissAll() {
+func (s *Scheduler) DismissAll() (showing bool) {
 	cancelled := protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version}
 	waiting := slices.Concat(s.queue, s.stack)
+	showing = len(waiting) > 0 || s.Cur != nil
 	s.queue, s.stack = nil, nil
 	for _, j := range waiting {
 		s.Complete(j, cancelled)
@@ -213,6 +214,7 @@ func (s *Scheduler) DismissAll() {
 	}
 	s.stopGrace()
 	s.P.Unmap()
+	return showing
 }
 
 // Quit leaves once the current work is done.

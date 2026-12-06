@@ -417,6 +417,7 @@ The permissions tables, each entry with its reason like any permission:
 | `clipboard` | `read` (dangerous), `write` | see below |
 | `open` | a host whose pages it may open (dangerous) | see below |
 | `terminal` | a command in full, run in your terminal (dangerous) | see below |
+| `app` | an app, by its desktop entry's id (`firefox.desktop`), that it may start (dangerous) | see below |
 | `root` (`[[permissions.root]]`, a list) | a command in full with typed holes, run as root after your password (dangerous); with `output = true`, what it prints is handed to the mod | [root commands](#root-commands) |
 
 ```toml
@@ -488,14 +489,14 @@ under it. What bounds those programs is the limit of the mod's scope.
 | Reading each other | Mod hosts set `PR_SET_DUMPABLE` to 0. The daemon **cannot**: tested, the desktop portal then refuses it the desktop's settings. The sandbox already keeps a mod's programs from reading it (tested for a parent process) |
 | Environment | Hosts start with the small environment of S11 |
 
-### Built-in actions: service, process, notify, clipboard, open, terminal, audio, brightness
+### Built-in actions: service, process, notify, clipboard, open, terminal, app, audio, brightness
 
 Reference for the actions spot does for a mod outside Hyprland ([#36](https://github.com/KopyTKG/spot/issues/36),
 [#67](https://github.com/KopyTKG/spot/issues/67)):
 what each needs in `mod.toml`, its parameters and what it returns. Every request is checked by the
 daemon against the mod's approval and the types below before anything runs. Each starts, if anything,
 one fixed program in `/usr/bin` (never one found on `PATH`, never a shell), its arguments the checked
-values as words of their own. A menu entry of a config may name them too, without a permission, except
+values as words of their own (for `app.launch`, the path of the entry it checked). A menu entry of a config may name them too, without a permission, except
 `terminal.open`.
 
 | Action | Permission | Parameters | Returns |
@@ -514,6 +515,7 @@ values as words of their own. A menu entry of a config may name them too, withou
 | `clipboard.read` (**dangerous**) | `[permissions.clipboard]` `read = "why"` | none | the text on the clipboard |
 | `open.url` (**dangerous**) | `[permissions.open]` the host: `"github.com" = "why"` | `host`: as listed; `path`: from the `/` after the host, may be left out; `scheme`: `"https"` (the default) or `"http"` | nothing |
 | `terminal.open` (**dangerous**) | `[permissions.terminal]` the command in full: `"htop -d 10" = "why"` | `program`: the file name of the entry's program, `"htop"` | nothing |
+| `app.launch` (**dangerous**) | `[permissions.app]` the desktop entry's id: `"firefox.desktop" = "why"` | `app`: as listed | nothing |
 
 `audio.output.default` and `brightness.set` are not marked dangerous: they can send sound to
 another output or turn a screen dark, which you see or hear at once, but they read nothing and send
@@ -525,7 +527,7 @@ control character.
 
 Below, "a mod may write" means **any approved mod**, not only the one that asks: one mod could plant
 what another's action, or a menu entry's, runs. Until the daemon can tell what approved mods may write,
-`service.start`, `.stop`, `.restart`, `open.url` and `terminal.open` are refused, a menu entry's too.
+`service.start`, `.stop`, `.restart`, `open.url`, `terminal.open` and `app.launch` are refused, a menu entry's too.
 
 **These checks are best effort, not the line.** A mod that may write where something runs later is out
 of its sandbox anyway: a program it puts in `~/.local/bin` runs in your next shell, whatever spot checks
@@ -548,7 +550,8 @@ planted; they cannot see everything a program reads.
 | `clipboard.read` | `wl-paste`, text only, at most 64 KiB; passwords pass through the clipboard. What a password manager marks as its own (`x-kde-passwordManagerHint`, as KeePassXC does) is refused; others' are not seen. What is on it is never in an error |
 | `open.url` | spot builds the URL from the scheme, the host and the path, parses it again and opens it with `xdg-open` only if its host is exactly the listed one. The host is a name with an optional `:port` (1–65535), no user; of any case, and taken in small letters, both in the URL and when it is matched with the listed host (`GitHub.com` is `github.com`). The path starts with one `/` and holds only what RFC 3986 lets stand in a URL, the rest percent-encoded. A URL can carry data out in its path and query. `xdg-open` runs with `PATH` of system folders only (`/usr/local/sbin:/usr/local/bin:/usr/bin:/var/lib/flatpak/exports/bin`): it and the browser find what they run by name, never in one of your folders. Refused while a mod may write what chooses the browser or what it runs (below) |
 | `terminal.open` | The mod gives no command text: it names the listed entry by its program's file name, and spot runs that entry exactly as approved, with `xdg-terminal-exec -- <program> <words…>`, in `/`, with `XTE_CACHE_ENABLED=false` and the system-only `PATH` above. So one entry per program. The entry is words split by single spaces and **no shell reads it**: quotes, `$`, `~` other than a leading `~/`, patterns, pipes and `;` are refused, not read some other way. The program is a full path, `~/` first, or a name in `/usr/bin`. A file is named by its full path or `~/`: a relative one is refused. Refused when the program, or any file a word names (`/x`, `--opt=/x`, `A=/x:/y`, `-I/x`, a bare word as a file in `/`), is in a folder a mod may write, or while a mod may write what chooses the terminal (below): else a mod could change what runs |
-| what chooses the program | For `open.url` and `terminal.open`: a mod may not write `$XDG_CONFIG_HOME` or the folders of `$XDG_CONFIG_DIRS` or above them (`mimeapps.list`, `xdg-terminals.list` and their desktop's variants lie there), nor `~/.cache/xdg-terminal-exec`; nor in or above `applications`, `xdg-terminal-exec` and `mime` of `$XDG_DATA_HOME` and `$XDG_DATA_DIRS`, nor the configuration of the usual terminals and browsers (`~/.config/` `kitty`, `foot`, `alacritty`, `wezterm`, `ghostty`, `xfce4`, `dconf`, `chromium`, `google-chrome`, `BraveSoftware`, `vivaldi`, `microsoft-edge`, `qutebrowser`, `xdg-terminal-exec`; `~/.mozilla`, `~/.librewolf`, `~/.zen`, `~/.floorp`, `~/.waterfox`; `~/.local/share/konsole`); nor may a list there, or anything one level down in those folders, be a link to what a mod may write. Both as the approvals place these folders and as the daemon's environment does. A terminal or browser not in this list, configured elsewhere, is not seen |
+| `app.launch` | The mod names a listed entry by its id (letters, digits, `_ . -`, ending in `.desktop`). spot finds the file in `applications` of `$XDG_DATA_HOME`, then of each `$XDG_DATA_DIRS` folder (the first that has it; an entry in a folder below, `kde/x.desktop`, is not looked for; one that is `Hidden` is deleted), and starts **that file**: `uwsm-app -- <its full path>` when uwsm is installed, else `gio launch <its full path>`, in `/`, with the system-only `PATH`. What runs is what the entry's `Exec` says. Refused while a mod may write the entry (or a link it leads through), the program of its `Exec` (a bare name: any folder of `PATH` up to where it is found), any file a word of `Exec` names (relative ones in its `Path`), its `TryExec` or `Path`; while a mod may write in or above `dbus-1/services` of `$XDG_DATA_HOME` and `$XDG_DATA_DIRS` or the folders systemd reads user units from (what an entry activated by D-Bus starts); or what chooses the program (below). That it started is not checked: an app that fails to start is not an error of the action |
+| what chooses the program | For `open.url`, `terminal.open` and `app.launch`: a mod may not write `$XDG_CONFIG_HOME` or the folders of `$XDG_CONFIG_DIRS` or above them (`mimeapps.list`, `xdg-terminals.list` and their desktop's variants lie there), nor `~/.cache/xdg-terminal-exec`; nor in or above `applications`, `xdg-terminal-exec` and `mime` of `$XDG_DATA_HOME` and `$XDG_DATA_DIRS`, nor the configuration of the usual terminals and browsers (`~/.config/` `kitty`, `foot`, `alacritty`, `wezterm`, `ghostty`, `xfce4`, `dconf`, `chromium`, `google-chrome`, `BraveSoftware`, `vivaldi`, `microsoft-edge`, `qutebrowser`, `xdg-terminal-exec`; `~/.mozilla`, `~/.librewolf`, `~/.zen`, `~/.floorp`, `~/.waterfox`; `~/.local/share/konsole`); nor may a list there, or anything one level down in those folders, be a link to what a mod may write. Both as the approvals place these folders and as the daemon's environment does. A terminal or browser not in this list, configured elsewhere, is not seen |
 
 ### Root commands
 
@@ -668,7 +671,7 @@ It returns **an id**, a number, once the command has started.
 - **No word may name a file a mod may write**: a full path, what follows `=` (`--rules=/x`, a list split
   at `:` and `,`), an option's path (`-I/x`) or a bare word as a file in `/`, as named or once its links
   are followed, in a folder **any approved mod** may write. It could have been put there to run or be
-  read as root. As for the [actions of #36](#built-in-actions-service-process-notify-clipboard-open-terminal-audio-brightness),
+  read as root. As for the [actions of #36](#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness),
   while what mods may write cannot be told, every root command is refused.
 - **One root command at a time.** While one waits for your password or runs, another is refused.
 - **At most 5 minutes**, the password popup included: then the escalator and everything in its process
