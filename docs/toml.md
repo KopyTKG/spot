@@ -1094,6 +1094,7 @@ exec  = "hyprshot -m region"
 | `height` | `320` | Height of the list, px |
 | `terminal` | `xdg-terminal-exec` | The command that opens a terminal; spot adds `sh -c <command>` |
 | `columns` | `1` | Show pages as a grid of tiles this many wide (up to 12); `1` is a list. A page can set its own |
+| `search` | `true` | `false`: no search box while nothing is typed, for a small menu of tiles. Typing still searches: the box comes with the first character and goes when it is empty again. Ctrl, Alt and Super shortcuts and a space start no search |
 
 A page has a `title` (default: its name) and one or more `[[page.<name>.entry]]`. An entry has a
 `label` and **exactly one** of:

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -268,6 +269,14 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	root.Append(problem)
 	d.root = root
 	d.firstFocus = search
+	// search = false: the box only while something is typed. The keys reach
+	// onKey first whatever has focus, and the first printable one brings it.
+	hideSearch := !cfg.SearchShown()
+	if hideSearch {
+		search.SetVisible(false)
+		root.SetFocusable(true)
+		d.firstFocus = root
+	}
 
 	var stopEnd func() // gives up a live query when the menu ends
 	end := func(r result) {
@@ -859,6 +868,10 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 
 	d.hook(btn, btn.ConnectClicked(goBack))
 	d.hook(search, search.ConnectSearchChanged(func() {
+		if hideSearch && search.Text() == "" && search.Visible() {
+			search.SetVisible(false)
+			root.GrabFocus()
+		}
 		if search.Text() != m.query {
 			if cfg.Pages[m.page].Live {
 				want(0)
@@ -934,6 +947,11 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			step(-10)
 		case keyval == gdk.KEY_Page_Down:
 			step(10)
+		case hideSearch && !search.Visible() && typed(keyval, state) != 0:
+			search.SetVisible(true)
+			search.GrabFocus()
+			search.SetText(string(typed(keyval, state)))
+			search.SetPosition(-1)
 		default:
 			return false
 		}
@@ -942,6 +960,19 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	want(0)
 	show(0)
 	return d
+}
+
+// typed is the character keyval types, 0 for none or for a shortcut (Ctrl,
+// Alt, Super held) or a space, which starts no search.
+func typed(keyval uint, state gdk.ModifierType) rune {
+	if state&(gdk.ControlMask|gdk.AltMask|gdk.SuperMask) != 0 {
+		return 0
+	}
+	r := rune(gdk.KeyvalToUnicode(keyval))
+	if r == ' ' || !unicode.IsPrint(r) {
+		return 0
+	}
+	return r
 }
 
 // entryTo is the row of page that leads to next.

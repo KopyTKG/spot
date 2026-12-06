@@ -23,6 +23,14 @@ type MenuConfig struct {
 	Height      int    // of the list, px
 	Terminal    string `spot:"command"` // the command that opens a terminal; default xdg-terminal-exec
 	Columns     int    // pages as a grid of tiles, this many wide; 0 or 1: a list
+	Search      *bool  // the search box shown while empty (default true); typing searches either way
+}
+
+// SearchShown is whether the menu's search box is there while nothing is
+// typed. Without it, typing still searches: the box comes with the first key
+// and goes when it is empty again.
+func (c *Config) SearchShown() bool {
+	return c.Menu == nil || c.Menu.Search == nil || *c.Menu.Search
 }
 
 // Page is one [page.<name>]. Its rows are the entries written there, and, before

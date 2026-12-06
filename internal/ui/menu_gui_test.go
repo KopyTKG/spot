@@ -359,3 +359,46 @@ func TestMenuGridRuns(t *testing.T) {
 	m.press(gdk.KEY_Right, gdk.KEY_Return)
 	m.ran("two")
 }
+
+// search = false: no box while nothing is typed; typing brings it with what
+// was typed and searches as ever; empty again, it goes. Shortcuts and a
+// space start nothing, and Backspace on no search still goes back.
+func TestMenuWithoutASearchBox(t *testing.T) {
+	m := newOpenMenu(t, treeMenu+"\n[menu]\nsearch = false\n", "", nil)
+	var s []*gtk.SearchEntry
+	find[*gtk.SearchEntry](m.d.root, &s)
+	box := s[0]
+	if box.Visible() {
+		t.Fatal("the box is shown")
+	}
+	m.d.onKey(gdk.KEY_k, gdk.ControlMask, nil)
+	m.press(gdk.KEY_space)
+	if box.Visible() || box.Text() != "" {
+		t.Fatalf("a shortcut or a space started a search: %q", box.Text())
+	}
+	m.press(gdk.KEY_k)
+	if !box.Visible() || box.Text() != "k" {
+		t.Fatalf("typing: shown %v, %q", box.Visible(), box.Text())
+	}
+	m.search("kit")
+	m.is("it searches", "Menu", "Kit list | Remove › Kitty | Install › Terminal › Kitty", 0)
+	m.search("")
+	if box.Visible() {
+		t.Error("empty, the box stays")
+	}
+	m.is("all again", "Menu", "Install | Remove | Kit list", 0)
+	m.press(gdk.KEY_Down, gdk.KEY_Return)
+	m.is("a page", "‹ Remove", "Kitty | Home", 0)
+	m.press(gdk.KEY_BackSpace)
+	m.is("Backspace goes back", "Menu", "Install | Remove | Kit list", 1)
+}
+
+// Without [menu] search, the box is there as ever.
+func TestMenuSearchBoxByDefault(t *testing.T) {
+	m := newOpenMenu(t, treeMenu, "", nil)
+	var s []*gtk.SearchEntry
+	find[*gtk.SearchEntry](m.d.root, &s)
+	if !s[0].Visible() {
+		t.Error("the box is hidden")
+	}
+}
