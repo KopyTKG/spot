@@ -231,3 +231,105 @@ call = "m.pick"
 		t.Error(mods.log())
 	}
 }
+
+// Enter before the rows of what is typed are here picks nothing, and the query
+// is still asked: not a row of the query before, nor a written entry.
+func TestMenuLiveEarlyEnter(t *testing.T) {
+	m := openFed(t, `
+[page.main]
+run  = 'sleep 0.3; printf "%s-x\n" "$SPOT_QUERY"'
+live = true
+delay = 0
+exec = 'printf "%s" "$SPOT_VALUE" > OUT'
+[[page.main.entry]]
+label = "written"
+exec  = 'printf written > OUT'
+`, nil, "")
+	var s []*gtk.SearchEntry
+	find[*gtk.SearchEntry](m.d.root, &s)
+	s[0].SetText("ab")
+	m.press(gdk.KEY_Return) // at once: GTK has not said it changed
+	m.waitRows("ab-x | written")
+	if len(m.ended) != 0 {
+		t.Fatalf("an early Enter picked something: %v", m.ended)
+	}
+	s[0].SetText("a") // over: the rows shown are ab's
+	m.press(gdk.KEY_Return)
+	if len(m.ended) != 0 {
+		t.Fatalf("Enter on the query before: %v", m.ended)
+	}
+	m.waitRows("a-x | written")
+	m.press(gdk.KEY_Return)
+	m.ran("a-x")
+}
+
+// Back through a written entry comes to the rows of the same pick.
+func TestMenuBackKeepsThePick(t *testing.T) {
+	m := openFed(t, `
+[page.main]
+run  = 'printf "node\n"'
+then = "v"
+[page.v]
+run  = 'printf "%s-1\n" "$SPOT_PICKED"'
+exec = 'true'
+[[page.v.entry]]
+label = "more"
+page  = "more"
+[[page.v.entry]]
+label = "all"
+exec  = 'printf "all of %s" "$SPOT_PICKED" > OUT'
+[[page.more.entry]]
+label = "x"
+exec  = 'true'
+`, nil, "")
+	m.waitRows("node")
+	m.press(gdk.KEY_Return)
+	m.waitRows("node-1 | more | all")
+	m.press(gdk.KEY_Down, gdk.KEY_Return)
+	m.waitRows("x")
+	m.press(gdk.KEY_BackSpace)
+	m.waitRows("node-1 | more | all")
+	m.press(gdk.KEY_Down, gdk.KEY_Down, gdk.KEY_Return)
+	m.ran("all of node")
+}
+
+// A group page's one fetch is asked with no pick: it is every group's.
+func TestMenuGroupAskHasNoPick(t *testing.T) {
+	mods := &menuMods{values: map[string]string{"m.g": `["a","b"]`},
+		answer: func(string, []string) string {
+			return `[{"label":"in a","group":"a"},{"label":"in b","group":"b"}]`
+		}}
+	m := openFed(t, `
+[page.main]
+from = "m.g"
+then = "h"
+[page.h]
+ask   = "m.hosts"
+group = true
+exec  = 'true'
+`, mods, "")
+	m.waitRows("a | b")
+	m.press(gdk.KEY_Return)
+	m.waitRows("in a")
+	m.press(gdk.KEY_BackSpace, gdk.KEY_Down, gdk.KEY_Return)
+	m.waitRows("in b")
+	if !strings.Contains(mods.log(), "ask m.hosts()") || strings.Count(mods.log(), "ask") != 1 {
+		t.Error(mods.log())
+	}
+}
+
+// A switch row is not ticked.
+func TestMenuSwitchRowsAreNotTicked(t *testing.T) {
+	mods := &menuMods{values: map[string]string{"m.rows": `[{"label":"wifi","key":"w","state":true},{"label":"one","key":"1"}]`}}
+	m := openFed(t, `
+[page.main]
+from  = "m.rows"
+check = true
+call  = "m.do"
+`, mods, "")
+	m.waitRows("wifi | one")
+	m.press(gdk.KEY_space)
+	if m.ticked() != "" {
+		t.Errorf("a switch was ticked: %q", m.ticked())
+	}
+}

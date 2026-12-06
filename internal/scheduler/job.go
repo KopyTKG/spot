@@ -180,7 +180,16 @@ type Asked struct {
 // query typed over); it is then not said why there are no rows.
 func FetchPage(ctx context.Context, check shell.Check, p *config.Page, a Asked, env []string, dir string, mods config.ModSource) (rows []config.Row, note string) {
 	if p.Run != "" {
-		env = append(slices.Clone(env), "SPOT_PICKED="+a.Picked, "SPOT_PICKED_LABEL="+a.PickedLabel)
+		// What the caller had from another dialog's rows is not this page's.
+		env = slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+			for _, k := range []string{"SPOT_VALUE", "SPOT_LABEL", "SPOT_PICKED", "SPOT_QUERY="} {
+				if strings.HasPrefix(kv, k) {
+					return true
+				}
+			}
+			return false
+		})
+		env = append(env, "SPOT_PICKED="+a.Picked, "SPOT_PICKED_LABEL="+a.PickedLabel)
 		if p.Live {
 			env = append(env, "SPOT_QUERY="+a.Query)
 		}

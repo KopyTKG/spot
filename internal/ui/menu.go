@@ -302,7 +302,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			box.Append(switches.mark(r))
 		}
 		cb := box.FirstChild().(*gtk.CheckButton)
-		tickable := r.given != nil && !r.given.Heading && cfg.Pages[r.page].Check
+		tickable := r.given != nil && !r.given.Heading && r.given.State == nil && cfg.Pages[r.page].Check
 		cb.SetVisible(tickable)
 		drawing = true
 		cb.SetActive(tickable && m.isTicked(r.given.Key))
@@ -413,20 +413,49 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	var show func(int)
 	// fetch gets the rows of at, once, and shows them if they are still wanted.
 	var liveStop context.CancelFunc // gives up the live query being fetched
-	fetch := func(p *config.Page, at source, sel int, ctx context.Context) {
+	// A mod answers one request at a time, and one typed over runs on in it: a
+	// live ask page has one in flight, and the query typed meanwhile waits.
+	asking := false
+	var queued func()
+	var fetch func(p *config.Page, at source, sel int, ctx context.Context)
+	fetch = func(p *config.Page, at source, sel int, ctx context.Context) {
 		f := &fetched{}
+		if len(m.sources) >= maxSources { // a long visit's picks and queries
+			for k := range m.sources {
+				if k != m.live && k != m.sourceOf(cfg.Pages[m.page], m.live.query) {
+					delete(m.sources, k)
+				}
+			}
+		}
 		m.sources[at] = f
-		asked := scheduler.Asked{Picked: m.picked, PickedLabel: m.pickedName, Query: at.query}
+		asked := scheduler.Asked{Query: at.query}
+		if p.Picks() { // a group page's one fetch is no pick's
+			asked.Picked, asked.PickedLabel = m.picked, m.pickedName
+		}
+		serial := p.Live && p.Ask != ""
+		if serial {
+			asking = true
+			ctx = context.Background() // the mod cannot be stopped: its answer is waited for
+		}
 		go func() {
 			rows, note := scheduler.FetchPage(ctx, cfg.Check, p, asked, env, dir, mods)
 			coreglib.IdleAdd(func() {
+				if serial {
+					asking = false
+					if next := queued; next != nil {
+						queued = nil
+						next()
+					}
+				}
 				if ctx.Err() != nil { // typed over, or the page left
-					delete(m.sources, at)
+					if m.sources[at] == f {
+						delete(m.sources, at)
+					}
 					return
 				}
 				f.rows, f.note, f.done = rows, note, true
 				now := cfg.Pages[m.page]
-				if d.done || m.sourceOf(now, at.query) != at {
+				if d.done || m.sourceOf(now, at.query) != at || now.Live && strings.TrimSpace(search.Text()) != at.query {
 					return
 				}
 				if now.Live {
@@ -451,6 +480,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			liveStop()
 			liveStop = nil
 		}
+		queued = nil
 	}
 	stopEnd = stopLive
 	// want asks for the rows of the page shown, once for each source; on a
@@ -489,6 +519,10 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		liveStop = stop
 		liveTimer = coreglib.TimeoutAdd(uint(p.Debounce().Milliseconds()), func() bool {
 			liveTimer = 0
+			if p.Ask != "" && asking {
+				queued = func() { fetch(p, at, 0, ctx) }
+				return false
+			}
 			fetch(p, at, 0, ctx)
 			return false
 		})
@@ -541,9 +575,17 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		showTicks()
 	}
 	enter := func(page, picked, pickedName string, sel int) {
+		if cfg.Pages[m.page].Live {
+			delete(m.sources, m.live) // asked again on coming back
+		}
 		m.page, m.picked, m.pickedName = page, picked, pickedName
 		m.ticked, m.live = nil, source{}
 		stopLive()
+		if cfg.Pages[page].Live {
+			search.SetSearchDelay(0) // the page waits delay itself
+		} else {
+			search.SetSearchDelay(150)
+		}
 		switches.forget()
 		search.SetText("")
 		want(sel)
@@ -574,7 +616,17 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if d.done {
 			return
 		}
-		if search.Text() != m.query { // typed faster than the search follows
+		if p := cfg.Pages[m.page]; p.Live {
+			if search.Text() != m.query { // typed faster than the search follows
+				want(0)
+				show(0)
+			}
+			// Until the rows of what is typed are here, Enter picks nothing:
+			// not a row of the query before, nor a written entry.
+			if q := strings.TrimSpace(search.Text()); len([]rune(q)) >= p.MinQuery() && m.live.query != q {
+				return
+			}
+		} else if search.Text() != m.query {
 			show(0)
 		}
 		i := int(selection.Selected())
@@ -652,12 +704,26 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				given = append(given, "SPOT_QUERY="+m.live.query)
 			}
 		}
+		if r.given == nil && r.page == m.page {
+			// A written entry of a page reached by a pick, or of a live page,
+			// gets them too: "all versions of $SPOT_PICKED".
+			if m.picked != "" {
+				given = append(given, "SPOT_PICKED="+m.picked, "SPOT_PICKED_LABEL="+m.pickedName)
+			}
+			if cfg.Pages[m.page].Live {
+				given = append(given, "SPOT_QUERY="+m.live.query)
+			}
+		}
 		if r.entry.Page != "" {
 			// Back leads up the pages it is really on, each with its row.
 			at := m.page
 			for _, next := range append(slices.Clone(r.below), r.entry.Page) {
 				sel := entryTo(cfg, at, next)
-				m.history = append(m.history, menuStep{page: at, row: sel})
+				step := menuStep{page: at, row: sel}
+				if at == m.page { // Back here comes to the rows of the same pick
+					step.picked, step.pickedName = m.picked, m.pickedName
+				}
+				m.history = append(m.history, step)
 				at = next
 			}
 			enter(at, "", "", 0)
@@ -829,11 +895,11 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		case cfg.Pages[m.page].Check && (keyval == gdk.KEY_Tab && state&(gdk.ShiftMask|gdk.ControlMask|gdk.AltMask) == 0 ||
 			keyval == gdk.KEY_space && search.Text() == ""):
 			i := int(selection.Selected())
-			if i >= 0 && i < len(m.rows) && m.rows[i].given != nil && !m.rows[i].heading() {
+			if i >= 0 && i < len(m.rows) && m.rows[i].given != nil && !m.rows[i].heading() && m.rows[i].given.State == nil {
 				tickRow(*m.rows[i].given, !m.isTicked(m.rows[i].given.Key))
-				if keyval == gdk.KEY_Tab {
-					step(1)
-				}
+			}
+			if keyval == gdk.KEY_Tab {
+				step(1)
 			}
 		case grid.on && grid.key(keyval, state, search.Text() == ""):
 		case keyval == gdk.KEY_Up || keyval == gdk.KEY_KP_Up:
@@ -858,6 +924,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 func entryTo(cfg *config.Config, page, next string) int {
 	return max(0, slices.IndexFunc(cfg.Pages[page].Entry, func(e config.Entry) bool { return e.Page == next }))
 }
+
+// maxSources is how many pages' rows, per pick and query, a menu keeps.
+const maxSources = 64
 
 // maxFound limits the hits from deeper pages.
 const maxFound = 200

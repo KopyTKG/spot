@@ -1198,20 +1198,22 @@ exec  = 'xdg-terminal-exec ssh "$SPOT_VALUE"'
 | `group` | Show only the rows whose `group` is the key picked on the page before |
 | `check` | Tick several rows (below). Not with `then` |
 | `live` | What is typed is a query for `run` or `ask`, not a filter (below). `delay` (ms, default 150) and `min_chars` (default 1) go with it |
-| `timeout` | ms before `run` or `ask` is given up: 10000, on a live page 5000 |
+| `timeout` | ms before `run` or `ask` is given up: 10000, on a live page 5000; for `ask` at most 5000, the time a mod's request may take |
 | `allow_leading_dash` | Let a key that starts with `-` reach the action |
 
 **A row never becomes part of a command.** It is in `$SPOT_VALUE` (its key) and `$SPOT_LABEL`; write
 them in double quotes. A key starting with `-` is refused unless the page allows it.
 
-Rows are fetched when the page is first opened, once per menu. While they are on the way the page is
-empty. If they cannot be had, the page says why and its written entries still work. The search covers
+Rows are fetched when the page is first opened and kept while the menu is open: once, or once per
+pick and per query (below). While they are on the way the page is empty. If they cannot be had, the page says why and its written entries still work. The search covers
 a fed page's rows only while you are on it.
 
 **The pick before.** A page reached through `then` gets the row picked there: in `$SPOT_PICKED` (its
 key) and `$SPOT_PICKED_LABEL`, for its `run` and for its `exec` and `terminal`; as the first argument
 of its `ask`. Its rows are fetched for each pick (once each: Back and the same pick again shows them at
-once). A `group` page instead fetches once and shows the rows of the pick.
+once). A `group` page instead fetches once, with no pick, and shows the rows of the pick. The entries
+written on such a page get `$SPOT_PICKED` and `$SPOT_PICKED_LABEL` too ("Install every version of
+it").
 
 ```toml
 [page.tools]
@@ -1238,13 +1240,21 @@ is ticked. Enter acts on the ticked rows, or on the selected one when none is ti
   than a line are refused.
 - `call` gets every key as an argument.
 
+`mapfile` and `<<<` are bash's; `sh` is bash on Arch, elsewhere write `bash -c '…'` or read the
+lines with `while read -r`. Switch rows are not ticked.
+
 A page with ticks, or a live one, is shown as a list, whatever `columns` says.
 
 **Live pages.** With `live = true` the search box asks: what you type goes to `run` (in
 `$SPOT_QUERY`, never pasted into the command) or to `ask`, `delay` ms after the last key and once at
-least `min_chars` are typed, and the rows are its answer as it is, not filtered. A run still going when
+least `min_chars` (at least 1) are typed, and the rows are its answer as it is, not filtered. Until
+the rows of what is typed are there, Enter picks nothing: not a row of the query before, nor a
+written entry. A run still going when
 you type again is stopped, with what it started. Ticks stay from one query to the next, so you can
-search, tick, and search again. `exec` and `terminal` also get the query in `$SPOT_QUERY`. Not with
+search, tick, and search again. `exec` and `terminal`, and the entries written on the page, also get
+the query in `$SPOT_QUERY`. A mod answers one request at a time and one typed over still runs in
+it, so a live `ask` page asks once at a time: what is typed meanwhile is asked when the answer
+comes. Not with
 `from` (a value takes no query) or `group`.
 
 ```toml

@@ -10,15 +10,16 @@ Menu pages fed by mods or commands can do what took a picker script before
 
 - **The pick before:** a page reached through `then` gets the row picked there in `$SPOT_PICKED`
   and `$SPOT_PICKED_LABEL` (for its `run`, `exec` and `terminal`), and its rows are fetched for
-  each pick. A `group` page keeps one fetch, filtered.
+  each pick, once each. A `group` page keeps one fetch, filtered. A then-target page with `run` that
+  was fetched once before is now fetched per pick.
 - **`ask = "<mod>.<request>"`:** the rows are what a mod's request returns, asked with the pick
   (`args[1]`) and a live page's query (`args[2]`) ([modding.md](docs/modding.md#requests)).
 - **`check = true`:** Tab and Space tick rows, which stay while you search; `exec` and `terminal`
   get their keys in `$SPOT_VALUES` and labels in `$SPOT_LABELS`, one a line, and `call` gets them as
   its arguments.
 - **`live = true`:** the search box is a query for `run` (`$SPOT_QUERY`) or `ask`, after `delay`
-  (150 ms) once `min_chars` (1) are typed; a run typed over is stopped. `timeout` sets how long
-  `run` or `ask` may take.
+  (150 ms) once `min_chars` (1) are typed; a run typed over is stopped, and Enter waits for the rows
+  of what is typed. `timeout` sets how long `run` or `ask` may take.
 - What a mod or a command gives is still never pasted into a command: the picks, keys and query
   are only in the environment or a request's arguments.
 

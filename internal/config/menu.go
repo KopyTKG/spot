@@ -433,6 +433,8 @@ func (c *Config) checkDynamic(name string, p *Page) error {
 		return fail("timeout: from 0 to 60000 ms")
 	case p.Timeout != 0 && p.From != "":
 		return fail("timeout goes with run or ask")
+	case p.Ask != "" && p.Timeout > 5000:
+		return fail("timeout: at most 5000 ms for ask: a mod's request is stopped after 5 s")
 	case p.Parse != "" && !modName.MatchString(p.Parse):
 		return fail("parse: say the name of a parser")
 	case actions != 1:

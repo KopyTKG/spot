@@ -156,6 +156,7 @@ func TestMenuDynamicPages(t *testing.T) {
 		"delay, not live":  {"run='x'\ndelay=100\nexec='x'", "go with live"},
 		"a long delay":     {"run='x'\nlive=true\ndelay=9000\nexec='x'", "delay: from 0"},
 		"a value's time":   {"from='m.v'\ntimeout=100\nexec='x'", "timeout goes with run"},
+		"a long ask":       {"ask='m.r'\ntimeout=9000\nexec='x'", "at most 5000"},
 		"check, no rows":   {"check=true\n[[page.d.entry]]\nlabel='a'\nexec='x'", "go with from"},
 		"parse alone":      {"parse='p'\nexec='x'", "say run"},
 		"a bad from":       {"from='m'\nexec='x'", "<mod>.<value>"},
