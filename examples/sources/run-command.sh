@@ -18,7 +18,7 @@ cmd=$*
 
 if command -v uwsm-app >/dev/null 2>&1; then app=(uwsm-app --); else app=(); fi
 if command -v xdg-terminal-exec >/dev/null 2>&1; then term=(xdg-terminal-exec)
-elif [[ -n $TERMINAL ]]; then term=("$TERMINAL" -e)
+elif [[ -n $TERMINAL ]]; then read -ra term <<<"$TERMINAL"; term+=(-e)   # it may carry arguments
 else term=(); fi
 
 t0=$SECONDS
@@ -26,7 +26,7 @@ err=$("${app[@]}" sh -c "$cmd" 2>&1 >/dev/null)
 rc=$?
 (( rc == 0 )) && exit 0
 
-if (( SECONDS - t0 <= 2 )) && (( ${#term[@]} )); then
+if (( SECONDS - t0 <= 2 )) && (( ${#term[@]} )) && command -v "${term[0]}" >/dev/null 2>&1; then
   exec "${app[@]}" "${term[@]}" sh -c "$cmd"'
 rc=$?
 [ $rc -eq 0 ] || { echo; echo "[exit $rc] press Enter to close"; read -r _; }'

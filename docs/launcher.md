@@ -129,7 +129,7 @@ names them by, so it works as it is. Built from source, copy them there or chang
 |------|------|---------|-------|
 | `= 2+2` | Calculator: one row with the answer (`5 ft to cm` converts units) | `calc.sh` (qalc) | copies the result |
 | `. report` | Files and folders under `~`, the folder shown as the comment | `files.sh` (fd) | opens it (`xdg-open`; a file manager for folders) |
-| `@ gtk4` | One row per search engine: `Name \| URL` lines (`%s` is the query) in `$SPOT_WEBSEARCH`, else `~/.config/spot/websearch.conf`, else a built-in list | `web.sh` (jq) | opens the search |
+| `@ gtk4` | One row per search engine: `Name \| URL` lines (`%s` is the query) in `$SPOT_WEBSEARCH`, else `$XDG_CONFIG_HOME/spot/websearch.conf` (`~/.config`), else a built-in list | `web.sh` (jq) | opens the search |
 | `> htop` | Runs what you typed; below it, programs on your `PATH` that complete the first word | `run.sh` | runs it: `run-command.sh` |
 
 Writing your own is the point. A source is any program that prints rows. This one lists
@@ -278,7 +278,7 @@ prints the selection. See [`../examples/help.toml`](../examples/help.toml) and
 | A prefix does nothing | The command works by hand? Run it yourself with the query: `/usr/lib/spot/sources/calc.sh 2+2`. It must print rows to **stdout**; a bare name must be on the `PATH` of the shell that called `spot` (a keybind's environment, not your terminal's) |
 | The list stays empty | `min_chars` (default 1) not reached; or the command printed nothing; or it timed out (`timeout`, default 5 s) |
 | A new app is missing | New `.desktop` files are noticed automatically; an *edited* one is not until the folder changes. `spot --quit` rescans |
-| Terminal apps flash and vanish | A plain `sh -c` has no terminal. Wrap the command in `xdg-terminal-exec` (see the run recipe) |
+| Terminal apps flash and vanish | A plain `sh -c` has no terminal. Use `/usr/lib/spot/sources/run-command.sh {value}` as `activate`, or wrap the command in `xdg-terminal-exec` (see the run recipe) |
 | Pressing the key twice stacks windows | Add `toggle = true` to the dialog's config |
 | Icons are generic | The icon name is not in your icon theme; spot also searches the flatpak and `~/.local/share/icons` folders. A full path in `Icon=` works too |
 | Config errors | `spot <file>` exits with status 3 and prints the reason on stderr (a `sources` entry without a prefix, a duplicate prefix, a negative margin) |

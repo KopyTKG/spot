@@ -15,8 +15,8 @@ them onto the PATH ([launcher.md](docs/launcher.md#recipes)):
   (`xdg-terminal-exec`, else `$TERMINAL -e`) that stays open until Enter, and a later failure is
   a notification. `examples/launcher.toml` and `run.toml` use it.
 - `web.sh` reads its engines, `Name | URL` lines, from `$SPOT_WEBSEARCH` or
-  `~/.config/spot/websearch.conf`, and keeps its built-in list when neither is there. An
-  `&` or `|` in the query no longer breaks the URL.
+  `$XDG_CONFIG_HOME/spot/websearch.conf` (`~/.config`), and keeps its built-in list when
+  neither has anything in it; a last line without a newline counts.
 
 ## 0.13.0 — 2026-12-06
 
