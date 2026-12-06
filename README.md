@@ -116,7 +116,7 @@ command = "uwsm-app -- {exec}"
 [[sources]]                        # type "= 2+2": the command prints the rows
 name     = "calc"
 prefix   = "="
-exec     = "calc.sh {query}"
+exec     = "/usr/lib/spot/sources/calc.sh {query}"
 activate = "wl-copy {value}"
 ```
 

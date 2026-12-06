@@ -4,7 +4,7 @@
 #   [[sources]]
 #   name     = "files"
 #   prefix   = "."
-#   exec     = "files.sh {query}"
+#   exec     = "/usr/lib/spot/sources/files.sh {query}"
 #   activate = "xdg-open {value}"
 #
 # Row: label = the file name, value = the full path, comment = its folder (with ~).

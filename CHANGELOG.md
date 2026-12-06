@@ -3,6 +3,21 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+The launcher's ready-made sources are installed, so a config can use them without copying
+them onto the PATH ([launcher.md](docs/launcher.md#recipes)):
+
+- `calc.sh`, `files.sh`, `web.sh` and `run.sh` from `examples/sources/` are in
+  `/usr/lib/spot/sources/` (spot-bin, spot-git); the example configs name them by that path.
+- New, `run-command.sh`: what a run row does on Enter. It starts the command like an app
+  (through `uwsm-app` when installed); one that fails within 2 s is run again in a terminal
+  (`xdg-terminal-exec`, else `$TERMINAL -e`) that stays open until Enter, and a later failure is
+  a notification. `examples/launcher.toml` and `run.toml` use it.
+- `web.sh` reads its engines, `Name | URL` lines, from `$SPOT_WEBSEARCH` or
+  `$XDG_CONFIG_HOME/spot/websearch.conf` (`~/.config`), and keeps its built-in list when
+  neither has anything in it; a last line without a newline counts.
+
 ## 0.13.0 — 2026-12-06
 
 More built-in actions ([#67](https://github.com/KopyTKG/spot/issues/67)), so that the last of

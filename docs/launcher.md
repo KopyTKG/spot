@@ -97,7 +97,7 @@ A source is *a command that fills the list while you type*. Declare one per pref
 name     = "calc"
 prefix   = "="                     # type "= 2+2"
 icon     = "accessories-calculator"
-exec     = "calc.sh {query}"       # prints rows
+exec     = "/usr/lib/spot/sources/calc.sh {query}"   # prints rows
 activate = "wl-copy {value}"       # runs on Enter
 ```
 
@@ -121,15 +121,16 @@ activate = "wl-copy {value}"       # runs on Enter
 
 ## Recipes
 
-Four ready-to-use commands are in [`../examples/sources/`](../examples/sources/); put them on
-your `PATH` and [`../examples/launcher.toml`](../examples/launcher.toml) works as it is.
+Ready-to-use commands are in [`../examples/sources/`](../examples/sources/). The package
+installs them in `/usr/lib/spot/sources/`, the path [`../examples/launcher.toml`](../examples/launcher.toml)
+names them by, so it works as it is. Built from source, copy them there or change the paths.
 
 | Type | Does | Command | Enter |
 |------|------|---------|-------|
 | `= 2+2` | Calculator: one row with the answer (`5 ft to cm` converts units) | `calc.sh` (qalc) | copies the result |
 | `. report` | Files and folders under `~`, the folder shown as the comment | `files.sh` (fd) | opens it (`xdg-open`; a file manager for folders) |
-| `@ gtk4` | One row per search engine | `web.sh` (jq) | opens the search |
-| `> htop` | Runs what you typed; below it, programs on your `PATH` that complete the first word | `run.sh` | runs it |
+| `@ gtk4` | One row per search engine: `Name \| URL` lines (`%s` is the query) in `$SPOT_WEBSEARCH`, else `$XDG_CONFIG_HOME/spot/websearch.conf` (`~/.config`), else a built-in list | `web.sh` (jq) | opens the search |
+| `> htop` | Runs what you typed; below it, programs on your `PATH` that complete the first word | `run.sh` | runs it: `run-command.sh` |
 
 Writing your own is the point. A source is any program that prints rows. This one lists
 git branches for `g <text>`:
@@ -143,10 +144,12 @@ activate = "notify-send {value}"
 ```
 
 Two notes on the run recipe. A plain `sh -c` has no terminal, so a terminal program such as
-`htop` fails at once there. Either bind a second prefix that wraps the command in your terminal
-(`activate = "xdg-terminal-exec sh -c {value}"`, as `>>` in `run.toml`), or point `activate` at a
-small wrapper that retries in a terminal when the command fails straight away. And `sh -c` does
-not see your shell's aliases or functions.
+`htop` fails at once there. `run-command.sh` handles it: it starts the command like an app
+(through `uwsm-app` when installed), and when it fails within 2 s runs it again in a terminal
+(`xdg-terminal-exec`, else `$TERMINAL -e`) that stays open until Enter; a later failure is a
+notification. To always get a terminal, bind a second prefix that wraps the command in one
+(`activate = "xdg-terminal-exec sh -c {value}"`, as `>>` in `run.toml`). And `sh -c` does not
+see your shell's aliases or functions.
 
 ## A run bar
 
@@ -169,8 +172,8 @@ hide_empty  = true             # the list is hidden while it has no rows
 [[sources]]
 name     = "run"
 default  = true                # no prefix: everything typed goes here
-exec     = "run.sh {query}"
-activate = "sh -c {value}"
+exec     = "/usr/lib/spot/sources/run.sh {query}"
+activate = "/usr/lib/spot/sources/run-command.sh {value}"
 ```
 
 `hide_empty` works on any list or `apps` item. Together with a `default` source the dialog is a
@@ -272,10 +275,10 @@ prints the selection. See [`../examples/help.toml`](../examples/help.toml) and
 
 | Symptom | Check |
 |---------|-------|
-| A prefix does nothing | The command works by hand? Run it yourself with the query: `calc.sh 2+2`. It must print rows to **stdout** and be on the `PATH` of the shell that called `spot` (a keybind's environment, not your terminal's) |
+| A prefix does nothing | The command works by hand? Run it yourself with the query: `/usr/lib/spot/sources/calc.sh 2+2`. It must print rows to **stdout**; a bare name must be on the `PATH` of the shell that called `spot` (a keybind's environment, not your terminal's) |
 | The list stays empty | `min_chars` (default 1) not reached; or the command printed nothing; or it timed out (`timeout`, default 5 s) |
 | A new app is missing | New `.desktop` files are noticed automatically; an *edited* one is not until the folder changes. `spot --quit` rescans |
-| Terminal apps flash and vanish | A plain `sh -c` has no terminal. Wrap the command in `xdg-terminal-exec` (see the run recipe) |
+| Terminal apps flash and vanish | A plain `sh -c` has no terminal. Use `/usr/lib/spot/sources/run-command.sh {value}` as `activate`, or wrap the command in `xdg-terminal-exec` (see the run recipe) |
 | Pressing the key twice stacks windows | Add `toggle = true` to the dialog's config |
 | Icons are generic | The icon name is not in your icon theme; spot also searches the flatpak and `~/.local/share/icons` folders. A full path in `Icon=` works too |
 | Config errors | `spot <file>` exits with status 3 and prints the reason on stderr (a `sources` entry without a prefix, a duplicate prefix, a negative margin) |
