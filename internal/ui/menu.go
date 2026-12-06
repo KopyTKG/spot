@@ -63,6 +63,11 @@ type fetched struct {
 	done bool
 }
 
+// failed is a fetch that ended with no rows and a reason: it is not kept, so
+// that the page asks again when it is opened again (#72). A note with rows
+// (rows that are old) is kept with them.
+func (f *fetched) failed() bool { return f.done && len(f.rows) == 0 && f.note != "" }
+
 // menu is the state of a menu: where it is and what it shows.
 type menu struct {
 	cfg        *config.Config
@@ -455,6 +460,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				}
 				f.rows, f.note, f.done = rows, note, true
 				now := cfg.Pages[m.page]
+				if m.sources[at] != f { // fetched again since (F5, a switch): that one says
+					return
+				}
 				if d.done || m.sourceOf(now, at.query) != at || now.Live && strings.TrimSpace(search.Text()) != at.query {
 					return
 				}
@@ -493,7 +501,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		}
 		if !p.Live {
 			at := m.sourceOf(p, "")
-			if f := m.sources[at]; f != nil {
+			if f := m.sources[at]; f != nil && !f.failed() {
 				say(f.note)
 				return
 			}
@@ -510,7 +518,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return
 		}
 		at := m.sourceOf(p, query)
-		if f := m.sources[at]; f != nil && f.done {
+		// A query that failed is asked again when come back to from another,
+		// not for a space typed after it.
+		if f := m.sources[at]; f != nil && f.done && (!f.failed() || at == m.live) {
 			m.live = at
 			say(f.note)
 			return
@@ -886,6 +896,20 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		switch {
 		case keyval == gdk.KEY_Escape:
 			end(result{})
+		case keyval == gdk.KEY_F5 || (keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&gdk.ControlMask != 0:
+			// The page's rows fetched again, as the mod manager reads again;
+			// not while any are still being fetched: a mod asked twice could
+			// ask for a password twice.
+			if p := cfg.Pages[m.page]; p.Dynamic() {
+				query := ""
+				if p.Live {
+					query = strings.TrimSpace(search.Text())
+				}
+				f := m.sources[m.sourceOf(p, query)]
+				if (f == nil || f.done) && liveTimer == 0 && !(p.Ask != "" && asking) {
+					switches.refetch() // the rows shown stay until the new ones come
+				}
+			}
 		case keyval == gdk.KEY_Left && state&gdk.AltMask != 0:
 			goBack()
 		case keyval == gdk.KEY_BackSpace && state&(gdk.ShiftMask|gdk.ControlMask|gdk.AltMask) == 0 && search.Text() == "":

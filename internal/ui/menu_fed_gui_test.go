@@ -333,3 +333,39 @@ call  = "m.do"
 		t.Errorf("a switch was ticked: %q", m.ticked())
 	}
 }
+
+// A live query that failed is asked again when come back to from another
+// query, not for a space typed after it (#72).
+func TestMenuLiveFailedQueryAskedAgain(t *testing.T) {
+	mods := &menuMods{answer: func(full string, args []string) string {
+		if args[1] == "bad" {
+			return `not rows`
+		}
+		return `["` + args[1] + `"]`
+	}}
+	m := openFed(t, `
+[page.main]
+ask  = "m.find"
+live = true
+delay = 0
+call = "m.pick"
+`, mods, "")
+	m.search("bad ")
+	if !pump(func() bool { return m.problem() != "" }) {
+		t.Fatal("no failure said")
+	}
+	// The space taken off, as typing does (SetText would empty the entry first).
+	var e []*gtk.SearchEntry
+	find[*gtk.SearchEntry](m.d.root, &e)
+	e[0].DeleteText(3, 4)
+	pump(func() bool { return false })
+	if n := strings.Count(mods.log(), "ask m.find(,bad)"); n != 1 {
+		t.Errorf("a space asked again: %s", mods.log())
+	}
+	m.search("ok")
+	m.waitRows("ok")
+	m.search("bad")
+	if !pump(func() bool { return strings.Count(mods.log(), "ask m.find(,bad)") == 2 }) {
+		t.Errorf("not asked again: %s", mods.log())
+	}
+}

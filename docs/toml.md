@@ -1118,7 +1118,7 @@ the list, so that search results keep their way. Style it like [`tiles`](#tiles)
 the grid. Make the window wide enough (`width`).
 
 **Keys:** Enter picks; Back is Backspace on an empty search, Alt+Left or the button, and lands on the
-entry you came through; Esc closes. A double click picks.
+entry you came through; F5 or Ctrl+R fetches a fed page's rows again; Esc closes. A double click picks.
 
 **Search** ([smart matching](#list)) shows the matches on the page first, then those on pages below
 it, with the way to them ("Install › Terminal › Kitty"). Words of the way match too.
@@ -1206,7 +1206,9 @@ exec  = 'xdg-terminal-exec ssh "$SPOT_VALUE"'
 them in double quotes. A key starting with `-` is refused unless the page allows it.
 
 Rows are fetched when the page is first opened and kept while the menu is open: once, or once per
-pick and per query (below). While they are on the way the page is empty. If they cannot be had, the page says why and its written entries still work. The search covers
+pick and per query (below). While they are on the way the page is empty. If they cannot be had, the page says why and its written entries still work, and they are not kept:
+the page asks again when it is opened again. F5 or Ctrl+R fetches the page shown again, not while
+any are still on the way (the rows shown stay until the new ones come, unless you search meanwhile). The search covers
 a fed page's rows only while you are on it.
 
 **The pick before.** A page reached through `then` gets the row picked there: in `$SPOT_PICKED` (its

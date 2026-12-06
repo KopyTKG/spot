@@ -253,3 +253,69 @@ func TestMenuTerminalGetsTheRowInside(t *testing.T) {
 		t.Errorf("%q from %q", b, cmd)
 	}
 }
+
+// A page whose rows failed to come asks again when it is opened again, and
+// F5 asks again on the page shown; rows that came are kept (#72).
+func TestMenuFailedRowsAreAskedAgain(t *testing.T) {
+	mods := &menuMods{values: map[string]string{}}
+	m := openDyn(t, mods, "")
+	m.press(gdk.KEY_Return) // into Remote: m.groups cannot answer yet
+	m.waitRows("Custom")
+	if !strings.Contains(m.problem(), "not approved") {
+		t.Fatalf("%q", m.problem())
+	}
+	mods.Lock()
+	mods.values["m.groups"] = `[{"label":"Home","key":"home"}]`
+	mods.Unlock()
+	m.press(gdk.KEY_BackSpace, gdk.KEY_Return)
+	m.waitRows("Home | Custom")
+	if m.problem() != "" {
+		t.Errorf("the old failure stays: %q", m.problem())
+	}
+	// Kept once they came: Back and in again asks nothing.
+	m.press(gdk.KEY_BackSpace, gdk.KEY_Return)
+	m.waitRows("Home | Custom")
+	if n := strings.Count(mods.log(), "get m.groups"); n != 2 {
+		t.Errorf("fetched %d times: %s", n, mods.log())
+	}
+	// F5 asks again, and the rows stay shown until the new ones come; F5
+	// again while they are on the way asks nothing more.
+	mods.Lock()
+	mods.values["m.groups"] = `[{"label":"Home","key":"home"},{"label":"Cloud","key":"cloud"}]`
+	mods.slow = make(chan struct{})
+	mods.Unlock()
+	m.press(gdk.KEY_F5)
+	pump(func() bool { return false })
+	if _, rows, _ := m.state(); strings.Join(rows, " | ") != "Home | Custom" {
+		t.Errorf("while fetched again: %v", rows)
+	}
+	m.press(gdk.KEY_F5)
+	m.d.onKey(gdk.KEY_R, gdk.ControlMask|gdk.LockMask, nil) // Ctrl+R with Caps Lock
+	close(mods.slow)
+	m.waitRows("Home | Cloud | Custom")
+	pump(func() bool { return false })
+	if n := strings.Count(mods.log(), "get m.groups"); n != 3 {
+		t.Errorf("fetched %d times: %s", n, mods.log())
+	}
+	mods.Lock()
+	mods.slow = nil
+	mods.Unlock()
+	// Ctrl+R with Caps Lock when nothing is on the way.
+	m.d.onKey(gdk.KEY_R, gdk.ControlMask|gdk.LockMask, nil)
+	if !pump(func() bool { return strings.Count(mods.log(), "get m.groups") == 4 }) {
+		t.Errorf("Ctrl+R: %s", mods.log())
+	}
+
+	// F5 on a page that failed, without leaving it.
+	mods = &menuMods{values: map[string]string{}}
+	m = openDyn(t, mods, "groups")
+	m.waitRows("Custom")
+	mods.Lock()
+	mods.values["m.groups"] = `[{"label":"Home","key":"home"}]`
+	mods.Unlock()
+	m.press(gdk.KEY_F5)
+	m.waitRows("Home | Custom")
+	if m.problem() != "" {
+		t.Errorf("the old failure stays: %q", m.problem())
+	}
+}
