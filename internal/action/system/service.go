@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"gitlab.com/KopyTKG/spot/internal/action"
 	"gitlab.com/KopyTKG/spot/internal/modperm"
 )
@@ -518,6 +520,52 @@ func execs(ctx context.Context, unit string) ([][]string, error) {
 	return all, nil
 }
 
+// systemdSearch holds every folder systemd may find a program a unit names
+// without a folder (`kill`) in, when the unit sets no ExecSearchPath: its
+// built-in list (`systemd-path search-binaries-default`; on Arch
+// /usr/local/bin:/usr/bin), and the sbin and /bin folders other builds add.
+// Never anyone's PATH. A variable for tests.
+var systemdSearch = []string{"/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"}
+
+// systemdFinds is where systemd may find prog, as a unit names it: prog
+// itself when it is a full path. Else, as systemd looks only when it runs it,
+// every folder it may look in (the unit's ExecSearchPath, or systemdSearch)
+// and every file of that name in them: all are checked, so neither which list
+// systemd was built with nor a file put in an earlier folder later changes
+// what runs. An error when none is a file systemd could run.
+func systemdFinds(prog, searchPath string) (files, dirs []string, err error) {
+	if filepath.IsAbs(prog) {
+		return []string{prog}, nil, nil
+	}
+	if prog == "" || strings.ContainsRune(prog, '/') {
+		return nil, nil, fmt.Errorf("the program it runs %q is neither a full path nor a name", prog)
+	}
+	all := systemdSearch
+	if searchPath != "" {
+		// systemctl says it with spaces between the folders; a colon is taken too.
+		all = strings.FieldsFunc(searchPath, func(r rune) bool { return r == ':' || r == ' ' || r == '\t' })
+	}
+	runnable := false
+	for _, d := range all {
+		if !filepath.IsAbs(d) {
+			continue // skipped by systemd; refused on its own, as the ExecSearchPath it is in
+		}
+		dirs = append(dirs, d)
+		f := filepath.Join(d, prog)
+		if _, err := os.Lstat(f); err != nil {
+			continue
+		}
+		files = append(files, f)
+		if fi, err := os.Stat(f); err == nil && fi.Mode().IsRegular() && unix.Access(f, unix.X_OK) == nil {
+			runnable = true
+		}
+	}
+	if !runnable {
+		return nil, nil, fmt.Errorf("the program it runs %q is not found where systemd looks (%s)", prog, strings.Join(all, ":"))
+	}
+	return files, dirs, nil
+}
+
 // busLabel is a unit's name as a D-Bus object path holds it: letters and
 // digits, the rest as _ and two hex digits.
 func busLabel(s string) string {
@@ -566,7 +614,18 @@ func unitNotWritable(ctx context.Context, folders []string, p map[string]string)
 		return err
 	}
 	for _, line := range lines {
-		files = append(files, [2]string{"the program it runs", line[0]})
+		progs, dirs, err := systemdFinds(line[0], p["ExecSearchPath"])
+		if err != nil {
+			return err
+		}
+		for _, f := range progs {
+			files = append(files, [2]string{"the program it runs", f})
+		}
+		for _, d := range dirs {
+			if err := notReached(folders, "a folder systemd looks for the program it runs in", d); err != nil {
+				return err
+			}
+		}
 		for _, w := range line[1:] {
 			abs, rel := pathsIn(w)
 			if !strings.Contains(w, "/") && !strings.Contains(w, "=") {
