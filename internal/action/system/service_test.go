@@ -282,3 +282,47 @@ func TestBusLabel(t *testing.T) {
 		}
 	}
 }
+
+// A StopWhenUnneeded unit stops only once nothing running needs it: restarting
+// the bar, part of graphical-session.target (which spot.service is part of
+// too), leaves the target to the session that binds it. With nothing else
+// needing it, it would stop, and spot.service with it: refused.
+func TestAUnitStillNeededStays(t *testing.T) {
+	home(t)
+	dir, log := fakes(t)
+	m := services("waybar.service")
+	unit(t, dir, "waybar.service", "ActiveState=active", "Requisite=graphical-session.target")
+	unit(t, dir, "spot.service", "ActiveState=active")
+	unit(t, dir, "session.target", "ActiveState=active", "ExecStart=")
+	target := []string{"ActiveState=active", "StopWhenUnneeded=yes", "ExecStart=",
+		"ConsistsOf=waybar.service spot.service", "RequisiteOf=waybar.service"}
+	unit(t, dir, "graphical-session.target", append(target, "BoundBy=session.target")...)
+	before := len(log())
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err != nil {
+		t.Fatalf("the session still needs the target: %v", err)
+	}
+	ran := false
+	for _, l := range log()[before:] {
+		ran = ran || strings.Contains(l, "\trestart\t")
+	}
+	if !ran {
+		t.Error("not restarted")
+	}
+	// The needer is there but not running: nothing needs the target.
+	unit(t, dir, "session.target", "ActiveState=inactive", "ExecStart=")
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err == nil || !strings.Contains(err.Error(), "spot's own") {
+		t.Errorf("a needer not running: %v", err)
+	}
+	// Nothing else needs it.
+	unit(t, dir, "graphical-session.target", target...)
+	if _, err := do(m, "service.restart", map[string]any{"unit": "waybar.service"}); err == nil || !strings.Contains(err.Error(), "spot's own") {
+		t.Errorf("no needer: %v", err)
+	}
+	// Needed only by what this stops too: it stops.
+	unit(t, dir, "waybar.service", "ActiveState=active", "Requisite=graphical-session.target", "RequiredBy=other.service")
+	unit(t, dir, "other.service", "ActiveState=active", "Requires=graphical-session.target")
+	unit(t, dir, "graphical-session.target", append(target, "RequiredBy=other.service")...)
+	if _, err := do(m, "service.stop", map[string]any{"unit": "waybar.service"}); err == nil || !strings.Contains(err.Error(), "spot's own") {
+		t.Errorf("needed only by what stops along: %v", err)
+	}
+}
