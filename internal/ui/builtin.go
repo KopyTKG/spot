@@ -32,14 +32,19 @@ label.spot-editing { all: initial; color: #1c1c1c; background-color: #ffcf5c; fo
 `
 
 // guarded is set in a process whose dialogs are spot's own: the password
-// popup of a root command (#37). They take the look below, which no config,
-// gtk.css or theme can change: else a stylesheet of the user's, which a mod
+// popup of a root command (#37). They take the look below, and over it only what
+// root's own stylesheet says (rootCSS), which no config, gtk.css or theme can
+// change: else a stylesheet of the user's, which a mod
 // may have written, could hide what runs as root or show something else.
 var guarded bool
 
-// Guard gives every dialog of this process spot's own look (guardedCSS).
-// Called before any is shown.
-func Guard() { guarded = true }
+// rootCSS is root's stylesheet for guarded dialogs, "" for none.
+var rootCSS string
+
+// Guard gives every dialog of this process spot's own look (guardedCSS), with
+// css over it: a stylesheet only root can write (askpass.Style). Called before
+// any is shown.
+func Guard(css string) { guarded, rootCSS = true, css }
 
 // guardedCSS is the look of a guarded dialog: window.spot-guarded holds it,
 // and its root box .spot-root.
@@ -66,5 +71,12 @@ func guardBuiltIn() {
 		p := gtk.NewCSSProvider()
 		p.LoadFromString(editingCSS + managerCSS + guardedCSS + textViewCSS)
 		gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), p, uint(builtInPriority))
+		if rootCSS != "" {
+			// One above: a plain rule of root's wins over the look above,
+			// however that one selects.
+			r := gtk.NewCSSProvider()
+			r.LoadFromString(rootCSS)
+			gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), r, uint(builtInPriority)+1)
+		}
 	})
 }

@@ -3,6 +3,11 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.16.3 — 2026-12-08
+
+- The root password popup can be styled: `/etc/spot/askpass.css`, used only when it is root's alone. Your own
+  stylesheets are not, since CSS can hide the command the popup asks you to read.
+
 ## 0.16.2 — 2026-12-06
 
 - A program a unit names without a folder (Waybar's unit reloads with `kill`) is checked where systemd may find it:

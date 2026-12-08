@@ -14,18 +14,24 @@
 // prompt the escalator wrote: which mod asks, why, and the command in full.
 // Any program running as you could draw a popup like it; this does not guard
 // against that.
+//
+// Its look is spot's own, and root may change it: Style.
 package askpass
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"gitlab.com/KopyTKG/spot/internal/rootonly"
 )
 
 // Name is the file name spot is run by as the popup.
@@ -38,6 +44,36 @@ const (
 	maxLine    = 300
 	maxPrompt  = 2000
 )
+
+// The popup's stylesheet, and whose it must be. Variables for the tests alone:
+// nothing in a file, a variable or a flag changes them.
+var (
+	StyleFile = "/etc/spot/askpass.css"
+	By        rootonly.Check // zero: root's, all the way up
+)
+
+// maxStyle is the largest stylesheet read.
+const maxStyle = 1 << 20
+
+// Style is what StyleFile says, "" when there is none. It is used only when it
+// and every folder above it are root's alone: CSS can hide text, so a
+// stylesheet of yours would let anything running as you hide the command the
+// popup asks you to read. One that is not used is said to errs.
+func Style(errs io.Writer) string {
+	err := By.File(StyleFile)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	var b []byte
+	if err == nil {
+		b, err = config.ReadSmall(StyleFile, maxStyle)
+	}
+	if err != nil {
+		fmt.Fprintf(errs, "%s: %s is not used: %v\n", Name, StyleFile, err)
+		return ""
+	}
+	return string(b)
+}
 
 // Show shows a dialog as `spot --oneshot` does and returns its answer. spot
 // sets it (daemon.RunOneshot); tests set what opens no window. Unset, there is

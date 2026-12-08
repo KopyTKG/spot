@@ -779,6 +779,12 @@ the password from it: **the password goes from the popup to sudo alone**; the mo
 never see it. `spot-askpass` is a link to `spot`, which shows the popup when run by that name; like every
 dialog with a password, it is shown by that process itself and never through the daemon.
 
+- **Its look is spot's own**, which no config, `gtk.css` or theme of yours changes: CSS can hide text, and
+  what the popup says is what you check before typing your password. **Root may change it** with
+  `/etc/spot/askpass.css` ([css.md](css.md) names the classes), used only when it and every folder above it
+  are root's alone and none is a link. To give the popup your theme, read the stylesheet, then
+  `sudo install -D -m 644 -o root -g root my.css /etc/spot/askpass.css`. An `@import` in it of a file you
+  can write gives that guarantee up.
 - sudo reads `%` in a prompt as its own escapes (`%u`, `%h`); the example doubles each one. It writes
   every byte that is not plain printable text out, and makes spaces in a row one.
 - The popup keeps the command's lines whole; any other line is cut at 300 characters, and the rest past

@@ -3,12 +3,14 @@ package askpass
 import (
 	"bytes"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"gitlab.com/KopyTKG/spot/internal/rootonly"
 )
 
 const prompt = "It will run, as root:\n  /usr/bin/ufw delete allow 22/tcp\n\nAsked by firewall, to: delete a rule\nYour password, if you asked for this:"
@@ -90,5 +92,44 @@ func TestThePasswordGoesToItsOutputAlone(t *testing.T) {
 	Show = nil
 	if code := Run([]string{prompt}, env, &out, &errs); code != 1 {
 		t.Errorf("without a popup: %d", code)
+	}
+}
+
+// The popup takes a stylesheet only from a file that is its owner's alone.
+func TestThePopupsStyleIsRootsAlone(t *testing.T) {
+	wasFile, wasBy := StyleFile, By
+	t.Cleanup(func() { StyleFile, By = wasFile, wasBy })
+	dir := t.TempDir()
+	By = rootonly.Check{Owner: os.Getuid(), Top: dir}
+	StyleFile = filepath.Join(dir, "askpass.css")
+	var errs bytes.Buffer
+	if got := Style(&errs); got != "" || errs.Len() != 0 {
+		t.Errorf("none there: %q %q", got, errs.String())
+	}
+	if err := os.WriteFile(StyleFile, []byte(".spot-root {}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := Style(&errs); got != ".spot-root {}" || errs.Len() != 0 {
+		t.Errorf("a good one: %q %q", got, errs.String())
+	}
+	if err := os.Chmod(StyleFile, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	if got := Style(&errs); got != "" || !strings.Contains(errs.String(), "is not used") {
+		t.Errorf("one others can write: %q %q", got, errs.String())
+	}
+	if err := os.Remove(StyleFile); err != nil {
+		t.Fatal(err)
+	}
+	mine := filepath.Join(dir, "mine.css")
+	if err := os.WriteFile(mine, []byte("* { opacity: 0 }"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(mine, StyleFile); err != nil {
+		t.Fatal(err)
+	}
+	errs.Reset()
+	if got := Style(&errs); got != "" || errs.Len() == 0 {
+		t.Errorf("a link: %q %q", got, errs.String())
 	}
 }

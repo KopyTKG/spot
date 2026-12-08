@@ -116,9 +116,10 @@ func main() {
 	// password popup of a root command (#37).
 	if filepath.Base(os.Args[0]) == askpass.Name {
 		// spot's own look, which no stylesheet or theme of the user's
-		// changes: one a mod wrote could hide what runs as root.
+		// changes: one a mod wrote could hide what runs as root. Only
+		// root's stylesheet goes over it.
 		os.Unsetenv("GTK_THEME")
-		ui.Guard()
+		ui.Guard(askpass.Style(os.Stderr))
 		askpass.Show = daemon.RunOneshot
 		os.Exit(askpass.Run(os.Args[1:], os.Environ(), os.Stdout, os.Stderr))
 	}

@@ -385,7 +385,7 @@ path, and root's alone, and no word names a file an approved mod may write; a ho
 free text and never starts with `-` or `@`; a config cannot ask for one (a menu entry runs its own
 command); one runs at a time, for at most 5 minutes; the action returns an id once it has started, and
 when it ends the mod's request `root_ended` is called with that id and the status, which is also in
-the audit log. The popup shows the command first and takes no style from the user. An entry that
+the audit log. The popup shows the command first and takes no style from the user (only from a stylesheet root alone can write, `/etc/spot/askpass.css`). An entry that
 says `output = true` hands what the command prints to the mod (#67): text, at most 1 MiB, read once
 with `root.output` and the id, kept 5 minutes; its error output never. The review says so.
 
