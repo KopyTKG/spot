@@ -53,6 +53,7 @@ type Page struct {
 	Delay    *int `toml:"delay"`     // live: ms after the last key (default 150)
 	MinChars int  `toml:"min_chars"` // live: the shortest query asked (default 1)
 	Timeout  int  // ms before run or ask is given up (default 10000; live 5000)
+	Refresh  int  // from, run: ms between fetches of the rows while the page is shown (0: only on F5)
 
 	Actions string // the name of a set in [actions], for the rows of this page
 
@@ -405,8 +406,8 @@ func (c *Config) checkDynamic(name string, p *Page) error {
 		}
 	}
 	if !p.Dynamic() {
-		if actions > 0 || p.Group || p.Hold || p.AllowLeadingDash || p.Check || p.Live || p.Delay != nil || p.MinChars != 0 || p.Timeout != 0 {
-			return fail("then, exec, terminal, call, group, hold, allow_leading_dash, check, live, delay, min_chars and timeout go with from, ask, or run and parse")
+		if actions > 0 || p.Group || p.Hold || p.AllowLeadingDash || p.Check || p.Live || p.Delay != nil || p.MinChars != 0 || p.Timeout != 0 || p.Refresh != 0 {
+			return fail("then, exec, terminal, call, group, hold, allow_leading_dash, check, live, delay, min_chars, timeout and refresh go with from, ask, or run and parse")
 		}
 		return nil
 	}
@@ -439,6 +440,11 @@ func (c *Config) checkDynamic(name string, p *Page) error {
 		return fail("min_chars: from 0 to 100")
 	case p.Timeout < 0 || p.Timeout > 60000:
 		return fail("timeout: from 0 to 60000 ms")
+	case p.Refresh != 0 && (p.Ask != "" || p.Live):
+		// A mod's request may ask for a password; a live page's rows are its query's.
+		return fail("refresh goes with from or run, not ask or live")
+	case p.Refresh < 0 || p.Refresh != 0 && p.Refresh < MinRefresh:
+		return fail("refresh is in ms, at least %d", MinRefresh)
 	case p.Timeout != 0 && p.From != "":
 		return fail("timeout goes with run or ask")
 	case p.Ask != "" && p.Timeout > 5000:
