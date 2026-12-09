@@ -543,6 +543,7 @@ Searchable list: type to filter, Up/Down to move, Enter to pick.
 |-----|---------|-------------|
 | `options` | none | Array of strings |
 | `stdin` | `false` | Read newline-delimited options from stdin instead (dmenu style) |
+| `headers` | none | Column names: rows are `A<tab>B<tab>…`, shown as aligned cells under them. See [Tables](#tables) |
 | `details` | `false` | Rows are `NAME<tab>DETAIL`: the name, with the detail under it. The value is the name; searching matches both. Classes `.spot-detail`, `.spot-app-name`, `.spot-app-comment` |
 | `check` | `false` | A tick box on every row: Tab ticks and moves on, Space ticks while the search is empty. Ticks stay while you search, and are listed under the list. The value is every ticked row (joined like `multi`), or the selected row when none is ticked. Also on `apps` with `[[sources]]`: `{value}` in `activate` is then each ticked value, quoted, one after another |
 | `run` | none | A command whose output lines are the rows (or, with `parse`, what a [mod parser](modding.md) reads). Like rows from `stdin`, they are never pasted into `submit.exec`: read `$SPOT_VALUE_<ID>`. A row starting with `-` stops the submit unless `allow_leading_dash` |
@@ -573,6 +574,36 @@ options   = ["red", "green", "blue"]
 ```sh
 printf '%s\n' alpha beta gamma | spot menu.toml    # stdin = true
 ```
+
+#### Tables
+
+`headers` turns a list into a table: each row is split at its tabs into cells, lined up under the
+column names. It is still a list: search, `multi`, `check`, switches, row actions, `preview` and
+[updating](#lists-that-update) all work as before. The value is the first column (a mod's row: its
+key).
+
+```toml
+[[items]]
+type    = "list"
+id      = "port"
+headers = ["Port", "Proto", "Process"]
+run     = "ss -Hltnp | awk '{print $4 \"\\t\" \"tcp\" \"\\t\" $6}'"
+refresh = 3000
+```
+
+- **Widths** are measured over every row, not only the ones on screen, so columns do not move as
+  you scroll or search. A column is at most 360 px wide and ends in `…` beyond it (hover shows it
+  all); the last one takes the rest of the row. Extra fields go into the last column.
+- **Sorting:** click a header, or press Alt+1 to Alt+9, to sort by that column; again to reverse;
+  a third time to show the rows as they came. Numbers sort as numbers (`9` before `10`, `3 MB`
+  too) and come before text. The selected row stays selected. A `smart` search still ranks by
+  match.
+- A column of numbers only is aligned right.
+- **From a mod**, a row gives its cells as `cells` (see [the API](modding.md#publishing)); tabs in
+  a label are not split, so that a mod's text cannot make columns of its own.
+- Not with `details` or `collapsible`; at most 12 columns.
+- **Classes:** `.spot-table` on the list, `.spot-table-header` and `.spot-table-head` (a header,
+  `.spot-sorted` when sorted by it), `.spot-cells` on a row's cells and `.spot-cell` on each.
 
 #### Lists that update
 

@@ -306,8 +306,10 @@ any mod code runs:
 | `spot.refresh(name)` | Recompute a `value` now and tell watchers |
 
 A value is a string, a number, a boolean, a table, or a list of rows. A **row** is
-`{ label, key, state, comment, icon }`; only `label` is required. `state` (a boolean) makes it a
-switch row; `icon` is a name from the icon theme, and anything else, such as a path, is ignored. A value holds at most 10,000 rows (see [what was tested](#what-was-tested)).
+`{ label, key, state, comment, icon, cells }`; only `label` is required, or `cells` instead. `state` (a boolean) makes it a
+switch row; `icon` is a name from the icon theme, and anything else, such as a path, is ignored.
+`cells` (texts or numbers) are the row's columns in a list with [`headers`](toml.md#tables); a tab
+in one is shown as a space, so a cell never spills into the next. A value holds at most 10,000 rows (see [what was tested](#what-was-tested)).
 
 Nothing is computed for a value nobody has asked for.
 
