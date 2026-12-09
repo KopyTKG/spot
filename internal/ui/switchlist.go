@@ -79,18 +79,22 @@ func parseSwitchRows(item *config.Item, lines []string) *switchRows {
 
 // modRows are the rows a mod or a parser gave: kept apart as they came, so that
 // nothing in a label or a key can be read as part of another field.
-func modRows(rows []config.Row) *switchRows {
+func modRows(rows []config.Row, cells bool) *switchRows {
 	s := newRowSet()
 	for _, row := range rows {
 		if row.Heading { // a menu's; in a list it would be picked as a row
 			continue
+		}
+		label := row.Label
+		if cells && len(row.Cells) > 0 { // each cell cleaned of tabs: the tabs are ours
+			label = strings.Join(row.Cells, "\t")
 		}
 		r := &switchRow{key: row.Key, icon: row.Icon}
 		s.icons = s.icons || row.Icon != ""
 		if row.State != nil {
 			r.has, r.on = true, *row.State
 		}
-		s.add(row.Label, r)
+		s.add(label, r)
 	}
 	return s.switchRows
 }
@@ -138,7 +142,11 @@ func rowParts(box *gtk.Box) (*gtk.Label, *gtk.Switch) {
 	if !ok {
 		return nil, nil
 	}
-	if next := lbl.NextSibling(); next != nil {
+	next := lbl.NextSibling()
+	if cells, ok := next.(*gtk.Box); ok && cells.HasCSSClass("spot-cells") { // a table's
+		next = cells.NextSibling()
+	}
+	if next != nil {
 		sw, _ := next.(*gtk.Switch)
 		return lbl, sw
 	}

@@ -10,6 +10,7 @@ var descriptions = map[string]string{
 	"Entry.dialog":                  "Show another config in this window (no second process), with Back to here.",
 	"Tile.dialog":                   "Picking the tile shows another config, with Back to here.",
 	"Item.default_run":              "A command whose output is the value to start with; run when the dialog opens.",
+	"Item.headers":                  "list: rows are A<tab>B<tab>…, shown as aligned cells under these headers. A click on a header sorts by it. The value is the first column.",
 	"Item.details":                  "list: rows are NAME<tab>DETAIL; the detail is shown under the name, and the value is the name.",
 	"Action.confirm":                "A question asked before it is done.",
 	"Entry.heading":                 "The title of a section; the entry is nothing else.",

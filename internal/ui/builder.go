@@ -21,6 +21,7 @@ type listKeys struct {
 	groupToggle   func(delta int) bool // collapsible list: fold/unfold the selected group; false = not handled
 	check         func() bool          // list with check: tick the selected row
 	rowActivate   func() bool          // list with switches: flip the selected row; false = not a switch
+	sortBy        func(col int) bool   // list with headers: sort by a column (from 0); false = no such column
 }
 
 // builder holds what the items of one dialog share while it is built and used.
