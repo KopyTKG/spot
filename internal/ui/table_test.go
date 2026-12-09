@@ -31,9 +31,21 @@ func TestTableOrder(t *testing.T) {
 	if got := (*table)(nil).order(rows); !slices.Equal(got, rows) {
 		t.Error("no table, no order")
 	}
-	for s, want := range map[string]bool{"443": true, "-1.5": true, "12%": true, "3 MB": true, "tcp": false, "1 and more": false, "": false} {
+	for s, want := range map[string]bool{"443": true, "-1.5": true, "12%": true, "3 MB": true, "20G": true, "tcp": false, "1 and more": false, "": false, "0x1F": false, "v2": false} {
 		if _, ok := number(s); ok != want {
 			t.Errorf("number(%q) = %v", s, ok)
 		}
+	}
+}
+
+func TestTableOrderOfSizes(t *testing.T) {
+	rows := []string{"a\t2G", "b\t500K", "c\t-", "d\t3 MB"}
+	tb := &table{names: []string{"Name", "Size"}, sortCol: 1}
+	if got := tb.order(rows); !slices.Equal(got, []string{"b\t500K", "d\t3 MB", "a\t2G", "c\t-"}) {
+		t.Errorf("up: %q", got)
+	}
+	tb.desc = true // numbers still first
+	if got := tb.order(rows); !slices.Equal(got, []string{"a\t2G", "d\t3 MB", "b\t500K", "c\t-"}) {
+		t.Errorf("down: %q", got)
 	}
 }

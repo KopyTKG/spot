@@ -20,6 +20,9 @@ const tableCfg = "[[items]]\ntype='list'\nid='p'\nheaders=['Port','Proto','Proce
 // cellTexts is what the cells of the rows on screen say, row by row.
 func cellTexts(d *dialog) (rows [][]string, head []string) {
 	for _, w := range allByClass(d.root, "spot-cells") {
+		if !gtk.BaseWidget(w).Visible() { // what the table measures with
+			continue
+		}
 		var cells []string
 		for c := gtk.BaseWidget(w).FirstChild(); c != nil; c = gtk.BaseWidget(c).NextSibling() {
 			if l, ok := c.(*gtk.Label); ok {
@@ -84,6 +87,9 @@ func TestATableLinesUp(t *testing.T) {
 		var heads, cells []*gtk.Label
 		for _, w := range allByClass(d.root, "spot-cell") {
 			l := w.(*gtk.Label)
+			if !l.Mapped() {
+				continue
+			}
 			if l.HasCSSClass("spot-table-head") {
 				heads = append(heads, l)
 			} else if len(cells) < 3 {
@@ -152,5 +158,33 @@ func TestTablesAreFreed(t *testing.T) {
 	}
 	if alive != 0 {
 		t.Errorf("%d of 20 closed tables are still alive", alive)
+	}
+}
+
+// Rows that share a first column stay apart: sorting moves the one selected
+// or picked, not every row with its port.
+func TestATableOfRowsAlike(t *testing.T) {
+	cfg := "[[items]]\ntype='list'\nid='p'\nheaders=['Port','Proto']\nMULTI" +
+		`options=["53\ttcp","53\tudp","22\ttcp"]` + "\n[submit]\nstdout='{p}'\n"
+	d, _ := guiDialog(t, strings.Replace(cfg, "MULTI", "", 1), nil, os.Environ())
+	d.onKey(gdk.KEY_Down, 0, nil) // 53 udp
+	d.onKey(gdk.KEY_2, gdk.AltMask, nil)
+	lines, sel, _ := listLines(t, d)
+	if lines[sel.Selected()] != "53\tudp" {
+		t.Errorf("selected %q of %q", lines[sel.Selected()], lines)
+	}
+	d, _ = guiDialog(t, strings.Replace(cfg, "MULTI", "multi=true\n", 1), nil, os.Environ())
+	lv := widgetByClass(d.root, "spot-list").(*gtk.ListView)
+	ms := lv.Model().Cast().(*gtk.MultiSelection)
+	ms.SelectItem(0, true) // 53 tcp
+	d.onKey(gdk.KEY_2, gdk.AltMask, nil)
+	var picked []string
+	for i := uint(0); i < ms.NItems(); i++ {
+		if ms.IsSelected(i) {
+			picked = append(picked, ms.Item(i).Cast().(*gtk.StringObject).String())
+		}
+	}
+	if !slices.Equal(picked, []string{"53\ttcp"}) {
+		t.Errorf("picked %q", picked)
 	}
 }

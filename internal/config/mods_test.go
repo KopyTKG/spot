@@ -136,3 +136,15 @@ func TestRowIconsAreThemeNames(t *testing.T) {
 		t.Errorf("%+v %v", rows, err)
 	}
 }
+
+func TestRowCells(t *testing.T) {
+	rows, err := Rows([]byte(`[{"cells":["ssh",22,"a\tb"],"key":"s"}]`))
+	if err != nil || len(rows) != 1 || rows[0].Label != "ssh  22  a b" || rows[0].Cells[2] != "a b" || rows[0].Cells[1] != "22" {
+		t.Fatalf("%+v %v", rows, err)
+	}
+	for _, bad := range []string{`[{"cells":"ssh"}]`, `[{"cells":[{"a":1}]}]`, `[{"cells":[true]}]`} {
+		if _, err := Rows([]byte(bad)); err == nil {
+			t.Errorf("%s was taken", bad)
+		}
+	}
+}

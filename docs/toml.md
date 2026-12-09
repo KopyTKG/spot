@@ -578,30 +578,33 @@ printf '%s\n' alpha beta gamma | spot menu.toml    # stdin = true
 #### Tables
 
 `headers` turns a list into a table: each row is split at its tabs into cells, lined up under the
-column names. It is still a list: search, `multi`, `check`, switches, row actions, `preview` and
+column names. It is still a list: search, `multi`, `check`, a mod's switch rows, row actions, `preview` and
 [updating](#lists-that-update) all work as before. The value is the first column (a mod's row: its
-key).
+key), so make that one tell the rows apart: rows that share it submit the same value, and with
+`check` are ticked together.
 
 ```toml
 [[items]]
 type    = "list"
-id      = "port"
-headers = ["Port", "Proto", "Process"]
-run     = "ss -Hltnp | awk '{print $4 \"\\t\" \"tcp\" \"\\t\" $6}'"
-refresh = 3000
+id      = "mount"
+headers = ["Mount", "Size", "Used", "Use%"]
+run     = "df -h --output=target,size,used,pcent | tail -n +2 | awk -v OFS='\\t' '{print $1, $2, $3, $4}'"
+refresh = 5000
 ```
 
 - **Widths** are measured over every row, not only the ones on screen, so columns do not move as
   you scroll or search. A column is at most 360 px wide and ends in `…` beyond it (hover shows it
-  all); the last one takes the rest of the row. Extra fields go into the last column.
+  all); the last one takes the rest of the row. Extra fields go into the last column. A table wider
+  than the dialog scrolls sideways, the header with it.
 - **Sorting:** click a header, or press Alt+1 to Alt+9, to sort by that column; again to reverse;
-  a third time to show the rows as they came. Numbers sort as numbers (`9` before `10`, `3 MB`
-  too) and come before text. The selected row stays selected. A `smart` search still ranks by
-  match.
+  a third time to show the rows as they came. Numbers sort as numbers (`9` before `10`), sizes by
+  their size (`500K` before `3 MB` before `2G`), and either way come before text such as `-`. The
+  selected row stays selected, and so do picked rows. A `smart` search still ranks by match.
 - A column of numbers only is aligned right.
 - **From a mod**, a row gives its cells as `cells` (see [the API](modding.md#publishing)); tabs in
   a label are not split, so that a mod's text cannot make columns of its own.
-- Not with `details` or `collapsible`; at most 12 columns.
+- Not with `details`, `collapsible` or `switches = true` (whose lines use their tabs for a key and
+  a state); at most 12 columns. A mod's rows can be switches with cells: `cells` and `state`.
 - **Classes:** `.spot-table` on the list, `.spot-table-header` and `.spot-table-head` (a header,
   `.spot-sorted` when sorted by it), `.spot-cells` on a row's cells and `.spot-cell` on each.
 
