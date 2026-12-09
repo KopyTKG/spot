@@ -114,7 +114,8 @@ With `on_error = "exit"` a failing `exec` command makes spot exit with *that
 command's* status instead.
 
 Enter submits and Esc cancels. In a [`text`](#text) item Enter inserts a
-newline; Ctrl+Enter submits. When the caller offers [Back](#back), Backspace
+newline; Ctrl+Enter submits. F5 or Ctrl+R reads every state and every
+[list that is fed](#lists-that-update) again. When the caller offers [Back](#back), Backspace
 (on tiles, a list, or an empty search box) and Alt+Left go back. The layer surface covers the whole output, so a
 click outside the dialog cancels it.
 
@@ -245,7 +246,7 @@ Key of an action | |
 `exec`, `terminal`, `open` | exactly one: run a command, run it in a terminal, open a file or URL
 `hold` | `terminal`: wait for Enter before it closes
 `confirm` | a question asked first
-`stay` | `exec`: keep the dialog open, show an error under it, and read its states again. The rows of a list are not read again
+`stay` | `exec`: keep the dialog open, show an error under it, and read its states again, and the rows of a list fed by `run` or `from` (see [Lists that update](#lists-that-update))
 `key` | `ctrl+` or `alt+` with a letter, digit, `delete` or `enter`; or `F1` to `F12`
 
 Without `stay` the dialog closes as with Esc: nothing is submitted (a menu exits 0, as for its
@@ -545,6 +546,7 @@ Searchable list: type to filter, Up/Down to move, Enter to pick.
 | `details` | `false` | Rows are `NAME<tab>DETAIL`: the name, with the detail under it. The value is the name; searching matches both. Classes `.spot-detail`, `.spot-app-name`, `.spot-app-comment` |
 | `check` | `false` | A tick box on every row: Tab ticks and moves on, Space ticks while the search is empty. Ticks stay while you search, and are listed under the list. The value is every ticked row (joined like `multi`), or the selected row when none is ticked. Also on `apps` with `[[sources]]`: `{value}` in `activate` is then each ticked value, quoted, one after another |
 | `run` | none | A command whose output lines are the rows (or, with `parse`, what a [mod parser](modding.md) reads). Like rows from `stdin`, they are never pasted into `submit.exec`: read `$SPOT_VALUE_<ID>`. A row starting with `-` stops the submit unless `allow_leading_dash` |
+| `refresh` | none | With `run` or `from`: read the rows again every so many ms while the dialog is open, at least 500. See [Lists that update](#lists-that-update) |
 | `height` | `320` | Minimum list height in px |
 | `match` | `contains` | How typing filters: `contains` (case-insensitive substring) or `smart` (see below) |
 | `multi` | `false` | Allow selecting several rows |
@@ -570,6 +572,29 @@ options   = ["red", "green", "blue"]
 
 ```sh
 printf '%s\n' alpha beta gamma | spot menu.toml    # stdin = true
+```
+
+#### Lists that update
+
+A list whose rows come from `run` (with or without `parse`) or a mod's value (`from`) is read
+again while the dialog is open:
+
+- on F5 or Ctrl+R, after an action with `stay`, and after a switch of the dialog is flipped;
+- every `refresh` ms, when the list says so;
+- with `from`, whenever the mod has a new value: nothing to set.
+
+What you were doing stays: the selected row stays selected wherever it moves (found by its key,
+else its name); so do the picked rows of a `multi` list, ticks, folded groups and what is typed in
+the search. A row that went away takes its tick with it. Only the rows that changed are drawn
+again, so the list keeps its scroll. A reading that fails is said under the dialog and the rows
+shown stay; the next one that works takes the words away. One reading runs at a time.
+
+```toml
+[[items]]
+type    = "list"
+id      = "download"
+run     = "ls -t ~/Downloads"
+refresh = 2000
 ```
 
 **Smart matching** (`match = "smart"`) works like abbreviations on a network
@@ -1201,6 +1226,7 @@ exec  = 'xdg-terminal-exec ssh "$SPOT_VALUE"'
 | `check` | Tick several rows (below). Not with `then` |
 | `live` | What is typed is a query for `run` or `ask`, not a filter (below). `delay` (ms, default 150) and `min_chars` (default 1) go with it |
 | `timeout` | ms before `run` or `ask` is given up: 10000, on a live page 5000; for `ask` at most 5000, the time a mod's request may take |
+| `refresh` | With `from` or `run` (not `ask`, not `live`): fetch the rows again every so many ms while the page is shown, at least 500. The selected row stays, by its key |
 | `allow_leading_dash` | Let a key that starts with `-` reach the action |
 
 **A row never becomes part of a command.** It is in `$SPOT_VALUE` (its key) and `$SPOT_LABEL`; write
@@ -1209,7 +1235,8 @@ them in double quotes. A key starting with `-` is refused unless the page allows
 Rows are fetched when the page is first opened and kept while the menu is open: once, or once per
 pick and per query (below). While they are on the way the page is empty. If they cannot be had, the page says why and its written entries still work, and they are not kept:
 the page asks again when it is opened again. F5 or Ctrl+R fetches the page shown again, not while
-any are still on the way (the rows shown stay until the new ones come, unless you search meanwhile). The search covers
+any are still on the way (the rows shown stay until the new ones come, unless you search meanwhile,
+and the selected row stays by its key); `refresh` does so every so many ms. The search covers
 a fed page's rows only while you are on it.
 
 **The pick before.** A page reached through `then` gets the row picked there: in `$SPOT_PICKED` (its
