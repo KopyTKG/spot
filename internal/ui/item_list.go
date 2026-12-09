@@ -240,6 +240,13 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		}
 		li.SetChild(lbl)
 	}))
+	if len(item.Headers) > 0 {
+		d.hook(factory, factory.ConnectTeardown(func(obj *coreglib.Object) {
+			if li, ok := obj.Cast().(*gtk.ListItem); ok && tbl != nil {
+				tbl.drop(li.Child())
+			}
+		}))
+	}
 	d.hook(factory, factory.ConnectBind(func(obj *coreglib.Object) {
 		li, ok := obj.Cast().(*gtk.ListItem)
 		if !ok {
@@ -379,7 +386,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	lv := gtk.NewListView(selModel, &factory.ListItemFactory)
 	lv.AddCSSClass("spot-list")
 	if len(item.Headers) > 0 {
-		tbl = newTable(d, item.Headers, lv)
+		tbl = newTable(d, item.Headers)
 		lv.AddCSSClass("spot-table")
 	}
 	lv.SetSingleClickActivate(clickActs) // a click on a group header folds it, on a switch flips it
@@ -395,6 +402,16 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	scrolled.SetHExpand(true)
 	scrolled.SetVExpand(true)
 	scrolled.AddCSSClass("spot-list-scroll")
+	// What the list is in the dialog: with headers, the header over it.
+	var listW gtk.Widgetter = scrolled
+	if tbl != nil {
+		tbl.follow(scrolled)
+		box := gtk.NewBox(gtk.OrientationVertical, 0)
+		box.SetHExpand(true)
+		box.Append(tbl.header)
+		box.Append(scrolled)
+		listW = box
+	}
 
 	// rebuild redraws a collapsible list; keep, when set, is the group
 	// whose header the selection should land on.
@@ -559,10 +576,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		d.hook(filterModel, filterModel.ConnectItemsChanged(func(_, _, _ uint) { shown() }))
 	}
 	row.Append(search)
-	if tbl != nil {
-		row.Append(tbl.header)
-	}
-	row.Append(scrolled)
+	row.Append(listW)
 	if ck != nil {
 		row.Append(ck.summary)
 	}
@@ -676,9 +690,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			d.hook(selection, selection.NotifyProperty("selected-item", update))
 			side := gtk.NewBox(gtk.OrientationHorizontal, 12)
 			side.AddCSSClass("spot-preview-row")
-			row.InsertChildAfter(side, scrolled)
-			row.Remove(scrolled)
-			side.Append(scrolled)
+			row.InsertChildAfter(side, listW)
+			row.Remove(listW)
+			side.Append(listW)
 			side.Append(pv.view)
 			update()
 		}
@@ -824,13 +838,19 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 // or (set nil) in another order. What is selected, picked and ticked stays.
 func (b *builder) reshow(l listState, set func()) {
 	item := l.item
-	// What is selected and picked, by what tells a row apart.
+	// What is selected and picked, by what tells a row apart: a mod's row by
+	// its key; a table's by all its cells, as rows may share a first column
+	// (found again by that alone only when the row itself has gone).
 	keyOf := func(text string) string {
 		if l.sw != nil {
 			return l.sw.key(text)
 		}
+		if l.tbl != nil {
+			return text
+		}
 		return l.nameOf(text)
 	}
+	selName := ""
 	selKey, selGroup, selHeader, selPos := "", "", false, -1
 	if l.selection != nil {
 		if obj := l.selection.SelectedItem(); obj != nil {
@@ -846,6 +866,7 @@ func (b *builder) reshow(l listState, set func()) {
 				}
 			default:
 				selKey = keyOf(l.selectedOf(obj))
+				selName = l.nameOf(l.selectedOf(obj))
 			}
 		}
 	}
@@ -859,6 +880,7 @@ func (b *builder) reshow(l listState, set func()) {
 		}
 	}
 
+	before := *l.opts
 	if set != nil {
 		set()
 	}
@@ -880,8 +902,8 @@ func (b *builder) reshow(l listState, set func()) {
 	default:
 		shown = l.tbl.order(opts)
 	}
-	if set != nil && l.tbl != nil {
-		l.tbl.measure(opts)
+	if set != nil && l.tbl != nil && !slices.Equal(before, opts) {
+		l.tbl.measure(opts) // only for rows that changed: it reads every one
 	}
 	if l.ck != nil && set != nil {
 		present := map[string]bool{}
@@ -911,6 +933,11 @@ func (b *builder) reshow(l listState, set func()) {
 				if keyOf(l.selectedOf(l.filterModel.Item(uint(i)))) == selKey {
 					at = i
 					break
+				}
+			}
+			for i := 0; at < 0 && l.tbl != nil && l.sw == nil && i < n; i++ {
+				if l.nameOf(l.selectedOf(l.filterModel.Item(uint(i)))) == selName { // its cells changed
+					at = i
 				}
 			}
 		}

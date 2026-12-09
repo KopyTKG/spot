@@ -72,6 +72,9 @@ func (it *Item) validateLive() error {
 		switch {
 		case it.Type != "list" || it.Details || it.Collapsible:
 			return fail("headers applies to a list (not details or collapsible)")
+		case it.Switches:
+			// Its lines are LABEL<TAB>KEY<TAB>STATE: the tabs are taken.
+			return fail("headers and switches: a mod's rows (from, parse) can be both, with cells and state")
 		case len(it.Headers) > 12:
 			return fail("headers: at most 12")
 		case slices.Contains(it.Headers, ""):

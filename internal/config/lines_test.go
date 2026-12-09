@@ -65,3 +65,19 @@ func TestPageRefresh(t *testing.T) {
 		}
 	}
 }
+
+func TestHeaders(t *testing.T) {
+	for _, bad := range []string{
+		"type='list'\nid='l'\nheaders=['A']\nrun='ls'\nswitches=true",
+		"type='list'\nid='l'\nheaders=['A']\ndetails=true\noptions=['a']",
+		"type='list'\nid='l'\nheaders=['A','']\noptions=['a']",
+		"type='select'\nid='l'\nheaders=['A']\noptions=['a']",
+	} {
+		if _, err := ParseConfig([]byte("[[items]]\n"+bad), noEnv); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+	if _, err := ParseConfig([]byte("[[items]]\ntype='list'\nid='l'\nheaders=['A','B']\nfrom='m.rows'"), noEnv); err != nil {
+		t.Error(err)
+	}
+}

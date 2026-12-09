@@ -228,6 +228,9 @@ func shown(s string) string {
 	}, s)
 }
 
+// maxCells is the most cells a row may have: a list shows at most 12 columns.
+const maxCells = 32
+
 // Rows reads a value as the rows of a list: texts, or records with a label and
 // optionally a key and a state.
 func Rows(raw json.RawMessage) ([]Row, error) {
@@ -243,7 +246,11 @@ func Rows(raw json.RawMessage) ([]Row, error) {
 			r = Row{Label: x, Key: x}
 		case map[string]any:
 			var cells []string
-			if cs, ok := x["cells"].([]any); ok {
+			if raw, has := x["cells"]; has {
+				cs, ok := raw.([]any)
+				if !ok || len(cs) > maxCells {
+					return nil, fmt.Errorf("row %d: cells is a list of at most %d texts or numbers", i+1, maxCells)
+				}
 				for _, c := range cs {
 					s, ok := c.(string)
 					if !ok {
