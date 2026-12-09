@@ -9,6 +9,13 @@ import (
 )
 
 // validateLive checks the keys of the controls that apply at once.
+// MinRefresh is the shortest refresh of a list, in ms: a command run more
+// often than this would be the dialog's whole work.
+const MinRefresh = 500
+
+// MaxRefresh is the longest: a day.
+const MaxRefresh = 24 * 60 * 60 * 1000
+
 func (it *Item) validateLive() error {
 	fail := func(format string, args ...any) error {
 		return fmt.Errorf("item %q: "+format, append([]any{it.ID}, args...)...)
@@ -73,6 +80,13 @@ func (it *Item) validateLive() error {
 		}
 	case it.File != "":
 		return fail("file only applies to an image")
+	}
+	switch {
+	case it.Refresh == 0:
+	case it.Type != "list" || it.Run == "" && it.From == "":
+		return fail("refresh applies to a list whose rows come from run or from")
+	case it.Refresh < MinRefresh || it.Refresh > MaxRefresh:
+		return fail("refresh is in ms, from %d to %d", MinRefresh, MaxRefresh)
 	}
 	switch {
 	case it.Preview == "" && (it.PreviewType != "" || it.PreviewWidth != 0):

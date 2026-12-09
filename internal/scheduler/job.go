@@ -72,12 +72,11 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	// then on are like rows from stdin.
 	for i := range cfg.Items {
 		if it := &cfg.Items[i]; it.Type == "list" && it.Lines() {
-			out, err := output(cfg.Check, it.Run, req.Env, req.Dir, it.CommandTimeout())
-			if err != nil {
-				it.Note = fmt.Sprintf("%s: %v", it.Run, err)
-				continue
+			var options []string
+			options, _, it.Note = FetchRows(context.Background(), cfg.Check, *it, req.Env, req.Dir, nil)
+			if it.Note == "" {
+				it.Options = options
 			}
-			it.Options = stdinLines(string(out))
 		}
 	}
 
@@ -132,39 +131,61 @@ func stdinLines(s string) []string {
 // fetch gets what an item shows from a mod, before the dialog is drawn. A
 // failure does not keep the dialog from opening: it is said under the item.
 func fetch(check shell.Check, it *config.Item, req protocol.Request, mods config.ModSource) {
-	if it.Lines() {
-		return // already read, with no mod
+	if it.Lines() || it.Type != "list" || it.From == "" && it.Parse == "" {
+		return // already read, with no mod; or nothing of a mod
 	}
-	rows := func(raw []byte, err error) {
-		if err == nil {
-			it.Rows, err = config.Rows(raw)
-		}
-		if err != nil {
-			it.Note = err.Error()
-		}
-	}
-	switch {
-	case it.Type != "list" || it.From == "" && it.Parse == "":
-	case mods == nil:
+	if mods == nil {
 		it.Note = "mods are not available here"
-	case it.From != "":
-		raw, warning, err := mods.Get(it.From)
-		rows(raw, err)
-		if warning != "" {
-			// Old rows may be shown, an old switch position never.
-			for i := range it.Rows {
-				it.Rows[i].State = nil
-			}
-			it.Note = warning
-		}
-	default:
-		out, err := output(check, it.Run, req.Env, req.Dir, it.CommandTimeout())
-		if err != nil {
-			it.Note = fmt.Sprintf("%s: %v", it.Run, err)
-			return
-		}
-		rows(mods.Parse(it.Parse, out))
+		return
 	}
+	_, it.Rows, it.Note = FetchRows(context.Background(), check, *it, req.Env, req.Dir, mods)
+}
+
+// FetchRows gets the rows of a list, as when its dialog opened and again while
+// it is open (refresh, F5, after an action): a command's lines (options), or a
+// mod's rows. note says what went wrong; rows may come with it (an old value of
+// a mod, whose switch positions are then unknown).
+func FetchRows(ctx context.Context, check shell.Check, it config.Item, env []string, dir string, mods config.ModSource) (options []string, rows []config.Row, note string) {
+	if it.Lines() {
+		out, err := outputCtx(ctx, check, it.Run, env, dir, it.CommandTimeout())
+		if err != nil {
+			return nil, nil, fmt.Sprintf("%s: %v", it.Run, err)
+		}
+		return stdinLines(string(out)), nil, ""
+	}
+	if mods == nil {
+		return nil, nil, "mods are not available here"
+	}
+	var raw []byte
+	var err error
+	if it.From != "" {
+		var warning string
+		raw, warning, err = mods.Get(it.From)
+		if err == nil {
+			rows, err = config.Rows(raw)
+		}
+		if err == nil && warning != "" {
+			// Old rows may be shown, an old switch position never.
+			for i := range rows {
+				rows[i].State = nil
+			}
+			return nil, rows, warning
+		}
+	} else {
+		var out []byte
+		out, err = outputCtx(ctx, check, it.Run, env, dir, it.CommandTimeout())
+		if err != nil {
+			return nil, nil, fmt.Sprintf("%s: %v", it.Run, err)
+		}
+		raw, err = mods.Parse(it.Parse, out)
+		if err == nil {
+			rows, err = config.Rows(raw)
+		}
+	}
+	if err != nil {
+		return nil, nil, err.Error()
+	}
+	return nil, rows, ""
 }
 
 // Asked is what a page's rows are fetched for: the row picked on the page

@@ -106,7 +106,8 @@ Open design questions, to settle before the release that needs them:
 - A script of your own can still be swapped between its check and its start.
 - Without a `systemd` user session there are no memory or task limits.
 - A name whose DNS answer needs TCP resolves only for a mod that also lists `53` in `net`.
-- A list does not update while it is open (0.17).
+- ~~A list does not update while it is open~~: it does from 0.17 (`refresh`, F5, and a list of a
+  mod's value follows it).
 - The sandbox needs Linux with Landlock ABI 11 on `x86_64`. It is tested on Arch, and in Debian and
   Fedora containers on the same kernel. The CI machine cannot test it, so `just test-mods` runs it
   before a release.

@@ -1419,8 +1419,10 @@ instead of `exec`. A password item cannot be used in either.
 - A control that follows a mod **never shows an old position**. While the mod cannot say what it is
   now, the control is marked unknown (CSS class `spot-unknown`) and cannot be moved.
 - Old rows of a list may be shown, without their switches, with a note saying how old.
-- Values are read again after every change made in the dialog. A list that updates by itself while
-  open comes with live lists (0.17); the rows stay as they were, only switch positions are read again.
+- Values are read again after every change made in the dialog, rows and switch positions alike.
+  A list with `from` follows its value while open: a new one the mod gives is shown at once, with the
+  selected row kept (see [Lists that update](toml.md#lists-that-update)). A row whose switch is
+  being flipped keeps its own position until the flip is done.
 - A dialog that uses mods, and that others than you or root could change, is refused.
 - A row's `icon`, a name from the icon theme, is shown before its label (`.spot-row-icon`).
 

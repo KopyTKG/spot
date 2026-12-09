@@ -62,6 +62,7 @@ type fetched struct {
 	rows []config.Row
 	note string
 	done bool
+	prev []config.Row // fetched again: the rows shown until these come
 }
 
 // failed is a fetch that ended with no rows and a reason: it is not kept, so
@@ -438,10 +439,16 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	// A mod answers one request at a time, and one typed over runs on in it: a
 	// live ask page has one in flight, and the query typed meanwhile waits.
 	asking := false
+	var carried *fetched // fetched again: what the fetch replaces, shown until it ends
+	var carriedAt source
 	var queued func()
 	var fetch func(p *config.Page, at source, sel int, ctx context.Context)
 	fetch = func(p *config.Page, at source, sel int, ctx context.Context) {
 		f := &fetched{}
+		if carried != nil && carriedAt == at && carried.done && !carried.failed() {
+			f.prev = carried.rows
+		}
+		carried = nil
 		if len(m.sources) >= maxSources { // a long visit's picks and queries
 			for k := range m.sources {
 				if k != m.live && k != m.sourceOf(cfg.Pages[m.page], m.live.query) {
@@ -490,6 +497,29 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 					m.live = at
 				}
 				say(f.note)
+				if f.prev != nil { // fetched again: the row selected now stays so
+					sel = int(selection.Selected())
+					if grid.on {
+						sel = grid.at
+					}
+					key := ""
+					if sel >= 0 && sel < len(m.rows) && m.rows[sel].given != nil && !m.rows[sel].heading() {
+						key = m.rows[sel].given.Key
+					}
+					if now.Check { // a row that went is no longer ticked
+						m.ticked = slices.DeleteFunc(m.ticked, func(t config.Row) bool {
+							return !slices.ContainsFunc(f.rows, func(r config.Row) bool { return r.Key == t.Key })
+						})
+					}
+					if key != "" {
+						for i, r := range m.find(search.Text()) {
+							if r.given != nil && !r.heading() && r.given.Key == key {
+								sel = i
+								break
+							}
+						}
+					}
+				}
 				show(sel)
 			})
 		}()
@@ -554,6 +584,8 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			return false
 		})
 	}
+	var shownTexts []string // what show last drew
+	shownGrid, shownCols, shownPage := false, 0, ""
 	show = func(sel int) {
 		m.query = search.Text()
 		m.rows = m.find(m.query)
@@ -577,11 +609,23 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		grid.on = cols > 1 && strings.TrimSpace(m.query) == ""
 		scrolled.SetVisible(!grid.on)
 		grid.scrolled.SetVisible(grid.on)
-		if grid.on {
+		same := slices.Equal(texts, shownTexts) && grid.on == shownGrid && cols == shownCols && m.page == shownPage
+		shownTexts, shownGrid, shownCols, shownPage = texts, grid.on, cols, m.page
+		switch {
+		case same && grid.on: // as it was (fetched again): nothing is drawn anew
+			if grid.at != sel {
+				grid.choose(sel)
+			}
+		case same:
+			if len(texts) > 0 && int(selection.Selected()) != sel {
+				selection.SetSelected(uint(sel))
+				lv.ScrollTo(uint(sel), gtk.ListScrollFocus|gtk.ListScrollSelect, nil)
+			}
+		case grid.on:
 			model.Splice(0, model.NItems(), nil)
 			grid.fill(texts, cols)
 			grid.choose(sel)
-		} else {
+		default:
 			grid.fill(nil, cols)
 			model.Splice(0, model.NItems(), texts)
 			if len(texts) > 0 {
@@ -601,6 +645,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		header.SetVisible(deeper)
 		showTicks()
 	}
+	var armRefresh func() // the page shown's refresh timer, set below
 	enter := func(page, picked, pickedName string, sel int) {
 		if cfg.Pages[m.page].Live {
 			delete(m.sources, m.live) // asked again on coming back
@@ -617,6 +662,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		search.SetText("")
 		want(sel)
 		show(sel)
+		armRefresh()
 	}
 	goBack := func() {
 		if d.done {
@@ -842,8 +888,56 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if grid.on {
 			sel = grid.at
 		}
-		delete(m.sources, m.sourceOf(p, m.live.query))
+		carriedAt = m.sourceOf(p, m.live.query)
+		carried = m.sources[carriedAt]
+		delete(m.sources, carriedAt)
 		want(sel)
+	}
+	// fetchAgain fetches the page shown again, as the mod manager reads again;
+	// not while any are still being fetched: a mod asked twice could ask for a
+	// password twice.
+	fetchAgain := func() {
+		p := cfg.Pages[m.page]
+		if !p.Dynamic() {
+			return
+		}
+		query := ""
+		if p.Live {
+			query = strings.TrimSpace(search.Text())
+		}
+		f := m.sources[m.sourceOf(p, query)]
+		if (f == nil || f.done) && liveTimer == 0 && !(p.Ask != "" && asking) {
+			switches.refetch() // the rows shown stay until the new ones come
+		}
+	}
+	// A page with refresh is fetched again every so often while it is shown.
+	var refreshTimer coreglib.SourceHandle
+	armRefresh = func() {
+		if refreshTimer != 0 {
+			coreglib.SourceRemove(refreshTimer)
+			refreshTimer = 0
+		}
+		p := cfg.Pages[m.page]
+		if d.done || p.Refresh <= 0 {
+			return
+		}
+		refreshTimer = coreglib.TimeoutAdd(uint(p.Refresh), func() bool {
+			if d.done {
+				refreshTimer = 0
+				return false
+			}
+			if !d.busy {
+				fetchAgain()
+			}
+			return true
+		})
+	}
+	stopEnd = func() {
+		stopLive()
+		if refreshTimer != 0 {
+			coreglib.SourceRemove(refreshTimer)
+			refreshTimer = 0
+		}
 	}
 	// step moves the selection, past headings.
 	step := func(by int) {
@@ -923,19 +1017,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		case keyval == gdk.KEY_Escape:
 			end(result{})
 		case keyval == gdk.KEY_F5 || (keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&gdk.ControlMask != 0:
-			// The page's rows fetched again, as the mod manager reads again;
-			// not while any are still being fetched: a mod asked twice could
-			// ask for a password twice.
-			if p := cfg.Pages[m.page]; p.Dynamic() {
-				query := ""
-				if p.Live {
-					query = strings.TrimSpace(search.Text())
-				}
-				f := m.sources[m.sourceOf(p, query)]
-				if (f == nil || f.done) && liveTimer == 0 && !(p.Ask != "" && asking) {
-					switches.refetch() // the rows shown stay until the new ones come
-				}
-			}
+			fetchAgain()
 		case keyval == gdk.KEY_Left && state&gdk.AltMask != 0:
 			goBack()
 		case keyval == gdk.KEY_BackSpace && state&(gdk.ShiftMask|gdk.ControlMask|gdk.AltMask) == 0 && search.Text() == "":
@@ -985,6 +1067,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}
 	want(0)
 	show(0)
+	armRefresh()
 	return d
 }
 
@@ -1159,14 +1242,18 @@ func (m *menu) here() (rows []menuRow, ready bool) {
 		if p.Live && f == nil { // nothing asked yet: no rows, the written ones work
 			f = &fetched{done: true}
 		}
-		if f == nil || !f.done {
+		if f == nil || !f.done && f.prev == nil {
 			return nil, false
 		}
-		for i, r := range f.rows {
+		given := f.rows
+		if !f.done { // fetched again: the rows before, until the new ones come
+			given = f.prev
+		}
+		for i, r := range given {
 			if p.Group && m.picked != "" && r.Group != m.picked {
 				continue
 			}
-			rows = append(rows, menuRow{text: r.Label, page: m.page, given: &f.rows[i], at: -1})
+			rows = append(rows, menuRow{text: r.Label, page: m.page, given: &given[i], at: -1})
 		}
 	}
 	for at, e := range p.Entry {

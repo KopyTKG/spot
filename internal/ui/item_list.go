@@ -700,9 +700,176 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		}
 	}
 
+	if rowsFollowed(item) && apps == nil {
+		said := item.Note // the failed reading this list put under the dialog
+		stale := b.followList(item, func(lines []string, rows []config.Row, note string) {
+			if note != "" { // the rows shown stay
+				said = note
+				b.report(note, 1)
+				if rows == nil {
+					return
+				}
+			} else if said != "" {
+				if b.errLabel.Text() == said {
+					b.report("", 0)
+				}
+				said = ""
+			}
+			b.newRows(listState{
+				item: item, sw: sw, ck: ck, nameOf: nameOf, selectedOf: selectedOf,
+				model: model, filterModel: filterModel, selection: selection, multiSel: multiSel, lv: lv,
+				opts: &opts, gs: &gs, entries: &entries, collapsed: collapsed, query: query, ranked: ranked,
+			}, lines, rows)
+		})
+		if sw != nil {
+			sw.stale = stale
+		}
+	}
+
 	input = search
 	b.focus(search)
 	return input
+}
+
+// listState is what newRows needs of a list being built: pointers where it
+// sets what the list's own closures read.
+type listState struct {
+	item        config.Item
+	sw          *switchRows
+	ck          *checks
+	nameOf      func(string) string
+	selectedOf  func(*coreglib.Object) string
+	model       *gtk.StringList
+	filterModel *gtk.FilterListModel
+	selection   *gtk.SingleSelection
+	multiSel    *gtk.MultiSelection
+	lv          *gtk.ListView
+
+	opts      *[]string
+	gs        **match.GroupSet
+	entries   *[]match.GroupEntry
+	collapsed map[string]bool
+	query     string
+	ranked    bool
+}
+
+// newRows shows a new reading of a list's rows (lines of a command, or rows of
+// a mod or a parser). The selected row, the picked rows of a multi list, ticks,
+// folded groups and the search stay, found again by the row's key or name.
+func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
+	item := l.item
+	// What is selected and picked, by what tells a row apart.
+	keyOf := func(text string) string {
+		if l.sw != nil {
+			return l.sw.key(text)
+		}
+		return l.nameOf(text)
+	}
+	selKey, selGroup, selHeader, selPos := "", "", false, -1
+	if l.selection != nil {
+		if obj := l.selection.SelectedItem(); obj != nil {
+			selPos = int(l.selection.Selected())
+			switch {
+			case *l.gs != nil:
+				if selPos < len(*l.entries) {
+					e := (*l.entries)[selPos]
+					selHeader, selKey, selGroup = e.Header, e.Value, e.Group
+					if e.Header {
+						selKey = e.Group
+					}
+				}
+			default:
+				selKey = keyOf(l.selectedOf(obj))
+			}
+		}
+	}
+	var picked map[string]bool
+	if l.multiSel != nil {
+		picked = map[string]bool{}
+		for i := uint(0); i < l.filterModel.NItems(); i++ {
+			if l.multiSel.IsSelected(i) {
+				picked[keyOf(l.selectedOf(l.filterModel.Item(i)))] = true
+			}
+		}
+	}
+
+	switch {
+	case l.sw != nil && item.Run != "" && item.Parse == "": // switches = true: lines
+		l.sw.replace(parseSwitchRows(&item, lines), item.State != "")
+		*l.opts = l.sw.labels
+	case l.sw != nil:
+		l.sw.replace(modRows(rows), false)
+		*l.opts = l.sw.labels
+	default:
+		*l.opts = lines
+	}
+	opts := *l.opts
+	var shown []string
+	switch {
+	case *l.gs != nil:
+		*l.gs = match.ParseGroups(opts, item.GroupSeparator())
+		for _, g := range (*l.gs).Order {
+			if _, ok := l.collapsed[g]; !ok {
+				l.collapsed[g] = item.CollapsedByDefault()
+			}
+		}
+		*l.entries = (*l.gs).Flatten(l.collapsed, l.query, item.Match)
+		shown = match.EntryTexts(*l.entries)
+	case l.ranked && l.query != "":
+		shown = match.RankSmart(opts, l.query)
+	default:
+		shown = opts
+	}
+	if l.ck != nil {
+		present := map[string]bool{}
+		for _, o := range opts {
+			present[l.nameOf(o)] = true
+		}
+		l.ck.prune(present)
+	}
+	if !spliceDiff(l.model, shown) {
+		return
+	}
+
+	// The same row selected again, wherever it is now; else the one now where
+	// it was.
+	n := int(l.filterModel.NItems())
+	if l.selection != nil && n > 0 && selPos >= 0 {
+		at := -1
+		if *l.gs != nil {
+			for i, e := range *l.entries {
+				if e.Header == selHeader && (e.Header && e.Group == selKey || !e.Header && e.Value == selKey && e.Group == selGroup) {
+					at = i
+					break
+				}
+			}
+		} else {
+			for i := range n {
+				if keyOf(l.selectedOf(l.filterModel.Item(uint(i)))) == selKey {
+					at = i
+					break
+				}
+			}
+		}
+		if at < 0 {
+			at = min(selPos, n-1)
+		}
+		if int(l.selection.Selected()) != at {
+			l.selection.SetSelected(uint(at))
+		}
+	}
+	if picked != nil {
+		for i := range n {
+			want := picked[keyOf(l.selectedOf(l.filterModel.Item(uint(i))))]
+			if want != l.multiSel.IsSelected(uint(i)) {
+				if want {
+					l.multiSel.SelectItem(uint(i), false)
+				} else {
+					l.multiSel.UnselectItem(uint(i))
+				}
+			}
+		}
+	}
 }
 
 // gsOrSwitches reports whether one click on a row of the list does something.

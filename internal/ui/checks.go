@@ -32,10 +32,15 @@ func (b *builder) newChecks() *checks {
 	c.summary.SetEllipsize(pango.EllipsizeEnd)
 	// Always there, empty or not: appearing at the first tick, it would make the
 	// window grow and move every row from under the pointer.
+	// Ticks are kept by the row's name: a list read again may show it with
+	// another detail.
 	var ticked []string
-	c.has = func(_ int, text string) bool { return slices.Contains(ticked, text) }
+	at := func(text string) int {
+		return slices.IndexFunc(ticked, func(t string) bool { return c.name(t) == c.name(text) })
+	}
+	c.has = func(_ int, text string) bool { return at(text) >= 0 }
 	c.set = func(_ int, text string, on bool) {
-		switch i := slices.Index(ticked, text); {
+		switch i := at(text); {
 		case on && i < 0:
 			ticked = append(ticked, text)
 		case !on && i >= 0:
@@ -86,6 +91,19 @@ func (c *checks) show(cb *gtk.CheckButton, li *gtk.ListItem) {
 // toggle ticks or unticks the row at pos.
 func (c *checks) toggle(pos int, text string) {
 	c.set(pos, text, !c.has(pos, text))
+	for cb, li := range c.boxes {
+		c.show(cb, li)
+	}
+	c.tell()
+}
+
+// prune unticks the rows a new reading of the list no longer has.
+func (c *checks) prune(present map[string]bool) {
+	for _, t := range c.picked() {
+		if !present[c.name(t)] {
+			c.set(-1, t, false)
+		}
+	}
 	for cb, li := range c.boxes {
 		c.show(cb, li)
 	}

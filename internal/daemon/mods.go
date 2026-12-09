@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/modd"
 	"gitlab.com/KopyTKG/spot/internal/modhost"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
@@ -213,6 +214,52 @@ func (dialogMods) Ask(full string, args []string) (json.RawMessage, error) {
 		return nil, err
 	}
 	return m.Call(full, args)
+}
+
+// Watch follows a value for a dialog's list, until stop.
+func (dialogMods) Watch(full string) (<-chan config.ModUpdate, func(), error) {
+	m, err := manager()
+	if err != nil {
+		return nil, nil, err
+	}
+	w, err := m.Watch(full)
+	if err != nil {
+		return nil, nil, err
+	}
+	done := make(chan struct{})
+	out := relay(w.C, done)
+	var once sync.Once
+	return out, func() {
+		once.Do(func() {
+			close(done)
+			m.Unwatch(w)
+		})
+	}, nil
+}
+
+// relay hands a watch's updates on as a dialog takes them, until done: only
+// the newest waits to be read, so a dialog that is slow to read gets the value
+// as it is now, never a queue of old ones.
+func relay(in <-chan modd.Update, done <-chan struct{}) <-chan config.ModUpdate {
+	out := make(chan config.ModUpdate, 1)
+	go func() {
+		for {
+			select {
+			case <-done:
+				return
+			case u, ok := <-in:
+				if !ok {
+					return
+				}
+				select { // one not read yet is replaced
+				case <-out:
+				default:
+				}
+				out <- config.ModUpdate{Result: u.Result, Warning: u.Warning, Err: u.Err}
+			}
+		}
+	}()
+	return out
 }
 
 func (dialogMods) Parse(parser string, input []byte) (json.RawMessage, error) {

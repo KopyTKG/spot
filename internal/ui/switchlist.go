@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -28,6 +27,7 @@ type switchRows struct {
 	rows   map[string]*switchRow
 	shown  map[string]shownRow // the rows on screen, by label
 	undo   map[uintptr]func()  // disconnects the switch of each row widget
+	stale  func()              // drops a reading of the rows under way (followList)
 }
 
 type shownRow struct {
@@ -202,6 +202,26 @@ func (s *switchRows) update(label string) {
 	classOn(row.box, "spot-busy", r.has && r.busy)
 }
 
+// replace takes the rows of a new reading. A row whose switch is being flipped
+// keeps its own, so that the flip in flight is not undone under it. With
+// keepStates (the list has state, which says the positions) a row the reading
+// gives no position keeps the one it had. The rows on screen show it at once.
+func (s *switchRows) replace(n *switchRows, keepStates bool) {
+	for label, r := range s.rows {
+		switch nr := n.rows[label]; {
+		case nr == nil:
+		case r.busy:
+			n.rows[label] = r
+		case keepStates && !nr.has && nr.key == r.key:
+			nr.has, nr.on = r.has, r.on
+		}
+	}
+	s.icons, s.labels, s.rows = n.icons, n.labels, n.rows
+	for label := range s.shown {
+		s.update(label)
+	}
+}
+
 // release lets go of the row widgets, which would otherwise keep the dialog alive.
 func (s *switchRows) release() {
 	for _, undo := range s.undo {
@@ -234,9 +254,15 @@ func (b *builder) switchList(item config.Item, s *switchRows, selection *gtk.Sin
 		}
 		r.busy = true
 		reads++ // a state read from before this flip is out of date
+		if s.stale != nil {
+			s.stale() // and so is a reading of the rows
+		}
 		s.update(label)
 		done := func(stdout, stderr string, status int) {
 			r.busy = false
+			if s.stale != nil {
+				s.stale()
+			}
 			b.report(stderr, status)
 			if status != 0 {
 				r.on = !r.on // it did not happen: say so
@@ -274,8 +300,7 @@ func (b *builder) switchList(item config.Item, s *switchRows, selection *gtk.Sin
 			b.submit()
 		}
 	}))
-	if item.From != "" {
-		b.refreshers = append(b.refreshers, b.followRows(item, s, &reads))
+	if item.From != "" { // the rows and their positions are read again: followList
 		return
 	}
 	if item.State == "" {
@@ -309,63 +334,4 @@ func (b *builder) switchList(item config.Item, s *switchRows, selection *gtk.Sin
 			}
 		})
 	})
-}
-
-// followRows reads the switch positions of a list from its mod again. The rows
-// themselves stay as they were when the dialog opened. A position the mod cannot
-// give now is not shown at all.
-func (b *builder) followRows(item config.Item, s *switchRows, reads *int) func() {
-	first := true
-	return func() {
-		if first { // fetched before the dialog was drawn
-			first = false
-			if item.Note != "" {
-				b.report(item.Note, 1)
-			}
-			return
-		}
-		if !slices.ContainsFunc(item.Rows, func(r config.Row) bool { return r.State != nil }) {
-			return
-		}
-		*reads++
-		n := *reads
-		go func() {
-			var rows []config.Row
-			var warning string
-			err := errNoMods
-			if b.mods != nil {
-				var raw []byte
-				raw, warning, err = b.mods.Get(item.From)
-				if err == nil {
-					rows, err = config.Rows(raw)
-				}
-			}
-			coreglib.IdleAdd(func() {
-				if b.d.done || n != *reads {
-					return
-				}
-				states := map[string]*bool{}
-				if err == nil && warning == "" {
-					for _, r := range rows {
-						states[r.Key] = r.State
-					}
-				}
-				for label, r := range s.rows {
-					if r.busy {
-						continue
-					}
-					on := states[r.key]
-					r.has = on != nil
-					r.on = on != nil && *on
-					s.update(label)
-				}
-				switch {
-				case err != nil:
-					b.report("unknown: "+err.Error(), 1)
-				case warning != "":
-					b.report("unknown: "+warning, 1)
-				}
-			})
-		}()
-	}
 }

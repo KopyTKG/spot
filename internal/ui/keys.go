@@ -148,6 +148,14 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 			b.rowActivate != nil && b.inList(focus) && backspaceGoesBack(focus) && b.rowActivate() {
 			return true
 		}
+		// F5 or Ctrl+R reads every state and every fed list again, as a menu does.
+		if keyval == gdk.KEY_F5 && state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 ||
+			(keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&(gdk.ControlMask|gdk.AltMask) == gdk.ControlMask {
+			if len(b.refreshers) > 0 {
+				b.refreshAll()
+				return true
+			}
+		}
 		switch keyval {
 		case gdk.KEY_Escape:
 			end(result{})

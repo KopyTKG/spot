@@ -199,6 +199,10 @@
           "description": "A parser mod for what run prints.",
           "type": "string"
         },
+        "refresh": {
+          "description": "from, run: fetch the rows again every so many ms while the page is shown (at least 500). The selected row stays.",
+          "type": "integer"
+        },
         "run": {
           "description": "A command whose output gives rows (through parse, when set).",
           "type": "string"
