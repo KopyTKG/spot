@@ -351,6 +351,13 @@
           "description": "collapsible list: what splits group from row. Default tab.",
           "type": "string"
         },
+        "headers": {
+          "description": "list: rows are A<tab>B<tab>…, shown as aligned cells under these headers. A click on a header sorts by it. The value is the first column.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "height": {
           "description": "list, text: minimum height in pixels.",
           "type": "integer"

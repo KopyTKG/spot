@@ -63,7 +63,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			b.errLabel.SetVisible(true)
 		}
 	case item.From != "" || item.Parse != "":
-		sw = modRows(item.Rows)
+		sw = modRows(item.Rows, len(item.Headers) > 0)
 		opts = sw.labels
 		if item.Note != "" && item.From == "" {
 			b.errLabel.SetText(item.Note)
@@ -135,7 +135,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	}
 	// With details a row is "NAME<TAB>DETAIL": the name is what it is.
 	nameOf := func(line string) string {
-		if item.Details {
+		if item.Details || len(item.Headers) > 0 { // the first column
 			line, _, _ = strings.Cut(line, "\t")
 		}
 		return line
@@ -143,6 +143,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	if ck != nil && apps == nil {
 		ck.name = nameOf
 	}
+	var tbl *table                      // columns: made with the list view, below
 	var rowTarget func() (target, bool) // the selected row, for its actions
 	var rowItems []*gtk.ListItem
 	factory := gtk.NewSignalListItemFactory()
@@ -212,7 +213,11 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		lbl.SetEllipsize(pango.EllipsizeEnd)
 		lbl.SetHExpand(true)
 		if sw != nil {
-			li.SetChild(newSwitchRow(lbl))
+			box := newSwitchRow(lbl)
+			if tbl != nil { // the switch comes after the cells
+				box.Append(tbl.cells(lbl))
+			}
+			li.SetChild(box)
 			return
 		}
 		if ck != nil {
@@ -220,6 +225,16 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			box.AddCSSClass("spot-check-row")
 			box.Append(ck.box(li))
 			box.Append(lbl)
+			if tbl != nil {
+				box.Append(tbl.cells(lbl))
+			}
+			li.SetChild(box)
+			return
+		}
+		if tbl != nil {
+			box := gtk.NewBox(gtk.OrientationHorizontal, 0)
+			box.Append(lbl)
+			box.Append(tbl.cells(lbl))
 			li.SetChild(box)
 			return
 		}
@@ -229,6 +244,13 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		li, ok := obj.Cast().(*gtk.ListItem)
 		if !ok {
 			return
+		}
+		if tbl != nil {
+			defer func() { // whatever kind of row it is, its cells
+				if text, ok := rowText(li); ok {
+					tbl.fill(li.Child(), text)
+				}
+			}()
 		}
 		if appRows {
 			box, ok := li.Child().(*gtk.Box)
@@ -356,6 +378,10 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 
 	lv := gtk.NewListView(selModel, &factory.ListItemFactory)
 	lv.AddCSSClass("spot-list")
+	if len(item.Headers) > 0 {
+		tbl = newTable(d, item.Headers, lv)
+		lv.AddCSSClass("spot-table")
+	}
 	lv.SetSingleClickActivate(clickActs) // a click on a group header folds it, on a switch flips it
 	b.listView = lv
 
@@ -482,7 +508,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				}
 			}
 		case ranked:
-			model.Splice(0, model.NItems(), match.RankSmart(opts, query))
+			model.Splice(0, model.NItems(), match.RankSmart(tbl.order(opts), query))
 		}
 		filt.Changed(gtk.FilterChangeDifferent)
 		if gs == nil && selection != nil && filterModel.NItems() > 0 {
@@ -523,10 +549,19 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		})
 	}
 	if item.HideEmpty { // a bare search bar until there is something to list
-		scrolled.SetVisible(filterModel.NItems() > 0) // the model the list shows, after filtering
-		d.hook(filterModel, filterModel.ConnectItemsChanged(func(_, _, _ uint) { scrolled.SetVisible(filterModel.NItems() > 0) }))
+		shown := func() {
+			scrolled.SetVisible(filterModel.NItems() > 0) // the model the list shows, after filtering
+			if tbl != nil {
+				tbl.header.SetVisible(scrolled.Visible())
+			}
+		}
+		shown()
+		d.hook(filterModel, filterModel.ConnectItemsChanged(func(_, _, _ uint) { shown() }))
 	}
 	row.Append(search)
+	if tbl != nil {
+		row.Append(tbl.header)
+	}
 	row.Append(scrolled)
 	if ck != nil {
 		row.Append(ck.summary)
@@ -700,6 +735,22 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		}
 	}
 
+	ls := listState{
+		item: item, sw: sw, ck: ck, tbl: tbl, nameOf: nameOf, selectedOf: selectedOf,
+		model: model, filterModel: filterModel, selection: selection, multiSel: multiSel, lv: lv,
+		opts: &opts, gs: &gs, entries: &entries, collapsed: collapsed, query: &query, ranked: ranked,
+	}
+	if tbl != nil {
+		tbl.measure(opts)
+		tbl.resort = func() { b.reshow(ls, nil) }
+		b.sortBy = func(col int) bool {
+			if col >= len(tbl.names) {
+				return false
+			}
+			tbl.sortBy(col)
+			return true
+		}
+	}
 	if rowsFollowed(item) && apps == nil {
 		said := item.Note // the failed reading this list put under the dialog
 		stale := b.followList(item, func(lines []string, rows []config.Row, note string) {
@@ -715,11 +766,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				}
 				said = ""
 			}
-			b.newRows(listState{
-				item: item, sw: sw, ck: ck, nameOf: nameOf, selectedOf: selectedOf,
-				model: model, filterModel: filterModel, selection: selection, multiSel: multiSel, lv: lv,
-				opts: &opts, gs: &gs, entries: &entries, collapsed: collapsed, query: query, ranked: ranked,
-			}, lines, rows)
+			b.newRows(ls, lines, rows)
 		})
 		if sw != nil {
 			sw.stale = stale
@@ -737,6 +784,7 @@ type listState struct {
 	item        config.Item
 	sw          *switchRows
 	ck          *checks
+	tbl         *table // columns: their widths and order
 	nameOf      func(string) string
 	selectedOf  func(*coreglib.Object) string
 	model       *gtk.StringList
@@ -749,7 +797,7 @@ type listState struct {
 	gs        **match.GroupSet
 	entries   *[]match.GroupEntry
 	collapsed map[string]bool
-	query     string
+	query     *string
 	ranked    bool
 }
 
@@ -757,6 +805,24 @@ type listState struct {
 // a mod or a parser). The selected row, the picked rows of a multi list, ticks,
 // folded groups and the search stay, found again by the row's key or name.
 func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
+	item := l.item
+	b.reshow(l, func() {
+		switch {
+		case l.sw != nil && item.Run != "" && item.Parse == "": // switches = true: lines
+			l.sw.replace(parseSwitchRows(&item, lines), item.State != "")
+			*l.opts = l.sw.labels
+		case l.sw != nil:
+			l.sw.replace(modRows(rows, len(item.Headers) > 0), false)
+			*l.opts = l.sw.labels
+		default:
+			*l.opts = lines
+		}
+	})
+}
+
+// reshow draws the rows of a list again: after set has put new ones in place,
+// or (set nil) in another order. What is selected, picked and ticked stays.
+func (b *builder) reshow(l listState, set func()) {
 	item := l.item
 	// What is selected and picked, by what tells a row apart.
 	keyOf := func(text string) string {
@@ -793,17 +859,11 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 		}
 	}
 
-	switch {
-	case l.sw != nil && item.Run != "" && item.Parse == "": // switches = true: lines
-		l.sw.replace(parseSwitchRows(&item, lines), item.State != "")
-		*l.opts = l.sw.labels
-	case l.sw != nil:
-		l.sw.replace(modRows(rows), false)
-		*l.opts = l.sw.labels
-	default:
-		*l.opts = lines
+	if set != nil {
+		set()
 	}
 	opts := *l.opts
+	query := *l.query
 	var shown []string
 	switch {
 	case *l.gs != nil:
@@ -813,14 +873,17 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 				l.collapsed[g] = item.CollapsedByDefault()
 			}
 		}
-		*l.entries = (*l.gs).Flatten(l.collapsed, l.query, item.Match)
+		*l.entries = (*l.gs).Flatten(l.collapsed, query, item.Match)
 		shown = match.EntryTexts(*l.entries)
-	case l.ranked && l.query != "":
-		shown = match.RankSmart(opts, l.query)
+	case l.ranked && query != "":
+		shown = match.RankSmart(l.tbl.order(opts), query)
 	default:
-		shown = opts
+		shown = l.tbl.order(opts)
 	}
-	if l.ck != nil {
+	if set != nil && l.tbl != nil {
+		l.tbl.measure(opts)
+	}
+	if l.ck != nil && set != nil {
 		present := map[string]bool{}
 		for _, o := range opts {
 			present[l.nameOf(o)] = true
@@ -856,6 +919,9 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 		}
 		if int(l.selection.Selected()) != at {
 			l.selection.SetSelected(uint(at))
+		}
+		if set == nil { // sorted: the row stays in sight
+			l.lv.ScrollTo(uint(at), gtk.ListScrollNone, nil)
 		}
 	}
 	if picked != nil {

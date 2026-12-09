@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -66,6 +67,16 @@ func (it *Item) validateLive() error {
 	}
 	if it.Details && (it.Type != "list" || it.Switches || it.Collapsible || it.From != "" || it.Parse != "") {
 		return fail("details applies to a plain list (not switches, collapsible, from or parse)")
+	}
+	if len(it.Headers) > 0 {
+		switch {
+		case it.Type != "list" || it.Details || it.Collapsible:
+			return fail("headers applies to a list (not details or collapsible)")
+		case len(it.Headers) > 12:
+			return fail("headers: at most 12")
+		case slices.Contains(it.Headers, ""):
+			return fail("headers: a column needs a name")
+		}
 	}
 	if it.Switches && (it.Type != "list" || it.Multi || it.Collapsible) {
 		return fail("switches only applies to a plain list (not multi or collapsible)")

@@ -93,6 +93,7 @@ type Item struct {
 	Check        bool     // list, apps with sources: tick several rows; ticks stay while searching
 	Match        string   // list: "contains" (default) | "smart" (see smartScore)
 	Details      bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
+	Headers      []string // list: rows are "A<TAB>B<TAB>…", shown as cells under these headers; the value is the first
 	File         string   // image: the picture to show (or state: a command naming it)
 	Preview      string   `spot:"command"`       // list, apps: a command run for the selected row, shown beside
 	PreviewType  string   `toml:"preview_type"`  // "text" (default) | "image"

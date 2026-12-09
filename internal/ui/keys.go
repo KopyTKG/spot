@@ -148,6 +148,12 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 			b.rowActivate != nil && b.inList(focus) && backspaceGoesBack(focus) && b.rowActivate() {
 			return true
 		}
+		// Alt+1 to Alt+9 sort a list with headers by that column.
+		if state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == gdk.AltMask && keyval >= gdk.KEY_1 && keyval <= gdk.KEY_9 {
+			if b.sortBy != nil && b.sortBy(int(keyval-gdk.KEY_1)) {
+				return true
+			}
+		}
 		// F5 or Ctrl+R reads every state and every fed list again, as a menu does.
 		if keyval == gdk.KEY_F5 && state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 ||
 			(keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&(gdk.ControlMask|gdk.AltMask) == gdk.ControlMask {

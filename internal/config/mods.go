@@ -43,10 +43,11 @@ type ModUpdate struct {
 // Row is one row of a mod's value or a parser's output.
 type Row struct {
 	Label, Key string
-	Group      string // a menu: which pick on the page before it belongs to
-	Icon       string // a name from the icon theme, never a file
-	State      *bool  // a switch row
-	Heading    bool   // a menu: the title of a section, nothing to pick
+	Group      string   // a menu: which pick on the page before it belongs to
+	Icon       string   // a name from the icon theme, never a file
+	State      *bool    // a switch row
+	Heading    bool     // a menu: the title of a section, nothing to pick
+	Cells      []string // a list with headers: the row's cells (its label when it has none)
 }
 
 // themeIcon is a name an icon theme can hold. A path is not one: a mod's rows
@@ -241,11 +242,29 @@ func Rows(raw json.RawMessage) ([]Row, error) {
 		case string:
 			r = Row{Label: x, Key: x}
 		case map[string]any:
+			var cells []string
+			if cs, ok := x["cells"].([]any); ok {
+				for _, c := range cs {
+					s, ok := c.(string)
+					if !ok {
+						if f, isNum := c.(float64); isNum {
+							s, ok = FormatNumber(f), true
+						}
+					}
+					if !ok {
+						return nil, fmt.Errorf("row %d: cells are texts or numbers", i+1)
+					}
+					cells = append(cells, shown(s))
+				}
+			}
 			label, ok := x["label"].(string)
+			if !ok && len(cells) > 0 {
+				label, ok = strings.Join(cells, "  "), true
+			}
 			if !ok {
 				return nil, fmt.Errorf("row %d has no label", i+1)
 			}
-			r = Row{Label: label, Key: label}
+			r = Row{Label: label, Key: label, Cells: cells}
 			if k, ok := x["key"].(string); ok && k != "" {
 				r.Key = k
 			}
