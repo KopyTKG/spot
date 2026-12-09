@@ -168,7 +168,7 @@ func TestAListFollowsItsMod(t *testing.T) {
 	d.release()
 	select {
 	case <-m.stopped:
-	default:
+	case <-time.After(2 * time.Second):
 		t.Error("the watch did not end with the dialog")
 	}
 }
@@ -192,5 +192,78 @@ func TestMenuPageRefresh(t *testing.T) {
 	settle(1200 * time.Millisecond)
 	if _, got, _ := m.state(); strings.Join(got, " | ") != "new | a | b | c" {
 		t.Errorf("a page without refresh was fetched again: %v", got)
+	}
+}
+
+// Switch rows of a command whose positions state says keep them when the rows
+// are read again, whatever ends first.
+func TestSwitchRowsReadAgainKeepTheirState(t *testing.T) {
+	rows := filepath.Join(t.TempDir(), "rows")
+	put(t, rows, "ssh\tsshd\ncups\tcups\n")
+	d, _ := jobDialog(t, "[[items]]\ntype='list'\nid='l'\nswitches=true\nrun='sleep 0.2; cat "+rows+"'\nstate='printf \"sshd\\ton\\ncups\\toff\\n\"'\n", nil)
+	realize(t, d)
+	on := func() int { return len(allByClass(d.root, "spot-on")) }
+	waitFor(t, "ssh on", func() bool { return on() == 1 })
+	put(t, rows, "ssh\tsshd\ncups\tcups\nnfs\tnfs\n")
+	d.onKey(gdk.KEY_F5, 0, nil)
+	waitFor(t, "nfs", func() bool { lines, _, _ := listLines(t, d); return len(lines) == 3 })
+	settleLoop()
+	if on() != 1 {
+		t.Errorf("%d rows on after reading again", on())
+	}
+}
+
+// In a collapsible list the selected row stays in its own group.
+func TestCollapsibleReadAgainKeepsTheGroup(t *testing.T) {
+	rows := filepath.Join(t.TempDir(), "rows")
+	put(t, rows, "eth0\tup\nwlan0\tup\n")
+	d, _ := jobDialog(t, "[[items]]\ntype='list'\nid='l'\ncollapsible=true\ncollapsed=false\nrun='cat "+rows+"'\n[submit]\nstdout='{l}'\n", nil)
+	lines, sel, _ := listLines(t, d)
+	if len(lines) != 4 || strings.TrimSpace(lines[3]) != "up" {
+		t.Fatalf("%q", lines)
+	}
+	sel.SetSelected(3) // wlan0's up
+	put(t, rows, "eth0\tup\neth0\tdown\nwlan0\tup\n")
+	d.onKey(gdk.KEY_F5, 0, nil)
+	waitFor(t, "down", func() bool { l, _, _ := listLines(t, d); return len(l) == 5 })
+	lines, sel, _ = listLines(t, d)
+	if want := len(lines) - 1; int(sel.Selected()) != want {
+		t.Errorf("selected %d of %q, not wlan0's up", sel.Selected(), lines)
+	}
+}
+
+// What could not be had when the dialog opened goes when a reading works.
+func TestAnOpeningFailureGoes(t *testing.T) {
+	rows := filepath.Join(t.TempDir(), "rows")
+	d, _ := jobDialog(t, "[[items]]\ntype='list'\nid='l'\nrun='cat "+rows+" || { echo not-yet >&2; exit 1; }'\n", nil)
+	realize(t, d)
+	waitFor(t, "why", func() bool { return strings.Contains(errorShown(d), "not-yet") })
+	put(t, rows, "alpha\n")
+	d.onKey(gdk.KEY_F5, 0, nil)
+	waitFor(t, "rows and no words", func() bool { l, _, _ := listLines(t, d); return len(l) == 1 && errorShown(d) == "" })
+}
+
+// A menu page being fetched again keeps its rows to search, and a ticked row
+// that went is no longer ticked.
+func TestMenuFetchedAgainCanBeSearched(t *testing.T) {
+	rows := filepath.Join(t.TempDir(), "rows")
+	put(t, rows, "a\nb\nc\n")
+	m := openFed(t, "[page.main]\nrun='sleep \"$(cat "+rows+".wait 2>/dev/null || echo 0)\"; cat "+rows+"'\ncheck=true\nexec='true'\n", nil, "")
+	m.waitRows("a | b | c")
+	m.press(gdk.KEY_Down, gdk.KEY_Tab) // b ticked
+	if m.ticked() == "" || m.ticked() == "(hidden)" {
+		t.Fatalf("not ticked: %q", m.ticked())
+	}
+	put(t, rows+".wait", "1")
+	put(t, rows, "a\nc\n")
+	m.press(gdk.KEY_F5)
+	m.search("c")
+	if _, got, _ := m.state(); strings.Join(got, " | ") != "c" {
+		t.Errorf("while fetched again: %v", got)
+	}
+	m.search("")
+	m.waitRows("a | c")
+	if got := m.ticked(); strings.Contains(got, "b") {
+		t.Errorf("b went but is ticked: %q", got)
 	}
 }

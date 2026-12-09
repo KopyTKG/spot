@@ -581,13 +581,15 @@ again while the dialog is open:
 
 - on F5 or Ctrl+R, after an action with `stay`, and after a switch of the dialog is flipped;
 - every `refresh` ms, when the list says so;
-- with `from`, whenever the mod has a new value: nothing to set.
+- with `from`, whenever the mod has a new value: nothing to set. (Only in a dialog the daemon
+  shows; one that runs in its own process, as with `--oneshot`, reads it on the others.)
 
 What you were doing stays: the selected row stays selected wherever it moves (found by its key,
 else its name); so do the picked rows of a `multi` list, ticks, folded groups and what is typed in
 the search. A row that went away takes its tick with it. Only the rows that changed are drawn
 again, so the list keeps its scroll. A reading that fails is said under the dialog and the rows
-shown stay; the next one that works takes the words away. One reading runs at a time.
+shown stay; the next one that works takes the words away. One reading runs at a time, and
+`refresh` skips a turn while the last one is still running or the dialog is busy.
 
 ```toml
 [[items]]
@@ -1235,8 +1237,8 @@ them in double quotes. A key starting with `-` is refused unless the page allows
 Rows are fetched when the page is first opened and kept while the menu is open: once, or once per
 pick and per query (below). While they are on the way the page is empty. If they cannot be had, the page says why and its written entries still work, and they are not kept:
 the page asks again when it is opened again. F5 or Ctrl+R fetches the page shown again, not while
-any are still on the way (the rows shown stay until the new ones come, unless you search meanwhile,
-and the selected row stays by its key); `refresh` does so every so many ms. The search covers
+any are still on the way (the rows shown stay, and can be searched, until the new ones come; the selected row stays by
+its key, and a ticked row that went is no longer ticked); `refresh` does so every so many ms. The search covers
 a fed page's rows only while you are on it.
 
 **The pick before.** A page reached through `then` gets the row picked there: in `$SPOT_PICKED` (its

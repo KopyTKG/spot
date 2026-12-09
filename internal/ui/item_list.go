@@ -701,8 +701,8 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	}
 
 	if rowsFollowed(item) && apps == nil {
-		said := "" // the failed reading this list put under the dialog
-		b.followList(item, func(lines []string, rows []config.Row, note string) {
+		said := item.Note // the failed reading this list put under the dialog
+		stale := b.followList(item, func(lines []string, rows []config.Row, note string) {
 			if note != "" { // the rows shown stay
 				said = note
 				b.report(note, 1)
@@ -721,6 +721,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				opts: &opts, gs: &gs, entries: &entries, collapsed: collapsed, query: query, ranked: ranked,
 			}, lines, rows)
 		})
+		if sw != nil {
+			sw.stale = stale
+		}
 	}
 
 	input = search
@@ -762,7 +765,7 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 		}
 		return l.nameOf(text)
 	}
-	selKey, selHeader, selPos := "", false, -1
+	selKey, selGroup, selHeader, selPos := "", "", false, -1
 	if l.selection != nil {
 		if obj := l.selection.SelectedItem(); obj != nil {
 			selPos = int(l.selection.Selected())
@@ -770,7 +773,7 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 			case *l.gs != nil:
 				if selPos < len(*l.entries) {
 					e := (*l.entries)[selPos]
-					selHeader, selKey = e.Header, e.Value
+					selHeader, selKey, selGroup = e.Header, e.Value, e.Group
 					if e.Header {
 						selKey = e.Group
 					}
@@ -792,10 +795,10 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 
 	switch {
 	case l.sw != nil && item.Run != "" && item.Parse == "": // switches = true: lines
-		l.sw.replace(parseSwitchRows(&item, lines))
+		l.sw.replace(parseSwitchRows(&item, lines), item.State != "")
 		*l.opts = l.sw.labels
 	case l.sw != nil:
-		l.sw.replace(modRows(rows))
+		l.sw.replace(modRows(rows), false)
 		*l.opts = l.sw.labels
 	default:
 		*l.opts = lines
@@ -835,7 +838,7 @@ func (b *builder) newRows(l listState, lines []string, rows []config.Row) {
 		at := -1
 		if *l.gs != nil {
 			for i, e := range *l.entries {
-				if e.Header == selHeader && (e.Header && e.Group == selKey || !e.Header && e.Value == selKey) {
+				if e.Header == selHeader && (e.Header && e.Group == selKey || !e.Header && e.Value == selKey && e.Group == selGroup) {
 					at = i
 					break
 				}

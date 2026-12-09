@@ -27,6 +27,7 @@ type switchRows struct {
 	rows   map[string]*switchRow
 	shown  map[string]shownRow // the rows on screen, by label
 	undo   map[uintptr]func()  // disconnects the switch of each row widget
+	stale  func()              // drops a reading of the rows under way (followList)
 }
 
 type shownRow struct {
@@ -202,12 +203,17 @@ func (s *switchRows) update(label string) {
 }
 
 // replace takes the rows of a new reading. A row whose switch is being flipped
-// keeps its own, so that the flip in flight is not undone under it; the rows on
-// screen show the rest at once.
-func (s *switchRows) replace(n *switchRows) {
+// keeps its own, so that the flip in flight is not undone under it. With
+// keepStates (the list has state, which says the positions) a row the reading
+// gives no position keeps the one it had. The rows on screen show it at once.
+func (s *switchRows) replace(n *switchRows, keepStates bool) {
 	for label, r := range s.rows {
-		if r.busy && n.rows[label] != nil {
+		switch nr := n.rows[label]; {
+		case nr == nil:
+		case r.busy:
 			n.rows[label] = r
+		case keepStates && !nr.has && nr.key == r.key:
+			nr.has, nr.on = r.has, r.on
 		}
 	}
 	s.icons, s.labels, s.rows = n.icons, n.labels, n.rows
@@ -248,9 +254,15 @@ func (b *builder) switchList(item config.Item, s *switchRows, selection *gtk.Sin
 		}
 		r.busy = true
 		reads++ // a state read from before this flip is out of date
+		if s.stale != nil {
+			s.stale() // and so is a reading of the rows
+		}
 		s.update(label)
 		done := func(stdout, stderr string, status int) {
 			r.busy = false
+			if s.stale != nil {
+				s.stale()
+			}
 			b.report(stderr, status)
 			if status != 0 {
 				r.on = !r.on // it did not happen: say so

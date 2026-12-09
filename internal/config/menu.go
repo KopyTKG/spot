@@ -443,8 +443,8 @@ func (c *Config) checkDynamic(name string, p *Page) error {
 	case p.Refresh != 0 && (p.Ask != "" || p.Live):
 		// A mod's request may ask for a password; a live page's rows are its query's.
 		return fail("refresh goes with from or run, not ask or live")
-	case p.Refresh < 0 || p.Refresh != 0 && p.Refresh < MinRefresh:
-		return fail("refresh is in ms, at least %d", MinRefresh)
+	case p.Refresh < 0 || p.Refresh != 0 && (p.Refresh < MinRefresh || p.Refresh > MaxRefresh):
+		return fail("refresh is in ms, from %d to %d", MinRefresh, MaxRefresh)
 	case p.Timeout != 0 && p.From != "":
 		return fail("timeout goes with run or ask")
 	case p.Ask != "" && p.Timeout > 5000:

@@ -20,14 +20,17 @@ func rowsFollowed(item config.Item) bool {
 // followList reads the rows of a list again while the dialog is open: when
 // every state is (F5, an action that stays, a switch), every refresh ms, and,
 // for a mod's value, as the mod gives a new one. apply gets each reading; a
-// reading that a later one has overtaken is dropped.
-func (b *builder) followList(item config.Item, apply func(lines []string, rows []config.Row, note string)) {
+// reading that a later one has overtaken is dropped. stale drops the reading
+// under way: what it says may be from before a switch of the list was flipped.
+func (b *builder) followList(item config.Item, apply func(lines []string, rows []config.Row, note string)) (stale func()) {
+	ctx, cancel := context.WithCancel(context.Background()) // a command still running when the dialog ends is stopped
+	b.d.hooks = append(b.d.hooks, cancel)
 	reads := 0
 	reading, again := false, false
-	var read func()
-	read = func() {
-		if reading { // one at a time; the one asked meanwhile comes after
-			again = true
+	var read func(queue bool)
+	read = func(queue bool) {
+		if reading { // one at a time; one asked for meanwhile comes after
+			again = again || queue
 			return
 		}
 		reading = true
@@ -35,7 +38,7 @@ func (b *builder) followList(item config.Item, apply func(lines []string, rows [
 		n := reads
 		check, env, dir, mods := b.cfg.Check, b.env, b.dir, b.mods
 		go func() {
-			lines, rows, note := scheduler.FetchRows(context.Background(), check, item, env, dir, mods)
+			lines, rows, note := scheduler.FetchRows(ctx, check, item, env, dir, mods)
 			coreglib.IdleAdd(func() {
 				reading = false
 				if b.d.done {
@@ -46,10 +49,16 @@ func (b *builder) followList(item config.Item, apply func(lines []string, rows [
 				}
 				if again {
 					again = false
-					read()
+					read(true)
 				}
 			})
 		}()
+	}
+	stale = func() {
+		reads++
+		if reading {
+			again = true
+		}
 	}
 	first := true
 	b.refreshers = append(b.refreshers, func() {
@@ -60,7 +69,7 @@ func (b *builder) followList(item config.Item, apply func(lines []string, rows [
 			}
 			return
 		}
-		read()
+		read(true)
 	})
 	if item.Refresh > 0 {
 		var timer coreglib.SourceHandle
@@ -69,7 +78,9 @@ func (b *builder) followList(item config.Item, apply func(lines []string, rows [
 				timer = 0
 				return false
 			}
-			read()
+			if !b.d.busy { // not while a submit or a call runs; a slow command is not queued up
+				read(false)
+			}
 			return true
 		})
 		b.d.hooks = append(b.d.hooks, func() {
@@ -81,19 +92,19 @@ func (b *builder) followList(item config.Item, apply func(lines []string, rows [
 	}
 	w, ok := b.mods.(config.ModWatcher)
 	if !ok || item.From == "" {
-		return
+		return stale
 	}
-	updates, stop, err := w.Watch(item.From)
-	if err != nil { // refresh and F5 still read it
-		log.Printf("item %q: not following %s: %v", item.ID, item.From, err)
-		return
-	}
+	// Watching and its end wait on the mod (a call it is making, its start):
+	// never on the drawing thread.
 	quit := make(chan struct{})
-	b.d.hooks = append(b.d.hooks, func() {
-		close(quit)
-		stop()
-	})
+	b.d.hooks = append(b.d.hooks, func() { close(quit) })
 	go func() {
+		updates, stop, err := w.Watch(item.From)
+		if err != nil { // refresh and F5 still read it
+			log.Printf("item %q: not following %s: %v", item.ID, item.From, err)
+			return
+		}
+		defer stop()
 		for {
 			select {
 			case <-quit:
@@ -122,6 +133,7 @@ func (b *builder) followList(item config.Item, apply func(lines []string, rows [
 			}
 		}
 	}()
+	return stale
 }
 
 // spliceDiff makes the model show want, changing only the rows between what
