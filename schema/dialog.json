@@ -458,6 +458,10 @@
           "description": "list, apps: text the search box starts with.",
           "type": "string"
         },
+        "refresh": {
+          "description": "list with run, from or parse: read the rows again every so many ms while the dialog is open (at least 500). The selected row, ticks and the search are kept.",
+          "type": "integer"
+        },
         "required": {
           "description": "The value must not be empty.",
           "type": "boolean"
@@ -634,6 +638,10 @@
         "parse": {
           "description": "A parser mod for what run prints.",
           "type": "string"
+        },
+        "refresh": {
+          "description": "from, run: fetch the rows again every so many ms while the page is shown (at least 500). The selected row stays.",
+          "type": "integer"
         },
         "run": {
           "description": "A command whose output gives rows (through parse, when set).",

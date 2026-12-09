@@ -197,6 +197,10 @@
           "description": "list, apps: text the search box starts with.",
           "type": "string"
         },
+        "refresh": {
+          "description": "list with run, from or parse: read the rows again every so many ms while the dialog is open (at least 500). The selected row, ticks and the search are kept.",
+          "type": "integer"
+        },
         "required": {
           "description": "The value must not be empty.",
           "type": "boolean"

@@ -100,6 +100,7 @@ type Item struct {
 	Separator    *string  // list (multi): joins the selected options (default newline)
 	Query        string   // list, apps: text the search box starts with (SPOT_QUERY overrides it)
 	HideEmpty    bool     `toml:"hide_empty"` // list, apps: the results list is hidden while it has no rows (a bare search bar)
+	Refresh      int      // list with run, from or parse: ms between readings of its rows while open (0: only on F5, after an action)
 	Collapsible  bool     // list: options are "GROUP<TAB>ROW"; groups fold and unfold (see package match)
 	Collapsed    *bool    // list (collapsible): groups start folded (default true)
 	GroupSep     *string  `toml:"group_separator"` // list (collapsible): what splits group from row (default tab)

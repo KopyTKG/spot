@@ -27,6 +27,19 @@ type ModSource interface {
 	Parse(parser string, input []byte) (json.RawMessage, error)
 }
 
+// ModWatcher is a ModSource that also tells of a value as it changes: a list
+// fed by it follows. updates gives the value now, then each new one, until stop.
+type ModWatcher interface {
+	Watch(full string) (updates <-chan ModUpdate, stop func(), err error)
+}
+
+// ModUpdate is one reading of a watched value: Warning says it is an old one,
+// Err that there is none.
+type ModUpdate struct {
+	Result       json.RawMessage
+	Warning, Err string
+}
+
 // Row is one row of a mod's value or a parser's output.
 type Row struct {
 	Label, Key string
