@@ -3,6 +3,21 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.17.0 — 2026-12-09
+
+Lists that update while open, and tables ([#26](https://github.com/KopyTKG/spot/issues/26)).
+
+- A list fed by `run` (with or without `parse`) or a mod's value (`from`) is read again while the dialog is open: on
+  F5 or Ctrl+R (new in dialogs), after an action with `stay`, after a switch is flipped, and every `refresh` ms. A
+  list with `from` follows its value: a new one the mod gives is shown at once. The selected row, picked rows, ticks,
+  folded groups, the search and the scroll stay; a reading that fails is said and the rows shown stay.
+- A menu page fed by `from` or `run` takes `refresh` too. Fetching a page again (F5 or `refresh`) keeps the selected
+  row by its key, keeps the rows shown and searchable until the new ones come, and unticks rows that went.
+- `headers = ["Port", "Proto", "Process"]` turns a list into a table: rows split at their tabs into aligned cells under
+  a header. Click a header or press Alt+1 to Alt+9 to sort by it (numbers and sizes by their value); columns of numbers
+  align right; a wide table scrolls sideways. A mod's rows give their columns as `cells`.
+- Ticks of a list are kept by the row's name, so a detail that changes keeps its tick.
+
 ## 0.16.3 — 2026-12-08
 
 - The root password popup can be styled: `/etc/spot/askpass.css`, used only when it is root's alone. Your own

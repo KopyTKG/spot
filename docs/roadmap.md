@@ -169,6 +169,7 @@ Not tied to a release above:
 | 0.16.1 | Restarting a service that is part of `graphical-session.target` (Waybar) is no longer refused as touching spot's own |
 | 0.16.2 | A unit's program named without a folder (Waybar's `kill`) is checked where systemd may find it, not refused |
 | 0.16.3 | The root password popup takes a theme from `/etc/spot/askpass.css`, root's alone; never from yours |
+| 0.17.0 | Lists and menu pages that update while open (`refresh`, F5, a mod's value followed); tables with `headers` ([#26](https://github.com/KopyTKG/spot/issues/26)) |
 
 ## Not planned
 
