@@ -37,12 +37,13 @@ func (j *Job) Follows(dialog bool) {
 
 // presenter is the window as the scheduler sees it.
 type presenter interface {
-	Present(j *Job) // show j's dialog (building it) and map the window if needed
-	Suspend(j *Job) // j goes under a --sub dialog: keep its state, stop showing it
-	Resume(j *Job)  // j is back on top
-	Retire(j *Job)  // j is done: stop it accepting input; the window keeps showing it until replaced
-	Conceal()       // hide the content, keep the surface
-	Unmap()         // release the surface
+	Present(j *Job)   // show j's dialog (building it) and map the window if needed
+	Suspend(j *Job)   // j goes under a --sub dialog: keep its state, stop showing it
+	Resume(j *Job)    // j is back on top
+	Retire(j *Job)    // j is done: stop it accepting input; the window keeps showing it until replaced
+	Busy(j *Job) bool // j runs something that would go on without it (submit.exec, a mod call)
+	Conceal()         // hide the content, keep the surface
+	Unmap()           // release the surface
 }
 
 // timers schedules the grace periods.
@@ -84,10 +85,14 @@ func (j *Job) Layer() string {
 
 // Enqueue takes a new request.
 func (s *Scheduler) Enqueue(j *Job) {
-	if s.toggled(j) {
+	if s.toggled(j) || s.again(j) {
 		return
 	}
-	if len(s.queue)+len(s.stack) >= maxWaiting {
+	waiting := len(s.queue) + len(s.stack)
+	if s.Cur != nil && j.replaces() {
+		waiting = len(s.queue) // the stack goes
+	}
+	if waiting >= maxWaiting {
 		j.finished = true
 		j.Reply <- protocol.Response{Code: protocol.ExitError, Stderr: "spot: too many dialogs are already waiting\n", Fault: true, Version: protocol.Version}
 		return
@@ -96,6 +101,8 @@ func (s *Scheduler) Enqueue(j *Job) {
 	switch {
 	case s.Cur == nil:
 		s.show(j)
+	case j.replaces() && !s.P.Busy(s.Cur):
+		s.replace(j)
 	case j.req.Sub:
 		s.P.Suspend(s.Cur)
 		s.stack = append(s.stack, s.Cur)
@@ -104,6 +111,38 @@ func (s *Scheduler) Enqueue(j *Job) {
 	default:
 		s.queue = append(s.queue, j)
 	}
+}
+
+// replaces reports whether j takes the place of what is on screen (#74). A
+// --sub request covers it instead.
+func (j *Job) replaces() bool {
+	return !j.req.Sub && (j.req.Replace || j.Cfg != nil && j.Cfg.Replace)
+}
+
+// again answers a replacing request for the config on screen (a held-down
+// key) as cancelled: it would only build the same dialog anew, losing what was
+// typed. With toggle the request closes it instead (toggled, first).
+func (s *Scheduler) again(j *Job) bool {
+	if s.Cur == nil || !j.replaces() || s.Cur.req.Config != j.req.Config || s.Cur.req.Page != j.req.Page {
+		return false
+	}
+	j.finished = true
+	j.Reply <- protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version}
+	return true
+}
+
+// replace cancels the dialog on screen and the ones it covers, and shows j in
+// the window they leave, which stays mapped. Waiting requests keep waiting;
+// j goes before them. A toggle asked again closes instead (toggled, first).
+func (s *Scheduler) replace(j *Job) {
+	cancelled := protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version}
+	covered, cur := s.stack, s.Cur
+	s.stack = nil
+	s.queue = append([]*Job{j}, s.queue...)
+	for _, c := range covered {
+		s.Complete(c, cancelled)
+	}
+	s.Complete(cur, cancelled) // and with nothing under it, the first waiting: j
 }
 
 // toggled handles a request for a config with toggle = true that is already
@@ -130,6 +169,18 @@ func (s *Scheduler) toggled(j *Job) bool {
 		j.finished = true
 		j.Reply <- cancelled
 		s.Complete(s.Cur, cancelled) // and with it what it was opened from
+		return true
+	case slices.ContainsFunc(s.stack, same):
+		// Covered by a --sub dialog: it closes with what is on top of it.
+		j.finished = true
+		j.Reply <- cancelled
+		at := slices.IndexFunc(s.stack, same)
+		covered := s.stack[at:]
+		s.stack = s.stack[:at]
+		for _, c := range covered {
+			s.Complete(c, cancelled)
+		}
+		s.Complete(s.Cur, cancelled)
 		return true
 	case slices.ContainsFunc(s.queue, same):
 		j.finished = true

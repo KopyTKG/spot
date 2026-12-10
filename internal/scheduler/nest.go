@@ -38,7 +38,7 @@ func ChildRequest(parent *Job, name string) protocol.Request {
 	req := parent.req
 	req.Config = OpenedPath(parent.Config, name, parent.Env)
 	req.Page, req.Stdin = "", ""
-	req.Chain, req.Last, req.Sub, req.Back = false, false, false, true
+	req.Chain, req.Last, req.Sub, req.Replace, req.Back = false, false, false, false, true
 	// What the parent was told about its own look and values is not the child's.
 	req.Env = slices.DeleteFunc(slices.Clone(parent.Env), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
