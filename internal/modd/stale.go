@@ -1,8 +1,10 @@
 package modd
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"regexp"
@@ -45,7 +47,7 @@ func CleanStale() {
 			units = append(units, f[0])
 		}
 	}
-	for _, u := range StaleScopes(units, alive) {
+	for _, u := range StaleScopes(units, daemonAlive) {
 		_ = exec.CommandContext(ctx, "/usr/bin/systemctl", "--user", "stop", u).Run()
 	}
 }
@@ -56,4 +58,23 @@ func CleanStale() {
 func alive(pid int) bool {
 	err := syscall.Kill(pid, 0)
 	return err == nil || errors.Is(err, syscall.EPERM)
+}
+
+// daemonAlive reports whether pid is still a daemon like this one: alive, and
+// the same program. A pid that another program has taken since is not, so the
+// scopes of a daemon that is gone are stopped even then. One that cannot be
+// told (its name unreadable for another reason) is kept.
+func daemonAlive(pid int) bool {
+	if !alive(pid) {
+		return false
+	}
+	them, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/comm")
+	if err != nil {
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	me, err := os.ReadFile("/proc/self/comm")
+	if err != nil {
+		return true
+	}
+	return bytes.Equal(them, me)
 }
