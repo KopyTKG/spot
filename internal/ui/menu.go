@@ -496,7 +496,11 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 					}
 					m.live = at
 				}
-				say(f.note)
+				// Fetched again, rows that came cleanly clear nothing: what was
+				// said was cleared when asked, and what is said now came since.
+				if f.note != "" || f.prev == nil {
+					say(f.note)
+				}
 				if f.prev != nil { // fetched again: the row selected now stays so
 					sel = int(selection.Selected())
 					if grid.on {
