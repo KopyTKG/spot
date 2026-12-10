@@ -10,6 +10,14 @@
       "description": "Milliseconds the window waits for a follow-up dialog.",
       "type": "integer"
     },
+    "layer": {
+      "description": "The layer-shell layer of dialogs that name none: \"top\" (default) or \"overlay\", above fullscreen windows.",
+      "enum": [
+        "top",
+        "overlay"
+      ],
+      "type": "string"
+    },
     "log": {
       "description": "Where a daemon started by a client writes.",
       "type": "string"

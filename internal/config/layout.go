@@ -74,6 +74,12 @@ func PlacementMargins(h hAlign, v vAlign, top, bottom, left, right, ox, oy int) 
 }
 
 // ParseKeyboard normalises the layer-shell keyboard mode.
+// ValidLayer reports whether layer names a layer a dialog may be shown on:
+// top, under fullscreen windows, or overlay, above them. "" is the default.
+func ValidLayer(layer string) bool {
+	return layer == "" || layer == "top" || layer == "overlay"
+}
+
 func ParseKeyboard(mode string) string {
 	switch m := strings.ToLower(strings.TrimSpace(mode)); m {
 	case "none":

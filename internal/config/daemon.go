@@ -26,6 +26,7 @@ type DaemonConfig struct {
 	Grace  *int    `toml:"grace"`                 // ms the surface waits for a follow-up dialog (default graceMs)
 	Chain  *int    `toml:"chain"`                 // ms an answered --chain dialog stays up (default chainMs)
 	Notify *string `toml:"notify" spot:"command"` // command reporting a failure nobody would see; "" = off (default notify-send)
+	Layer  string  `toml:"layer"`                 // layer of dialogs that name none: "top" (default) or "overlay"
 
 	// Where it was read, and the SHA-256 of what was: its notify command runs
 	// only if that file is as approved, where it lies in a setup (#56).
@@ -66,6 +67,9 @@ func parseDaemonConfig(data []byte, base string) (*DaemonConfig, error) {
 		if ms != nil && (*ms < 0 || *ms > 60000) {
 			return nil, fmt.Errorf("%s = %d: must be 0-60000 (ms)", name, *ms)
 		}
+	}
+	if !ValidLayer(c.Layer) {
+		return nil, fmt.Errorf("layer = %q: want \"top\" or \"overlay\"", c.Layer)
 	}
 	c.Socket = expandPath(c.Socket, base)
 	c.Log = expandPath(c.Log, base)

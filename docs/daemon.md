@@ -144,6 +144,7 @@ chain  = 1500
 | `socket` | `$XDG_RUNTIME_DIR/spot.sock` | Unix socket the daemon listens on and clients connect to. `SPOT_SOCKET` overrides it. |
 | `log` | `$XDG_STATE_HOME/spot/daemon.log` | Output of a daemon a client starts on demand. Truncated at each start. A daemon run by systemd logs to the journal and does not use it. |
 | `grace` | `120` | Milliseconds the window stays mapped, empty, after a dialog closes, waiting for the next one. `0` releases it at once. |
+| `layer` | `top` | The layer-shell layer of dialogs that name none: `top`, under fullscreen windows, or `overlay`, above them. A dialog's own `layer` wins. |
 | `chain` | `1500` | Milliseconds an answered `--chain` dialog (or one left with Back) stays on screen while the next dialog starts. |
 | `notify` | `notify-send` | How to report a dialog that did not open, [see below](#when-a-dialog-does-not-open). `""` turns it off; any other value is a `sh -c` command. |
 
