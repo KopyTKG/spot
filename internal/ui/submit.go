@@ -173,9 +173,12 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 					execErr.SetVisible(true)
 					return
 				}
-				d.out.WriteString(stdout)
+				// The output of a run that failed is the caller's only if the
+				// dialog ends with it: shown, the dialog stays, and a run that
+				// then succeeds answers alone.
 				if status != 0 {
 					if b.cfg.Submit.OnError == "exit" {
+						d.out.WriteString(stdout)
 						d.errOut.WriteString(stderr)
 						end(result{code: status})
 						return
@@ -188,6 +191,7 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 					execErr.SetVisible(true)
 					return
 				}
+				d.out.WriteString(stdout)
 				finish()
 			})
 		}()
