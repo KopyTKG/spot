@@ -52,6 +52,8 @@ flags:
                    Back ends the dialog with status 4
   --sub            open on top of the dialog that is showing; it returns when
                    this one closes (without it, the request waits its turn)
+  --replace        take the place of the dialog that is showing (and those under
+                   it), which are cancelled; for keybinds that switch menus
   --oneshot        do not use the daemon (also: SPOT_NO_DAEMON=1)
   --dismiss        cancel every dialog the daemon is showing or holding, and
                    release the window; exit 0 if there was one, 1 if not
@@ -140,11 +142,11 @@ func main() {
 	}
 
 	var (
-		arg                             string
-		chain, last, sub, back, oneshot bool
-		page                            string
-		wantPage                        bool
-		isDaemon, dismiss, quit, stat   bool
+		arg                                      string
+		chain, last, sub, back, oneshot, replace bool
+		page                                     string
+		wantPage                                 bool
+		isDaemon, dismiss, quit, stat            bool
 	)
 	for _, a := range os.Args[1:] {
 		switch {
@@ -166,6 +168,8 @@ func main() {
 			last = true
 		case a == "--sub":
 			sub = true
+		case a == "--replace":
+			replace = true
 		case a == "--back":
 			back = true
 		case a == "--oneshot":
@@ -192,6 +196,9 @@ func main() {
 	if chain && last {
 		usageError("--chain and --last contradict each other")
 	}
+	if sub && replace {
+		usageError("--sub and --replace contradict each other")
+	}
 
 	switch {
 	case isDaemon:
@@ -213,7 +220,7 @@ func main() {
 	}
 	req := protocol.Request{
 		Op: protocol.OpShow, Version: protocol.Version, Config: cfgPath, Env: os.Environ(),
-		Chain: chain, Last: last, Sub: sub, Back: back, Page: page,
+		Chain: chain, Last: last, Sub: sub, Replace: replace, Back: back, Page: page,
 	}
 	req.Dir, _ = os.Getwd()
 

@@ -31,6 +31,7 @@ type Config struct {
 	Footer       string
 	Keyboard     string // exclusive (default) | on-demand | none
 	Toggle       bool   // a keybind dialog: asking for it again closes it, and repeats do not queue up
+	Replace      bool   // a keybind dialog: it takes the place of the dialog on screen instead of waiting (#74)
 	Layer        string // "top" or "overlay" (above fullscreen windows); default [daemon] layer, else top
 	Items        []Item
 	Submit       Submit

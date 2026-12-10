@@ -96,6 +96,8 @@ func (s *Scheduler) Enqueue(j *Job) {
 	switch {
 	case s.Cur == nil:
 		s.show(j)
+	case j.replaces():
+		s.replace(j)
 	case j.req.Sub:
 		s.P.Suspend(s.Cur)
 		s.stack = append(s.stack, s.Cur)
@@ -104,6 +106,26 @@ func (s *Scheduler) Enqueue(j *Job) {
 	default:
 		s.queue = append(s.queue, j)
 	}
+}
+
+// replaces reports whether j takes the place of what is on screen (#74). A
+// --sub request covers it instead.
+func (j *Job) replaces() bool {
+	return !j.req.Sub && (j.req.Replace || j.Cfg != nil && j.Cfg.Replace)
+}
+
+// replace cancels the dialog on screen and the ones it covers, and shows j in
+// the window they leave, which stays mapped. Waiting requests keep waiting;
+// j goes before them. A toggle asked again closes instead (toggled, first).
+func (s *Scheduler) replace(j *Job) {
+	cancelled := protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version}
+	covered, cur := s.stack, s.Cur
+	s.stack = nil
+	s.queue = append([]*Job{j}, s.queue...)
+	for _, c := range covered {
+		s.Complete(c, cancelled)
+	}
+	s.Complete(cur, cancelled) // and with nothing under it, the first waiting: j
 }
 
 // toggled handles a request for a config with toggle = true that is already

@@ -255,6 +255,10 @@ version mismatches after an upgrade need no action.
   turn, in order.
 - **`--sub`** opens on top of the dialog that is showing; that one comes back,
   state intact, when the sub-dialog closes. Sub-dialogs nest.
+- **`--replace`** (or `replace = true` in the config) takes the place of the
+  dialog that is showing and of those under it, which are cancelled with
+  status 1. The surface stays mapped. Requests waiting their turn still wait,
+  after it. `toggle` comes first: the same config asked for again closes.
 - **Grace.** When a dialog closes and nothing is waiting, the window stays
   mapped with the dialog hidden for [`grace`](#daemontoml) ms. A request in
   that time takes over the same surface; otherwise the surface is released.

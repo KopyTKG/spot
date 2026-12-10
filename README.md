@@ -145,6 +145,7 @@ TOML's own directory.
 | `--back` | Show a [Back control](docs/toml.md#back); Back exits with status 4 (`SPOT_BACK=<command>` does too, and runs the command) |
 | `--chain` · `--last` | Another dialog follows: keep the window up for it · nothing follows: release it at once |
 | `--sub` | Open on top of the dialog that is showing; it returns when this one closes |
+| `--replace` | Take the place of the dialog that is showing, and of those under it: they are cancelled (status 1) and this one is drawn in the same window. For keybinds that switch between menus |
 | `--oneshot` | Do not use the daemon (also `SPOT_NO_DAEMON=1`) |
 | `--dismiss` · `--quit` · `--status` | Control the daemon: cancel every dialog and release the window · stop it once idle · report whether it runs |
 
@@ -156,7 +157,7 @@ error, `3` config or runtime error (message on stderr), `4` Back. With
 Ctrl+Enter submits. The layer surface covers the output, so a click outside the dialog closes
 it, and while the pointer is outside the dialog fades ([`[opacity]`](docs/toml.md#opacity)).
 Concurrent `spot` calls are served by one daemon: a call that arrives while a dialog is up waits
-its turn, or with `--sub` opens on top of it. The first call starts the daemon; to have it ready
+its turn, with `--sub` opens on top of it, or with `--replace` (or `replace = true`) takes its place. The first call starts the daemon; to have it ready
 at login, enable the user service the packages ship (`systemctl --user enable --now spot.service`)
 or run `spot daemon` from your compositor's autostart. Whether a dialog offers Back is the
 *caller's* decision (`SPOT_BACK` in the environment), so one config can return to a menu when a

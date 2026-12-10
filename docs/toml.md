@@ -94,6 +94,7 @@ no `.toml` suffix is looked up as `${XDG_CONFIG_HOME:-~/.config}/spot/<name>.tom
 | `--chain` | Another dialog follows this one: keep the window up for it |
 | `--last` | Nothing follows: release the window immediately |
 | `--sub` | Open on top of the dialog that is showing; it returns when this one closes |
+| `--replace` | Take the place of the dialog that is showing, and of those under it: they are cancelled (status 1) and this one is drawn in the same window. For keybinds that switch between menus |
 | `--oneshot` | Do not use the daemon (also `SPOT_NO_DAEMON=1`) |
 | `--dismiss`, `--quit`, `--status` | Control the daemon: cancel everything and release the window / stop it once idle / report whether it runs |
 
@@ -139,6 +140,7 @@ has `:focus-visible` to style.
 | `style` | none | CSS file, relative to this TOML (or absolute). See [css.md](css.md) |
 | `footer` | none | Small text at the bottom |
 | `toggle` | `false` | For dialogs bound to a key (a launcher, a menu): pressing the key again **closes** the dialog instead of opening another, and repeated or held-down presses never pile up in the queue. Matched by config file; the repeat exits with status 1 |
+| `replace` | `false` | For dialogs bound to a key: asked for while another dialog is showing, this one **takes its place** instead of waiting. The one showing, and any it covers, are cancelled (status 1); the window stays up, so nothing flickers. Waiting requests keep waiting. With `toggle` too, the same key again closes it and another key switches. The same as `spot --replace`; not for dialogs a script waits on |
 | `layer` | `layer` in [daemon.toml](daemon.md), else `top` | The layer-shell layer: `top`, under fullscreen windows, or `overlay`, above them (a launcher or a menu over a game or a fullscreen video). A dialog opened from another, or with `--sub`, takes the layer of the one it covers unless it names its own |
 | `keyboard` | `exclusive` | Layer-shell keyboard mode: `exclusive` (always has keys), `on-demand` (focus like a normal window), `none` |
 

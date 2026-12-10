@@ -49,6 +49,7 @@ var descriptions = map[string]string{
 	"Config.keyboard":               "How the layer surface takes the keyboard. Default \"exclusive\".",
 	"Config.layer":                  "The layer-shell layer: \"top\" (under fullscreen windows) or \"overlay\" (above them). Default: layer in daemon.toml, else \"top\".",
 	"Config.toggle":                 "For a dialog on a keybind: asking for it again closes it.",
+	"Config.replace":                "For a dialog on a keybind: asked for while another dialog shows, it takes that one's place (which is cancelled) instead of waiting.",
 	"Config.items":                  "The things in the dialog, top to bottom.",
 	"Config.submit":                 "What happens on Enter.",
 	"Config.opacity":                "Fading with the pointer inside or outside.",
