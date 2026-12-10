@@ -158,7 +158,9 @@ chain  = 1500
   call, for `socket` and `log`.
 - A **broken file** is reported on stderr (the journal, for the service) and
   ignored: spot runs with the defaults rather than refusing to show dialogs.
-- `--oneshot` dialogs do not use it.
+- `--oneshot` dialogs (and password dialogs, shown by their own process) use
+  its `layer` and `notify`; `grace` and `chain` do not apply to them, as the
+  process ends with its dialog.
 
 When to change the timing:
 
