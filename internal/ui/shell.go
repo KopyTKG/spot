@@ -27,6 +27,10 @@ type Shell struct {
 	mapped bool
 	layer  string // of dialogs that name none (daemon.toml)
 	raised bool   // a dialog of its own process: always overlay, above the daemon's
+	// held: a password prompt is up, so the window is off the screen and away
+	// from the keyboard until it is gone (see prompt.go).
+	held     bool
+	keyboard string // the keyboard mode of the dialog shown
 
 	style *gtk.CSSProvider // the current dialog's stylesheet
 	shown *dialog          // whose widgets are in the window
@@ -202,9 +206,47 @@ func (s *Shell) Present(j *scheduler.Job) {
 	j.View = d
 	s.show(j)
 	if !s.mapped {
-		s.win.Present()
 		s.mapped = true
+		if !s.held {
+			s.win.Present()
+		}
 	}
+}
+
+// hold keeps the window off the screen and away from the keyboard while a
+// password prompt is up: what is typed there is the password, and this window,
+// taking the keyboard last, would be given it while drawn under the prompt.
+// The dialog waits, as one asked for while another is showing does.
+func (s *Shell) hold() {
+	gtk4layershell.SetKeyboardMode(&s.win.Window, gtk4layershell.LayerShellKeyboardModeNone)
+	if s.held {
+		return
+	}
+	s.held = true
+	if s.mapped {
+		s.win.SetVisible(false)
+	}
+	afterPrompt(s.unhold)
+}
+
+// unhold shows the window again once no prompt is up, and gives the keyboard
+// back to a dialog that is still open.
+func (s *Shell) unhold() {
+	if !s.held {
+		return
+	}
+	if promptUp() { // another came up meanwhile
+		afterPrompt(s.unhold)
+		return
+	}
+	s.held = false
+	if !s.mapped {
+		return
+	}
+	if s.shown != nil && !s.shown.done {
+		applyKeyboard(&s.win.Window, s.keyboard)
+	}
+	s.win.Present()
 }
 
 func (s *Shell) Suspend(j *scheduler.Job) {
@@ -280,7 +322,13 @@ func (s *Shell) show(j *scheduler.Job) {
 	} else {
 		s.win.SetTitle("spot")
 	}
-	applyKeyboard(&s.win.Window, cfg.Keyboard)
+	s.keyboard = cfg.Keyboard
+	switch {
+	case !s.raised && promptUp():
+		s.hold()
+	case !s.held:
+		applyKeyboard(&s.win.Window, cfg.Keyboard)
+	}
 	// Set before it is shown; the window is the daemon's for every dialog, so
 	// it is set each time.
 	if layer := s.layerOf(j); gtk4layershell.GetLayer(&s.win.Window) != layer {

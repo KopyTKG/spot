@@ -33,6 +33,9 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	}
 	if j.Cfg.HasPassword() {
 		noCoreDump()
+		// One prompt at a time, and no other spot window takes the keyboard
+		// while it is up: what is typed is the password (ui.HoldPrompt).
+		defer ui.HoldPrompt()()
 	}
 	// Without a display GTK would end the process itself, with the status that
 	// means "cancelled" and no word to anyone.
