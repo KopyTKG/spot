@@ -101,9 +101,9 @@ func modsCommand(args []string) int {
 		return fail("%v", err)
 	}
 	var live []byte
-	// Piped input without "-" is easy to take for tested.
-	if st, err := os.Stdin.Stat(); err == nil && len(args) == 1 && st.Mode()&os.ModeNamedPipe != 0 {
-		fmt.Fprintln(os.Stderr, "spot: what is piped in is not read; add - to parse it too")
+	// Input given without "-" is easy to take for tested.
+	if st, err := os.Stdin.Stat(); err == nil && len(args) == 1 && givenInput(st) {
+		fmt.Fprintln(os.Stderr, "spot: what is given on stdin is not read; add - to parse it too")
 	}
 	if len(args) == 2 {
 		if live, err = io.ReadAll(io.LimitReader(os.Stdin, 5<<20)); err != nil {
@@ -141,4 +141,11 @@ func modFolder(arg string) (string, error) {
 		return "", fmt.Errorf("there is no folder %s here, and no mod of that name in %s", arg, filepath.Dir(installed))
 	}
 	return installed, nil
+}
+
+// givenInput reports whether stdin holds input someone meant to give: a pipe,
+// or a file redirected in that is not empty. /dev/null, a terminal or a socket
+// is no such input.
+func givenInput(st os.FileInfo) bool {
+	return st.Mode()&os.ModeNamedPipe != 0 || st.Mode().IsRegular() && st.Size() > 0
 }
