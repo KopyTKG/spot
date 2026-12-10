@@ -17,7 +17,8 @@ import (
 
 // These tests open real windows. They must never do so on somebody's desktop,
 // whatever the shell that runs them says: they get a display of their own, one
-// without a screen, and where that cannot be had they do not run.
+// without a screen, and where that cannot be had the run fails (exit 1) rather
+// than passing with nothing tested.
 func TestMain(m *testing.M) {
 	for _, name := range []string{"WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK"} {
 		os.Unsetenv(name)
