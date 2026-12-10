@@ -90,9 +90,15 @@ func descendants() []int {
 }
 
 // killAll ends everything below us, again and again: what is killed may have
-// just started something.
+// just started something. Each round kills all that is left, the last one too.
+// One that has been sent SIGKILL cannot start anything any more, so once every
+// one left has had it, what remains is only their dying (slow in an
+// uninterruptible wait): that is waited for a while, not for ever. New ones
+// are never left to live; maxKilling is only a backstop.
 func killAll() {
-	end := time.Now().Add(2 * time.Second)
+	const dying, maxKilling = 2 * time.Second, 30 * time.Second
+	start := time.Now()
+	killed := map[int]bool{}
 	for {
 		var status syscall.WaitStatus
 		for {
@@ -101,11 +107,19 @@ func killAll() {
 			}
 		}
 		left := descendants()
-		if len(left) == 0 || time.Now().After(end) {
+		if len(left) == 0 {
 			return
 		}
+		fresh := false
 		for _, pid := range left {
 			_ = syscall.Kill(pid, syscall.SIGKILL)
+			if !killed[pid] {
+				killed[pid], fresh = true, true
+			}
+		}
+		since := time.Since(start)
+		if !fresh && since > dying || since > maxKilling {
+			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
