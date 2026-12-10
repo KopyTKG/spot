@@ -30,6 +30,9 @@ func (b *builder) password(item config.Item, row *gtk.Box) (input gtk.Widgetter,
 	entry := gtk.NewPasswordEntry()
 	entry.AddCSSClass("spot-password")
 	entry.SetShowPeekIcon(true)
+	if item.Placeholder != "" { // GtkPasswordEntry has the property, not the setter
+		entry.SetObjectProperty("placeholder-text", item.Placeholder)
+	}
 	row.Append(entry)
 	b.values[item.ID] = func() string { return entry.Text() }
 	input, onEdit = entry, func(f func()) { d.hook(entry, entry.ConnectChanged(f)) }
