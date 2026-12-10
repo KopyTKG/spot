@@ -1,5 +1,5 @@
 // Package modd is the daemon's side of running providers: only those listed in
-// daemon.toml and approved as they are now, each in its own host, started when
+// mods.toml and approved as they are now, each in its own host, started when
 // first asked for. It keeps watched values current, runs timers, and tells the
 // user when a mod breaks. It touches no GTK.
 package modd
