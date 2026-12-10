@@ -163,6 +163,14 @@ func (r *Runtime) pipeline(ctx context.Context, commands [][]string, o runOption
 			p.Close()
 		}
 	}()
+	// abandon ends the programs already started when a later one cannot be:
+	// killed, and waited for, so none is left a zombie of the host.
+	abandon := func(started []*exec.Cmd) {
+		kill(group)
+		for _, c := range started {
+			c.Wait()
+		}
+	}
 	for i, argv := range commands {
 		c := exec.Command("/proc/self/exe", append([]string{LaunchArg, paths[i]}, argv...)...)
 		c.Args[0] = "spot-mod-host"
@@ -176,6 +184,7 @@ func (r *Runtime) pipeline(ctx context.Context, commands [][]string, o runOption
 		} else {
 			read, write, err := os.Pipe()
 			if err != nil {
+				abandon(cmds[:i-1])
 				return res, err
 			}
 			pipes = append(pipes, read, write)
@@ -188,7 +197,7 @@ func (r *Runtime) pipeline(ctx context.Context, commands [][]string, o runOption
 		cmds[i] = c
 		if i > 0 {
 			if err := cmds[i-1].Start(); err != nil {
-				kill(group)
+				abandon(cmds[:i-1])
 				return res, err
 			}
 			if group == 0 {
@@ -202,10 +211,7 @@ func (r *Runtime) pipeline(ctx context.Context, commands [][]string, o runOption
 	}
 	last := cmds[len(cmds)-1]
 	if err := last.Start(); err != nil {
-		kill(group)
-		for _, c := range cmds[:len(cmds)-1] {
-			c.Wait()
-		}
+		abandon(cmds[:len(cmds)-1])
 		return res, err
 	}
 	if group == 0 {
