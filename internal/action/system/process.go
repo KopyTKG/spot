@@ -112,6 +112,9 @@ func ours(pid int) bool {
 	return false
 }
 
+// pidfdOpen is unix.PidfdOpen; a test makes it fail.
+var pidfdOpen = unix.PidfdOpen
+
 // signal sends sig to each process of that name. Each is held by a pidfd
 // and looked at again before it is signalled, so that a pid used anew in
 // between is not.
@@ -123,9 +126,13 @@ func signal(name string, sig unix.Signal) (int64, error) {
 	var n int64
 	var errs []error
 	for _, pid := range pids {
-		fd, err := unix.PidfdOpen(pid, 0)
-		if err != nil {
+		fd, err := pidfdOpen(pid, 0)
+		if errors.Is(err, unix.ESRCH) {
 			continue // gone
+		}
+		if err != nil { // there, but not held: said, not skipped
+			errs = append(errs, fmt.Errorf("process %d: %w", pid, err))
+			continue
 		}
 		if isIt(pid, name) {
 			if err := unix.PidfdSendSignal(fd, sig, nil, 0); err == nil {
