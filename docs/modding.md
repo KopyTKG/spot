@@ -684,7 +684,7 @@ It returns **an id**, a number, once the command has started.
 - **No word may name a file a mod may write**: a full path, what follows `=` (`--rules=/x`, a list split
   at `:` and `,`), an option's path (`-I/x`) or a bare word as a file in `/`, as named or once its links
   are followed, in a folder **any approved mod** may write. It could have been put there to run or be
-  read as root. As for the [actions of #36](#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness),
+  read as root. As for the [actions of #36](#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness-disk),
   while what mods may write cannot be told, every root command is refused.
 - **One root command at a time.** While one waits for your password or runs, another is refused.
 - **At most 5 minutes**, the password popup included: then the escalator and everything in its process
