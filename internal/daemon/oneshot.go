@@ -42,7 +42,9 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	// Per-invocation app ID so concurrent `spot` calls don't dedupe.
 	base := strings.TrimSuffix(filepath.Base(req.Config), filepath.Ext(req.Config))
 	app := gtk.NewApplication(appID(base, os.Getpid()), gio.ApplicationFlagsNone)
-	sh := ui.NewShell(app, true, &config.DaemonConfig{})
+	// daemon.toml as the daemon has it: its layer for a dialog that names
+	// none. (grace and chain do not apply: the run ends with its dialog.)
+	sh := ui.NewShell(app, true, config.Daemon())
 	app.ConnectActivate(func() {
 		sh.Init()
 		if j.Cfg.HasPassword() {
