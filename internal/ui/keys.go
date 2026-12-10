@@ -14,7 +14,16 @@ import (
 func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) func(uint, gdk.ModifierType, gtk.Widgetter) bool {
 	d := b.d
 	return func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool {
-		if d.busy || inPopup(focus) && keyval != gdk.KEY_Escape {
+		if d.busy {
+			// Esc stops a command that runs, which then cancels the dialog; a
+			// mod call goes on whatever the dialog does, so it is waited for.
+			if keyval == gdk.KEY_Escape && d.stopRun != nil {
+				d.stopRun()
+				return true
+			}
+			return false
+		}
+		if inPopup(focus) && keyval != gdk.KEY_Escape {
 			return false
 		}
 		if b.acts.key(keyval, state, focus) {

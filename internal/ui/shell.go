@@ -197,6 +197,7 @@ func (s *Shell) Present(j *scheduler.Job) {
 		}
 		s.Sched.Complete(j, s.answer(d, r))
 	}
+	d.idle = s.Sched.Ready
 	d.path = j.Config
 	j.View = d
 	s.show(j)

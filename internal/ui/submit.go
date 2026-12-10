@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -19,6 +20,13 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 	setBusy := func(b bool) {
 		d.busy = b
 		root.SetSensitive(!b)
+	}
+	// stays tells the shell that what ran is over and the dialog is still up
+	// (it failed, or was refused): a replace that waited for it may go now.
+	stays := func() {
+		if !d.done && d.idle != nil {
+			d.idle()
+		}
 	}
 
 	submit := func() {
@@ -119,6 +127,7 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 			setBusy(true)
 			b.call(call, args, func(_, stderr string, status int) {
 				setBusy(false)
+				defer stays()
 				switch {
 				case status == 0:
 					finish()
@@ -160,14 +169,27 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 		// Run off the main loop. The daemon serves other dialogs meanwhile, and
 		// a command that itself calls `spot` (a sub-dialog) would otherwise
 		// wait on a loop that is waiting on it.
+		// Esc stops it, and the dialog ends with it (the dialog ending
+		// otherwise stops it too, through actionContext): what the caller is
+		// told, "cancelled", is then what happened.
+		ctx, stop := context.WithCancel(d.actionContext())
+		stopped := false
+		d.stopRun = func() { stopped = true; stop() }
 		setBusy(true)
 		go func() {
-			stdout, stderr, status, refused := runCommand(b.cfg.Check, cmd, env, b.dir)
+			stdout, stderr, status, refused := runCommand(ctx, b.cfg.Check, cmd, env, b.dir)
 			coreglib.IdleAdd(func() {
+				stop()
+				d.stopRun = nil
 				setBusy(false)
 				if d.done {
 					return
 				}
+				if stopped {
+					end(result{})
+					return
+				}
+				defer stays()
 				if refused != nil { // whatever on_error says: nothing ran
 					execErr.SetText(refused.Error())
 					execErr.SetVisible(true)

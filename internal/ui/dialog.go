@@ -50,11 +50,14 @@ type dialog struct {
 	open    func(name string, failed func(error))
 	path    string       // the config file, "" when there is none
 	resumed func()       // back on screen after one it opened: states may have changed
+	idle    func()       // a command or mod call it ran is over and it stays: set by the shell
 	cancel  func()       // Esc, click outside, client gone
 	finish  func(result) // set by the shell
 
 	done bool
 	busy bool // submit.exec, a mod call or a built-in action is running
+	// stopRun stops the submit.exec that runs (Esc): nil when none does.
+	stopRun func()
 	// acting: what runs is a built-in action, which Esc may give up (a mod
 	// call goes on whatever the menu does, so Esc waits for it).
 	acting bool
