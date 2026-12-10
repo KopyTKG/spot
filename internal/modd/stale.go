@@ -2,6 +2,7 @@ package modd
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"regexp"
@@ -44,7 +45,15 @@ func CleanStale() {
 			units = append(units, f[0])
 		}
 	}
-	for _, u := range StaleScopes(units, func(pid int) bool { return syscall.Kill(pid, 0) == nil }) {
+	for _, u := range StaleScopes(units, alive) {
 		_ = exec.CommandContext(ctx, "/usr/bin/systemctl", "--user", "stop", u).Run()
 	}
+}
+
+// alive reports whether a process has pid. One that may not be signalled
+// (EPERM) is still there: only ESRCH says it is gone, so a daemon of another
+// user, or one that changed its ids, never has its mods' scopes stopped.
+func alive(pid int) bool {
+	err := syscall.Kill(pid, 0)
+	return err == nil || errors.Is(err, syscall.EPERM)
 }
