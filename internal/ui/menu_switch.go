@@ -157,10 +157,15 @@ func (s *menuSwitches) flip(r menuRow, shown func() []menuRow) {
 					return
 				}
 				v.busy = false
-				if err != nil {
-					s.say(err.Error())
-				}
 				s.refetch() // what it is now is the mod's to say
+				if err != nil {
+					// It did not happen: the row shows again what the mod last
+					// said at once, also while, or if, asking it again fails;
+					// and why stays (asked again, the rows clear what was said
+					// before the asking, not this).
+					s.say(err.Error())
+					s.redraw()
+				}
 			})
 		}(r.given.Key)
 		return
