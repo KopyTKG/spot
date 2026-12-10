@@ -55,6 +55,16 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		return nil, fmt.Errorf("%s did not open: %w", req.Config, err)
 	}
 
+	// A dialog that can call mods must not be someone else's to change (S17):
+	// checked before any command of it runs, not only before its mods are.
+	if cfg.UsesMods() {
+		for _, f := range append([]string{req.Config}, cfg.Files...) {
+			if err := approval.Trusted(f); err != nil {
+				return nil, fmt.Errorf("a dialog that uses mods: %w", err)
+			}
+		}
+	}
+
 	// Every command of the config can find what lies beside it.
 	req.Env = withConfigDir(req.Env, req.Config)
 
@@ -102,13 +112,7 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		}
 	}
 
-	if cfg.UsesMods() {
-		// A dialog that can call mods must not be someone else's to change (S17).
-		for _, f := range append([]string{req.Config}, cfg.Files...) {
-			if err := approval.Trusted(f); err != nil {
-				return nil, fmt.Errorf("a dialog that uses mods: %w", err)
-			}
-		}
+	if cfg.UsesMods() { // trusted: checked above
 		for i := range cfg.Items {
 			fetch(cfg.Check, &cfg.Items[i], req, mods)
 		}
