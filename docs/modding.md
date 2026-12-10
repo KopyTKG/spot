@@ -261,7 +261,7 @@ the wrong column.
 | | |
 |---|---|
 | A mod | a folder `<name>/` with `init.lua` and `mod.toml` (optional for a provider). A provider can load other files of its folder with `spot.require` |
-| Where | `$XDG_CONFIG_HOME/spot/mods/`, or `mods_dir` in `mods.toml` |
+| Where | `~/.config/spot/mods/`, or `mods_dir` in `~/.config/spot/mods.toml`. `~` is the home of your account in the system's user database, not `$HOME` or `$XDG_CONFIG_HOME`: a daemon started on demand inherits the environment of whoever called it, which must not point it at other mods |
 | Name | `[a-z][a-z0-9_-]*`; it prefixes everything the mod publishes |
 | Enabled | a provider: listed in `mods` in `mods.toml` **and** approved with `spot mods allow`. A parser: approved, and used by something. Otherwise it never runs |
 | Settings | the `[mod.<name>]` table of `mods.toml`, visible to the mod as `spot.config` |

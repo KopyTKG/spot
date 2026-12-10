@@ -75,8 +75,8 @@ type (`[[sources]]`), and when you submit. Open only configs you would run as a
 script, and read one from someone else first.
 
 A dialog with a `password` item is always shown by the calling process, never by the
-daemon, so the password does not pass through it. A dialog takes at most 8 MB on
-stdin.
+daemon, so the password does not pass through it. See [`password`](#password) for what that
+means for the other dialogs. A dialog takes at most 8 MB on stdin.
 
 ```
 spot [flags] <config>
@@ -139,8 +139,8 @@ has `:focus-visible` to style.
 | `height` | natural | Dialog height in px |
 | `style` | none | CSS file, relative to this TOML (or absolute). See [css.md](css.md) |
 | `footer` | none | Small text at the bottom |
-| `toggle` | `false` | For dialogs bound to a key (a launcher, a menu): pressing the key again **closes** the dialog instead of opening another, and repeated or held-down presses never pile up in the queue. Matched by config file; the repeat exits with status 1 |
-| `replace` | `false` | For dialogs bound to a key: asked for while another dialog is showing, this one **takes its place** instead of waiting. The one showing, and any it covers, are cancelled (status 1); the window stays up, so nothing flickers. Waiting requests keep waiting. With `toggle` too, the same key again closes it and another key switches; without it, the same key again does nothing. A dialog still running its `submit.exec` or a mod call is not replaced: the request waits for it. The same as `spot --replace`. **Whatever is showing is cancelled**, also a dialog a script waits on, which then reads status 1 as "no": bind it to launchers and menus |
+| `toggle` | `false` | For dialogs bound to a key (a launcher, a menu): pressing the key again **closes** the dialog instead of opening another, and repeated or held-down presses never pile up in the queue. Matched by config file; the repeat exits with status 1. While the dialog, or one it covers, runs its `submit.exec` or a mod call, the key does nothing: closing it would tell its caller "cancelled" of a command that goes on |
+| `replace` | `false` | For dialogs bound to a key: asked for while another dialog is showing, this one **takes its place** instead of waiting. The one showing, and any it covers, are cancelled (status 1); the window stays up, so nothing flickers. Waiting requests keep waiting. With `toggle` too, the same key again closes it and another key switches; without it, the same key again does nothing. A dialog still running its `submit.exec` or a mod call, on screen or covered, is not replaced: the request waits until the command is over, and then replaces the dialog if it is still up (the command failed and `on_error = "show"` kept it). Asked for again meanwhile, it still waits as one request; another replacing dialog asked for meanwhile waits in its place. The same as `spot --replace`. **Whatever is showing is cancelled**, also a dialog a script waits on, which then reads status 1 as "no": bind it to launchers and menus |
 | `layer` | `layer` in [daemon.toml](daemon.md), else `top` | The layer-shell layer: `top`, under fullscreen windows, or `overlay`, above them (a launcher or a menu over a game or a fullscreen video). A dialog opened from another, or with `--sub`, takes the layer of the one it covers unless it names its own |
 | `keyboard` | `exclusive` | Layer-shell keyboard mode: `exclusive` (always has keys), `on-demand` (focus like a normal window), `none` |
 
@@ -494,6 +494,14 @@ default     = "root"
 ### `password`
 
 Masked entry. Takes `placeholder`, `required`, `pattern`, `error`. No `default`.
+
+A dialog with a password is shown by the process that asked for it, never by the daemon, and
+always on the `overlay` layer, above the daemon's dialogs. While it is up, what is typed is the
+password, so no other spot dialog takes the keyboard: one asked for meanwhile, from a key or a
+script, waits off the screen and appears when the prompt is gone, and a second password prompt
+waits for the first. Being a process of its own, it is not one of the daemon's dialogs:
+`toggle`, `replace`, `layer` and `spot --dismiss` do not apply to it, and only Esc, Enter or a
+click outside closes it.
 
 ```toml
 [[items]]
@@ -1383,6 +1391,13 @@ stdout is passed through. If it exits non-zero:
   printed.
 - `on_error = "exit"`: the dialog closes, stderr is written through and spot
   exits with the command's status.
+
+While it runs the dialog takes no input. Esc stops it, with everything it started (the whole
+process group gets SIGTERM), and the dialog is cancelled (status 1). So does anything else that
+ends the dialog meanwhile: a click outside, `spot --dismiss`, its caller going away. A program
+the command leaves running in the background (`prog &`) is not waited for: once the command
+itself has exited, it may hold the output for 2 seconds more, and what it writes after that is
+lost. Start what should outlive the dialog with `spawn = true`.
 
 ### JSON output
 

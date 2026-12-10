@@ -142,7 +142,7 @@ chain  = 1500
 | Key | Default | Description |
 |-----|---------|-------------|
 | `socket` | `$XDG_RUNTIME_DIR/spot.sock` | Unix socket the daemon listens on and clients connect to. `SPOT_SOCKET` overrides it. |
-| `log` | `$XDG_STATE_HOME/spot/daemon.log` | Output of a daemon a client starts on demand. Truncated at each start. A daemon run by systemd logs to the journal and does not use it. |
+| `log` | `$XDG_STATE_HOME/spot/daemon.log` | Output of a daemon a client starts on demand. Emptied at a start when it has grown past 1 MiB. A daemon run by systemd logs to the journal and does not use it. |
 | `grace` | `120` | Milliseconds the window stays mapped, empty, after a dialog closes, waiting for the next one. `0` releases it at once. |
 | `layer` | `top` | The layer-shell layer of dialogs that name none: `top`, under fullscreen windows, or `overlay`, above them. A dialog's own `layer` wins. |
 | `chain` | `1500` | Milliseconds an answered `--chain` dialog (or one left with Back) stays on screen while the next dialog starts. |
@@ -244,7 +244,7 @@ starts a new one. See [modding](modding.md).
 |---------|-|
 | `spot daemon` | Run the daemon in the foreground (what the service and on-demand start do) |
 | `spot --status` | `spot daemon: running (0.4.0), client 0.4.0`, or `not running` (status 1) |
-| `spot --dismiss` | Cancel every dialog shown, covered or waiting (their callers exit 1), and release the window. Exits 0 if there was one, 1 if not (or no daemon runs), 3 if the daemon could not say within 2 s (it is quitting): `spot --dismiss \|\| hyprctl dispatch 'hl.dsp.window.close()'` closes a dialog if one is open, else the window |
+| `spot --dismiss` | Cancel every dialog shown, covered or waiting (their callers exit 1), and release the window. A `submit.exec` still running is stopped. A password prompt is not the daemon's and stays. Exits 0 if there was one, 1 if not (or no daemon runs), 3 if the daemon could not say within 2 s (it is quitting): `spot --dismiss \|\| hyprctl dispatch 'hl.dsp.window.close()'` closes a dialog if one is open, else the window |
 | `spot --quit` | Stop the daemon once the current dialogs are done |
 | `SIGTERM` / `SIGINT` | Cancel everything and stop at once (`systemctl --user stop spot`) |
 
