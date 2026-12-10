@@ -101,8 +101,10 @@ func (s *Scheduler) Enqueue(j *Job) {
 	switch {
 	case s.Cur == nil:
 		s.show(j)
-	case j.replaces() && !s.P.Busy(s.Cur):
+	case j.replaces() && !s.busy():
 		s.replace(j)
+	case j.replaces():
+		s.waitToReplace(j)
 	case j.req.Sub:
 		s.P.Suspend(s.Cur)
 		s.stack = append(s.stack, s.Cur)
@@ -113,17 +115,60 @@ func (s *Scheduler) Enqueue(j *Job) {
 	}
 }
 
+// busy reports whether the dialog on screen or one it covers runs a command or
+// a mod call: replacing or toggling it away would tell its caller "cancelled"
+// while what it started goes on.
+func (s *Scheduler) busy() bool {
+	return s.Cur != nil && s.P.Busy(s.Cur) || slices.ContainsFunc(s.stack, s.P.Busy)
+}
+
+// waitToReplace holds a replacing request until nothing on screen is busy
+// (Ready). It goes before the requests that wait their turn, as it would if it
+// had replaced at once, and a replacing request that waited before it gives way
+// to it: replacing at once, the later one would have replaced the earlier.
+func (s *Scheduler) waitToReplace(j *Job) {
+	cancelled := protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version}
+	var earlier []*Job
+	s.queue = slices.DeleteFunc(s.queue, func(x *Job) bool {
+		if x.replaces() {
+			earlier = append(earlier, x)
+			return true
+		}
+		return false
+	})
+	s.queue = append([]*Job{j}, s.queue...)
+	for _, x := range earlier {
+		s.Complete(x, cancelled)
+	}
+}
+
+// Ready is told that a dialog no longer runs a command or a mod call: a
+// replacing request that waited for it goes now, if nothing else is busy.
+func (s *Scheduler) Ready() {
+	if s.Cur == nil || s.busy() || len(s.queue) == 0 || !s.queue[0].replaces() {
+		return
+	}
+	j := s.queue[0]
+	s.queue = s.queue[1:]
+	s.replace(j)
+}
+
 // replaces reports whether j takes the place of what is on screen (#74). A
 // --sub request covers it instead.
 func (j *Job) replaces() bool {
 	return !j.req.Sub && (j.req.Replace || j.Cfg != nil && j.Cfg.Replace)
 }
 
-// again answers a replacing request for the config on screen (a held-down
-// key) as cancelled: it would only build the same dialog anew, losing what was
-// typed. With toggle the request closes it instead (toggled, first).
+// again answers a replacing request for the config on screen, or for the one
+// already waiting to replace a busy dialog, (a held-down key) as cancelled: it
+// would only build the same dialog anew, losing what was typed, or show it
+// twice. With toggle the request closes it instead (toggled, first).
 func (s *Scheduler) again(j *Job) bool {
-	if s.Cur == nil || !j.replaces() || s.Cur.req.Config != j.req.Config || s.Cur.req.Page != j.req.Page {
+	same := func(x *Job) bool {
+		return x != nil && x.req.Config == j.req.Config && x.req.Page == j.req.Page
+	}
+	// Or the one waiting to replace a busy dialog (waitToReplace).
+	if !j.replaces() || !same(s.Cur) && !(len(s.queue) > 0 && s.queue[0].replaces() && same(s.queue[0])) {
 		return false
 	}
 	j.finished = true
@@ -159,6 +204,13 @@ func (s *Scheduler) toggled(j *Job) bool {
 		return x != nil && x != j && x.Cfg != nil && x.Cfg.Toggle && x.req.Config == j.req.Config
 	}
 	cancelled := protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version}
+	if (same(s.Cur) || s.openedBy(s.Cur, same) || slices.ContainsFunc(s.stack, same)) && s.busy() {
+		// The key pressed again while what it opened runs a command: closing
+		// now would say "cancelled" of what goes on. The press is let go.
+		j.finished = true
+		j.Reply <- cancelled
+		return true
+	}
 	switch {
 	case same(s.Cur):
 		j.finished = true
@@ -217,6 +269,7 @@ func (s *Scheduler) Complete(j *Job, r protocol.Response) {
 		s.stack = s.stack[:len(s.stack)-1]
 		s.Cur = parent
 		s.P.Resume(parent)
+		s.Ready() // a replacing request may have waited for what just closed
 	case len(s.queue) > 0:
 		next := s.queue[0]
 		s.queue = s.queue[1:]
