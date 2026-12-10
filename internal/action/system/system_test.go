@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -12,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"gitlab.com/KopyTKG/spot/internal/action"
 	"gitlab.com/KopyTKG/spot/internal/sandbox"
@@ -586,5 +589,20 @@ func TestOnlyTheUsersOwnProcesses(t *testing.T) {
 	}
 	if !ours(os.Getpid()) {
 		t.Error("this process is not")
+	}
+}
+
+// A process that is there but cannot be held is reported, not taken for gone.
+func TestAProcessThatCannotBeHeldIsSaid(t *testing.T) {
+	sleeper(t, "spotfakesleep")
+	defer func(f func(int, int) (int, error)) { pidfdOpen = f }(pidfdOpen)
+	pidfdOpen = func(int, int) (int, error) { return -1, unix.EMFILE }
+	n, err := signal("spotfakesleep", unix.SIGTERM)
+	if n != 0 || err == nil || !errors.Is(err, unix.EMFILE) {
+		t.Errorf("signalled %d: %v", n, err)
+	}
+	pidfdOpen = func(int, int) (int, error) { return -1, unix.ESRCH }
+	if n, err := signal("spotfakesleep", unix.SIGTERM); n != 0 || err != nil {
+		t.Errorf("gone: %d %v", n, err)
 	}
 }
