@@ -89,6 +89,22 @@ func TestThePasswordGoesToItsOutputAlone(t *testing.T) {
 			t.Errorf("%q: %d", args, code)
 		}
 	}
+	// A command too long to show in full is refused, not cut: no popup.
+	shown := false
+	Show = func(protocol.Request) protocol.Response {
+		shown = true
+		return protocol.Response{Code: protocol.ExitSubmitted, Stdout: "secret\n"}
+	}
+	huge := "It will run, as root:\n  /usr/bin/a " + strings.Repeat("x", maxCommand/2) + "\n  /usr/bin/b " + strings.Repeat("y", maxCommand/2) + "\nYour password:"
+	out.Reset()
+	errs.Reset()
+	if code := Run([]string{huge}, env, &out, &errs); code != 1 || shown || out.Len() != 0 || !strings.Contains(errs.String(), "refused") {
+		t.Errorf("a command past %d: %d shown=%v %q %q", maxCommand, code, shown, &out, &errs)
+	}
+	// What is shown of it is never cut, whatever its length.
+	if got := Prompt(huge); !strings.Contains(got, strings.Repeat("y", maxCommand/2)) {
+		t.Error("a command line was cut")
+	}
 	Show = nil
 	if code := Run([]string{prompt}, env, &out, &errs); code != 1 {
 		t.Errorf("without a popup: %d", code)

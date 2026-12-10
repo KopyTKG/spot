@@ -37,8 +37,8 @@ import (
 // Name is the file name spot is run by as the popup.
 const Name = "spot-askpass"
 
-// How much of a prompt is shown: of the command's lines, of each other line,
-// and of those in all.
+// How much of a prompt is shown: of the command's lines (a longer command is
+// refused, not cut: see Run), of each other line, and of those in all.
 const (
 	maxCommand = 16000
 	maxLine    = 300
@@ -82,7 +82,8 @@ var Show func(protocol.Request) protocol.Response
 
 // Prompt is what is shown of the prompt sudo passes: new lines kept, any
 // other character that is not plainly printable written as ?. A line begun
-// with two spaces is the command, as the escalator writes it: never cut. Any
+// with two spaces is the command, as the escalator writes it: never cut (Run
+// refuses one longer than maxCommand). Any
 // other line is cut at maxLine, and past maxPrompt of them in all the rest is
 // left out: a long reason cannot push the command out of sight.
 func Prompt(s string) string {
@@ -93,14 +94,12 @@ func Prompt(s string) string {
 		return '?'
 	}, s)
 	var out []string
-	other, command, cut := 0, 0, false
+	other, cut := 0, false
 	for _, l := range strings.Split(s, "\n") {
 		n := utf8.RuneCountInString(l)
 		if strings.HasPrefix(l, "  ") {
-			if command += n; command <= maxCommand {
-				out = append(out, l)
-				continue
-			}
+			out = append(out, l)
+			continue
 		}
 		if n > maxLine {
 			l, n = string([]rune(l)[:maxLine])+"...", maxLine
@@ -114,6 +113,16 @@ func Prompt(s string) string {
 		out = append(out, l)
 	}
 	return strings.Trim(strings.Join(out, "\n"), "\n")
+}
+
+// commandLength is how many characters of prompt are the command's lines.
+func commandLength(prompt string) (n int) {
+	for _, l := range strings.Split(prompt, "\n") {
+		if strings.HasPrefix(l, "  ") {
+			n += utf8.RuneCountInString(l)
+		}
+	}
+	return n
 }
 
 // Config is the popup's dialog for prompt.
@@ -169,6 +178,12 @@ func Run(args []string, env []string, out, errs io.Writer) int {
 	}
 	if Show == nil {
 		fmt.Fprintf(errs, "%s: no popup can be shown here\n", Name)
+		return 1
+	}
+	// A command the popup could not show in full is not asked about: what is
+	// run as root must be what is read.
+	if n := commandLength(args[0]); n > maxCommand {
+		fmt.Fprintf(errs, "%s: refused: the command is %d characters, more than the %d a popup shows\n", Name, n, maxCommand)
 		return 1
 	}
 	// Written where only you can read it, and gone when the popup is.
