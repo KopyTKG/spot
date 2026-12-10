@@ -26,6 +26,7 @@ type Job struct {
 
 	finished bool
 	parent   *Job // what it was opened from (see Nest)
+	over     *Job // what it is shown on top of: its parent, or what a --sub request covered
 }
 
 // Follows records what the dialog itself knows of what comes after it: another
@@ -69,6 +70,18 @@ type Scheduler struct {
 // its whole request.
 const maxWaiting = 32
 
+// Layer is the layer-shell layer j asks for: its own; else, shown on top of
+// another dialog, that one's, so that it does not drop under a fullscreen
+// window the other is above. "" leaves it to the daemon.
+func (j *Job) Layer() string {
+	for at := j; at != nil; at = at.over {
+		if at.Cfg != nil && at.Cfg.Layer != "" {
+			return at.Cfg.Layer
+		}
+	}
+	return ""
+}
+
 // Enqueue takes a new request.
 func (s *Scheduler) Enqueue(j *Job) {
 	if s.toggled(j) {
@@ -86,6 +99,7 @@ func (s *Scheduler) Enqueue(j *Job) {
 	case j.req.Sub:
 		s.P.Suspend(s.Cur)
 		s.stack = append(s.stack, s.Cur)
+		j.over = s.Cur
 		s.show(j)
 	default:
 		s.queue = append(s.queue, j)

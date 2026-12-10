@@ -67,7 +67,7 @@ func (s *Scheduler) Nest(parent, child *Job) bool {
 	if s.Cur != parent || parent.finished || len(s.queue)+len(s.stack) >= maxWaiting {
 		return false
 	}
-	child.parent = parent
+	child.parent, child.over = parent, parent
 	s.stopGrace()
 	s.P.Suspend(parent)
 	s.stack = append(s.stack, parent)

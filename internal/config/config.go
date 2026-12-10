@@ -31,6 +31,7 @@ type Config struct {
 	Footer       string
 	Keyboard     string // exclusive (default) | on-demand | none
 	Toggle       bool   // a keybind dialog: asking for it again closes it, and repeats do not queue up
+	Layer        string // "top" or "overlay" (above fullscreen windows); default [daemon] layer, else top
 	Items        []Item
 	Submit       Submit
 	Opacity      *Opacity
@@ -296,6 +297,9 @@ func takesDefault(t string) bool {
 }
 
 func (c *Config) validate() error {
+	if !ValidLayer(c.Layer) {
+		return fmt.Errorf("layer: unknown layer %q (want \"top\" or \"overlay\")", c.Layer)
+	}
 	switch c.Submit.Format {
 	case "", "json":
 	default:

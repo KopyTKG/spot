@@ -96,3 +96,20 @@ func TestBrokenDaemonConfigFallsBackToDefaults(t *testing.T) {
 		t.Errorf("broken file should give defaults, got %+v", c)
 	}
 }
+
+func TestDaemonLayer(t *testing.T) {
+	for in, ok := range map[string]bool{"": true, `layer = "top"`: true, `layer = "overlay"`: true, `layer = "bottom"`: false, `layer = "OVERLAY"`: false} {
+		c, err := parseDaemonConfig([]byte(in), "/")
+		if (err == nil) != ok {
+			t.Errorf("%q: %v", in, err)
+		}
+		if ok && in == `layer = "overlay"` && c.Layer != "overlay" {
+			t.Errorf("%+v", c)
+		}
+	}
+	for in, ok := range map[string]bool{"layer = 'overlay'": true, "layer = 'top'": true, "layer = 'background'": false} {
+		if _, err := ParseConfig([]byte(in+"\n[[items]]\ntype='field'\nid='a'\n"), func(string) (string, bool) { return "", false }); (err == nil) != ok {
+			t.Errorf("%q: %v", in, err)
+		}
+	}
+}

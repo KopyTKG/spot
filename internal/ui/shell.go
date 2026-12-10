@@ -25,13 +25,15 @@ type Shell struct {
 	fade   *fader
 	Sched  *scheduler.Scheduler
 	mapped bool
+	layer  string // of dialogs that name none (daemon.toml)
+	raised bool   // a dialog of its own process: always overlay, above the daemon's
 
 	style *gtk.CSSProvider // the current dialog's stylesheet
 	shown *dialog          // whose widgets are in the window
 }
 
 func NewShell(app *gtk.Application, oneshot bool, dc *config.DaemonConfig) *Shell {
-	s := &Shell{app: app}
+	s := &Shell{app: app, layer: dc.Layer}
 	s.Sched = &scheduler.Scheduler{
 		P: s, T: glibTimers{}, Oneshot: oneshot, OnIdle: app.Quit,
 		Grace: dc.GraceMillis(), Chain: dc.ChainMillis(),
@@ -128,7 +130,23 @@ func view(j *scheduler.Job) *dialog {
 // Raise puts the window above ordinary dialogs. For a dialog shown by its own
 // process, which cannot be stacked inside the daemon's window.
 func (s *Shell) Raise() {
+	s.raised = true
 	gtk4layershell.SetLayer(&s.win.Window, gtk4layershell.LayerShellLayerOverlay)
+}
+
+// layerOf is the layer a dialog is shown on: its own; else, shown on top of
+// another, that one's (it must not drop under the fullscreen window the other
+// is above); else the daemon's; else top. Overlay is above fullscreen windows
+// (#75).
+func (s *Shell) layerOf(j *scheduler.Job) gtk4layershell.Layer {
+	layer := j.Layer()
+	if layer == "" {
+		layer = s.layer
+	}
+	if s.raised || layer == "overlay" {
+		return gtk4layershell.LayerShellLayerOverlay
+	}
+	return gtk4layershell.LayerShellLayerTop
 }
 
 // live is the dialog that currently takes input, or nil.
@@ -255,6 +273,11 @@ func (s *Shell) show(j *scheduler.Job) {
 		s.win.SetTitle("spot")
 	}
 	applyKeyboard(&s.win.Window, cfg.Keyboard)
+	// Set before it is shown; the window is the daemon's for every dialog, so
+	// it is set each time.
+	if layer := s.layerOf(j); gtk4layershell.GetLayer(&s.win.Window) != layer {
+		gtk4layershell.SetLayer(&s.win.Window, layer)
+	}
 	s.setStyle(j.Style)
 	op := cfg.Opacity
 	if op == nil {
