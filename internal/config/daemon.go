@@ -49,7 +49,7 @@ func daemonConfigPath() string {
 	return filepath.Join(dir, "daemon.toml")
 }
 
-// parseDaemonConfig decodes daemon.toml. Unknown keys are errors: with four
+// parseDaemonConfig decodes daemon.toml. Unknown keys are errors: with six
 // keys a typo is far more likely than a key from a newer version. Relative
 // paths resolve against base, the file's directory.
 func parseDaemonConfig(data []byte, base string) (*DaemonConfig, error) {
