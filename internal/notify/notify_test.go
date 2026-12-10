@@ -71,12 +71,18 @@ func TestEmptyCommandAndEnvTurnItOff(t *testing.T) {
 	}
 }
 
+// The fake: were the command refused, the real notify-send would show a
+// notification on the desktop the tests run on.
 func TestAHangingCommandDoesNotHoldSpot(t *testing.T) {
+	log := fake(t)
 	cmd := "sleep 30"
 	start := time.Now()
 	send(Command{Line: &cmd}, "t", "b")
 	if d := time.Since(start); d > limit+2*time.Second {
 		t.Errorf("took %v", d)
+	}
+	if read(log) != "" {
+		t.Errorf("the command was not run; notify-send was: %q", read(log))
 	}
 }
 
