@@ -10,7 +10,10 @@ import (
 )
 
 // fakePresenter records what the scheduler asks of the window.
-type fakePresenter struct{ log []string }
+type fakePresenter struct {
+	log  []string
+	busy map[*Job]bool
+}
 
 func (f *fakePresenter) rec(op string, j *Job) {
 	name := ""
@@ -27,6 +30,8 @@ func (f *fakePresenter) Suspend(j *Job) { f.rec("suspend", j) }
 func (f *fakePresenter) Resume(j *Job) { f.rec("resume", j) }
 
 func (f *fakePresenter) Retire(j *Job) { f.rec("retire", j) }
+
+func (f *fakePresenter) Busy(j *Job) bool { return f.busy[j] }
 
 func (f *fakePresenter) Conceal() { f.rec("conceal", nil) }
 

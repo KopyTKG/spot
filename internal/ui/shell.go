@@ -220,6 +220,13 @@ func (s *Shell) Resume(j *scheduler.Job) {
 	}
 }
 
+// Busy reports whether j's dialog runs a command or a mod call that would go
+// on, unheard, if it were cancelled now; a built-in action is given up instead.
+func (s *Shell) Busy(j *scheduler.Job) bool {
+	d := view(j)
+	return d != nil && d.busy && !d.acting
+}
+
 func (s *Shell) Retire(j *scheduler.Job) {
 	d := view(j)
 	if d == nil {

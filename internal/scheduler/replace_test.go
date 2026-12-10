@@ -81,3 +81,87 @@ func TestReplaceWithToggleAndSub(t *testing.T) {
 		t.Errorf("sub: %q", got)
 	}
 }
+
+// A dialog running a command or a mod call is not replaced: what it runs would
+// go on unheard. The request waits its turn.
+func TestReplaceWaitsForABusyDialog(t *testing.T) {
+	s, p, _ := newTestScheduler()
+	busy := mkJob("busy")
+	s.Enqueue(busy)
+	p.busy = map[*Job]bool{busy: true}
+	p.take()
+	launcher := mkJob("launcher", replacing)
+	s.Enqueue(launcher)
+	if got := p.take(); got != "" || code(busy) != -1 {
+		t.Errorf("%q, busy %d", got, code(busy))
+	}
+	s.Complete(busy, protocol.Response{})
+	if got := p.take(); got != "retire:busy present:launcher" {
+		t.Errorf("then: %q", got)
+	}
+}
+
+// The same config asked for again (a held-down key) is not built anew.
+func TestReplaceTheSameIsNotRebuilt(t *testing.T) {
+	s, p, _ := newTestScheduler()
+	first := mkJob("launcher", replacing)
+	s.Enqueue(first)
+	p.take()
+	again := mkJob("launcher", replacing)
+	s.Enqueue(again)
+	if got := p.take(); got != "" || code(again) != protocol.ExitCancelled || s.Cur != first {
+		t.Errorf("%q", got)
+	}
+}
+
+// Replacing a dialog opened from a menu, under a --sub dialog: everything on
+// screen goes, parents before what they opened, each answered once.
+func TestReplaceANestedStack(t *testing.T) {
+	s, p, _ := newTestScheduler()
+	menu, child, over := mkJob("menu"), mkJob("child"), mkJob("over", sub)
+	s.Enqueue(menu)
+	if !s.Nest(menu, child) {
+		t.Fatal("not nested")
+	}
+	s.Enqueue(over)
+	p.take()
+	s.Enqueue(mkJob("launcher", replacing))
+	if got := p.take(); got != "retire:menu retire:child retire:over present:launcher" {
+		t.Errorf("%q", got)
+	}
+	for _, j := range []*Job{menu, child, over} {
+		if c := code(j); c != protocol.ExitCancelled || code(j) != -1 {
+			t.Errorf("%s: %d", j.req.Config, c)
+		}
+	}
+	if len(s.stack) != 0 {
+		t.Errorf("stack %d", len(s.stack))
+	}
+}
+
+// A full stack does not keep a replace out: it is what goes.
+func TestReplaceAFullStack(t *testing.T) {
+	s, p, _ := newTestScheduler()
+	s.Enqueue(mkJob("base"))
+	for range maxWaiting {
+		s.Enqueue(mkJob("over", sub))
+	}
+	p.take()
+	s.Enqueue(mkJob("launcher", replacing))
+	if s.Cur == nil || s.Cur.req.Config != "launcher" || len(s.stack) != 0 {
+		t.Errorf("cur %v, stack %d", s.Cur, len(s.stack))
+	}
+}
+
+// A toggle dialog covered by a --sub dialog closes with it when asked again.
+func TestToggleUnderASubDialog(t *testing.T) {
+	s, p, _ := newTestScheduler()
+	launcher := toggleJob("launcher")
+	s.Enqueue(launcher)
+	s.Enqueue(mkJob("over", sub))
+	p.take()
+	s.Enqueue(toggleJob("launcher"))
+	if got := p.take(); got != "retire:launcher retire:over conceal" || s.Cur != nil || code(launcher) != protocol.ExitCancelled {
+		t.Errorf("%q", got)
+	}
+}

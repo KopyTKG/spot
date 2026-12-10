@@ -257,8 +257,14 @@ version mismatches after an upgrade need no action.
   state intact, when the sub-dialog closes. Sub-dialogs nest.
 - **`--replace`** (or `replace = true` in the config) takes the place of the
   dialog that is showing and of those under it, which are cancelled with
-  status 1. The surface stays mapped. Requests waiting their turn still wait,
-  after it. `toggle` comes first: the same config asked for again closes.
+  status 1, whoever is waiting on them: a script reads that as "no". The
+  surface stays mapped. Requests waiting their turn still wait, after it, so
+  the next dialog of a `--chain` that was between two dialogs comes once this
+  one closes. `toggle` comes first: the same config asked for again closes;
+  without it the same config again does nothing. A dialog still running its
+  `submit.exec` or a mod call is not replaced; the request waits for it.
+  Dialogs shown by their own process (`--oneshot`, password dialogs) are not
+  the daemon's and are never replaced.
 - **Grace.** When a dialog closes and nothing is waiting, the window stays
   mapped with the dialog hidden for [`grace`](#daemontoml) ms. A request in
   that time takes over the same surface; otherwise the surface is released.
