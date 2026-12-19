@@ -121,3 +121,37 @@ func TestToggleLeavesABusyDialog(t *testing.T) {
 		}
 	}
 }
+
+// A busy dialog under a --sub one that ends (its caller gone) no longer holds a
+// replace: it goes then, not when the one on top closes.
+func TestReplaceGoesWhenTheBusyCoveredDialogEnds(t *testing.T) {
+	s, p, _ := newTestScheduler()
+	under, top := mkJob("under"), mkJob("top", sub)
+	s.Enqueue(under)
+	s.Enqueue(top)
+	p.busy = map[*Job]bool{under: true}
+	rep := mkJob("rep", replacing)
+	s.Enqueue(rep)
+	s.Complete(under, protocol.Response{Code: protocol.ExitCancelled})
+	if s.Cur != rep || code(top) != protocol.ExitCancelled || len(s.queue) != 0 {
+		t.Errorf("cur %v, top %d, waiting %d", s.Cur, code(top), len(s.queue))
+	}
+}
+
+// With as many waiting as may, a replace still takes the place of one that
+// waits already.
+func TestAFullQueueTakesALaterReplace(t *testing.T) {
+	s, p, _ := newTestScheduler()
+	busy := mkJob("busy")
+	s.Enqueue(busy)
+	p.busy = map[*Job]bool{busy: true}
+	for range maxWaiting - 1 {
+		s.Enqueue(mkJob("queued"))
+	}
+	b, c := mkJob("b", replacing), mkJob("c", replacing)
+	s.Enqueue(b)
+	s.Enqueue(c)
+	if code(b) != protocol.ExitCancelled || code(c) != -1 || len(s.queue) != maxWaiting || s.queue[0] != c {
+		t.Errorf("b %d, c %d, waiting %d", code(b), code(c), len(s.queue))
+	}
+}

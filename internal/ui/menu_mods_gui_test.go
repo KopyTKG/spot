@@ -205,10 +205,15 @@ func TestMenuCallAndFailures(t *testing.T) {
 	mods := hostile()
 	mods.fail = errors.New("the mod said no")
 	m := openDyn(t, mods, "do")
+	idle := 0
+	m.d.idle = func() { idle++ }
 	m.waitRows("nas | evil | opt")
 	m.press(gdk.KEY_Return)
 	if !pump(func() bool { return m.problem() == "the mod said no" }) || len(m.ended) != 0 {
 		t.Fatalf("%q %v", m.problem(), m.ended)
+	}
+	if idle != 1 { // a replace that waited for the call goes now
+		t.Errorf("the shell was told %d times that the call is over", idle)
 	}
 	mods.Lock()
 	mods.fail = nil

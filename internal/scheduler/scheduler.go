@@ -41,7 +41,7 @@ type presenter interface {
 	Suspend(j *Job)   // j goes under a --sub dialog: keep its state, stop showing it
 	Resume(j *Job)    // j is back on top
 	Retire(j *Job)    // j is done: stop it accepting input; the window keeps showing it until replaced
-	Busy(j *Job) bool // j runs something that would go on without it (submit.exec, a mod call)
+	Busy(j *Job) bool // j runs its submit.exec or a mod call
 	Conceal()         // hide the content, keep the surface
 	Unmap()           // release the surface
 }
@@ -90,7 +90,14 @@ func (s *Scheduler) Enqueue(j *Job) {
 	}
 	waiting := len(s.queue) + len(s.stack)
 	if s.Cur != nil && j.replaces() {
-		waiting = len(s.queue) // the stack goes
+		// The stack goes, and so does a replacing request that waits already
+		// (waitToReplace).
+		waiting = 0
+		for _, x := range s.queue {
+			if !x.replaces() {
+				waiting++
+			}
+		}
 	}
 	if waiting >= maxWaiting {
 		j.finished = true
@@ -116,8 +123,8 @@ func (s *Scheduler) Enqueue(j *Job) {
 }
 
 // busy reports whether the dialog on screen or one it covers runs a command or
-// a mod call: replacing or toggling it away would tell its caller "cancelled"
-// while what it started goes on.
+// a mod call: replacing or toggling it away would stop the command halfway, and
+// a mod call would go on with its caller told "cancelled".
 func (s *Scheduler) busy() bool {
 	return s.Cur != nil && s.P.Busy(s.Cur) || slices.ContainsFunc(s.stack, s.P.Busy)
 }
@@ -205,8 +212,9 @@ func (s *Scheduler) toggled(j *Job) bool {
 	}
 	cancelled := protocol.Response{Code: protocol.ExitCancelled, Version: protocol.Version}
 	if (same(s.Cur) || s.openedBy(s.Cur, same) || slices.ContainsFunc(s.stack, same)) && s.busy() {
-		// The key pressed again while what it opened runs a command: closing
-		// now would say "cancelled" of what goes on. The press is let go.
+		// The key pressed again while what it opened, or a dialog on top of
+		// it, runs a command: closing now would stop it halfway. The press is
+		// let go.
 		j.finished = true
 		j.Reply <- cancelled
 		return true
@@ -262,8 +270,12 @@ func (s *Scheduler) Complete(j *Job, r protocol.Response) {
 
 	switch {
 	case j != s.Cur: // a waiting or covered dialog ended early (client gone)
+		covered := slices.Contains(s.stack, j)
 		s.stack = slices.DeleteFunc(s.stack, func(x *Job) bool { return x == j })
 		s.queue = slices.DeleteFunc(s.queue, func(x *Job) bool { return x == j })
+		if covered {
+			s.Ready() // a replacing request may have waited for its command
+		}
 	case len(s.stack) > 0:
 		parent := s.stack[len(s.stack)-1]
 		s.stack = s.stack[:len(s.stack)-1]
