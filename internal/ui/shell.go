@@ -14,7 +14,8 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/scheduler"
 )
 
-// Shell is the one layer-shell window every dialog is shown in. It is created
+// Shell is the one window every dialog is shown in: a layer surface, or a normal
+// window for a dialog that asks for one (AsWindow). It is created
 // once and reused: swapping dialogs replaces the window's child, so the
 // compositor never sees a surface appear, vanish and appear again.
 //
@@ -26,6 +27,7 @@ type Shell struct {
 	Sched  *scheduler.Scheduler
 	mapped bool
 	layer  string // of dialogs that name none (daemon.toml)
+	window bool   // a normal window, not an overlay: without layer shell (AsWindow)
 	raised bool   // a dialog of its own process: always overlay, above the daemon's
 	// held: a password prompt is up, so the window is off the screen and away
 	// from the keyboard until it is gone (see prompt.go).
@@ -70,34 +72,14 @@ func (s *Shell) Init() {
 		guardBuiltIn()
 		win.AddCSSClass("spot-guarded")
 	}
-	gtk4layershell.InitForWindow(&win.Window)
-	gtk4layershell.SetLayer(&win.Window, gtk4layershell.LayerShellLayerTop)
-	gtk4layershell.SetNamespace(&win.Window, "spot")
-	// The layer surface covers the whole output so clicks outside the dialog
-	// land on it and can dismiss it; the dialog is positioned inside.
-	for _, e := range []gtk4layershell.Edge{
-		gtk4layershell.LayerShellEdgeTop, gtk4layershell.LayerShellEdgeBottom,
-		gtk4layershell.LayerShellEdgeLeft, gtk4layershell.LayerShellEdgeRight,
-	} {
-		gtk4layershell.SetAnchor(&win.Window, e, true)
+	if s.window {
+		win.AddCSSClass("spot-windowed")
+		win.SetDecorated(false) // the dialog has its title; it is dragged by any free spot
+	} else {
+		s.overlay()
 	}
 
 	s.fade = newFader(&win.Window)
-
-	// Click outside the dialog dismisses it (same as Esc).
-	click := gtk.NewGestureClick()
-	click.SetPropagationPhase(gtk.PhaseCapture)
-	click.ConnectPressed(func(_ int, x, y float64) {
-		d := s.live()
-		if d == nil {
-			return
-		}
-		if rx, ry, ok := win.TranslateCoordinates(d.root, x, y); ok && d.root.Contains(rx, ry) {
-			return
-		}
-		d.cancel()
-	})
-	win.AddController(click)
 
 	keys := gtk.NewEventControllerKey()
 	// Capture phase so we see Esc/Enter before SearchEntry's built-in
@@ -125,6 +107,80 @@ func (s *Shell) Init() {
 		s.Unmap()
 		return true
 	})
+}
+
+// AsWindow makes the shell show its dialog in a normal window, which the
+// compositor places, moves and tiles as any other. Call it before Init.
+func (s *Shell) AsWindow() { s.window = true }
+
+// overlay makes the window a layer surface that a click beside the dialog closes.
+func (s *Shell) overlay() {
+	win := s.win
+	gtk4layershell.InitForWindow(&win.Window)
+	gtk4layershell.SetLayer(&win.Window, gtk4layershell.LayerShellLayerTop)
+	gtk4layershell.SetNamespace(&win.Window, "spot")
+	// The layer surface covers the whole output so clicks outside the dialog
+	// land on it and can dismiss it; the dialog is positioned inside.
+	for _, e := range []gtk4layershell.Edge{
+		gtk4layershell.LayerShellEdgeTop, gtk4layershell.LayerShellEdgeBottom,
+		gtk4layershell.LayerShellEdgeLeft, gtk4layershell.LayerShellEdgeRight,
+	} {
+		gtk4layershell.SetAnchor(&win.Window, e, true)
+	}
+
+	// Click outside the dialog dismisses it (same as Esc).
+	click := gtk.NewGestureClick()
+	click.SetPropagationPhase(gtk.PhaseCapture)
+	click.ConnectPressed(func(_ int, x, y float64) {
+		d := s.live()
+		if d == nil {
+			return
+		}
+		if rx, ry, ok := win.TranslateCoordinates(d.root, x, y); ok && d.root.Contains(rx, ry) {
+			return
+		}
+		d.cancel()
+	})
+	win.AddController(click)
+}
+
+// setKeyboard is the keyboard mode of the overlay; a window has the keyboard
+// when the compositor gives it.
+func (s *Shell) setKeyboard(mode gtk4layershell.KeyboardMode) {
+	if !s.window {
+		gtk4layershell.SetKeyboardMode(&s.win.Window, mode)
+	}
+}
+
+// put makes root what the window shows. A normal window may be smaller than its
+// dialog, which then scrolls, and is moved by any spot that does nothing else.
+func (s *Shell) put(root *gtk.Box, cfg *config.Config) {
+	if !s.window {
+		s.win.SetChild(root)
+		return
+	}
+	if old := root.Parent(); old != nil { // back from a dialog it opened
+		if v, ok := old.(*gtk.Viewport); ok {
+			v.SetChild(nil)
+		}
+	}
+	scroll := gtk.NewScrolledWindow()
+	scroll.SetPolicy(gtk.PolicyAutomatic, gtk.PolicyAutomatic)
+	scroll.SetPropagateNaturalWidth(true)
+	scroll.SetPropagateNaturalHeight(true)
+	scroll.SetChild(root)
+	handle := gtk.NewWindowHandle()
+	handle.SetChild(scroll)
+	if !s.mapped { // later it has the size the user gave it
+		size := func(n int) int {
+			if n <= 0 {
+				return -1
+			}
+			return n
+		}
+		s.win.SetDefaultSize(size(cfg.Width), size(cfg.Height))
+	}
+	s.win.SetChild(handle)
 }
 
 // view is the dialog built for j, nil before it is presented.
@@ -169,6 +225,7 @@ func (s *Shell) live() *dialog {
 // ---- presenter ------------------------------------------------------------
 
 func (s *Shell) Present(j *scheduler.Job) {
+	j.Cfg.Window = s.window // what it is shown in, whatever was asked for
 	var d *dialog
 	if j.Cfg.IsMenu() {
 		d = newMenu(j.Cfg, j.Config, j.Page, j.Env, j.Dir, j.Back, j.Mods)
@@ -231,7 +288,7 @@ func (s *Shell) Present(j *scheduler.Job) {
 // taking the keyboard last, would be given it while drawn under the prompt.
 // The dialog waits, as one asked for while another is showing does.
 func (s *Shell) hold() {
-	gtk4layershell.SetKeyboardMode(&s.win.Window, gtk4layershell.LayerShellKeyboardModeNone)
+	s.setKeyboard(gtk4layershell.LayerShellKeyboardModeNone)
 	if s.held {
 		return
 	}
@@ -257,7 +314,7 @@ func (s *Shell) unhold() {
 		return
 	}
 	if s.shown != nil && !s.shown.done {
-		applyKeyboard(&s.win.Window, s.keyboard)
+		s.applyKeyboard(s.keyboard)
 	}
 	s.win.Present()
 }
@@ -322,7 +379,7 @@ func (s *Shell) Retire(j *scheduler.Job) {
 	// react, and must not keep the keyboard either, or the first keys typed into
 	// whatever opens next would vanish. The next dialog asks for it again.
 	d.root.SetSensitive(false)
-	gtk4layershell.SetKeyboardMode(&s.win.Window, gtk4layershell.LayerShellKeyboardModeNone)
+	s.setKeyboard(gtk4layershell.LayerShellKeyboardModeNone)
 }
 
 func (s *Shell) Conceal() {
@@ -364,21 +421,25 @@ func (s *Shell) show(j *scheduler.Job) {
 	case !s.raised && promptUp():
 		s.hold()
 	case !s.held:
-		applyKeyboard(&s.win.Window, cfg.Keyboard)
+		s.applyKeyboard(cfg.Keyboard)
 	}
 	// Set before it is shown; the window is the daemon's for every dialog, so
 	// it is set each time.
-	if layer := s.layerOf(j); gtk4layershell.GetLayer(&s.win.Window) != layer {
+	if layer := s.layerOf(j); !s.window && gtk4layershell.GetLayer(&s.win.Window) != layer {
 		gtk4layershell.SetLayer(&s.win.Window, layer)
 	}
 	s.setStyle(j.Style)
 	op := cfg.Opacity
 	if op == nil {
 		op = &config.Opacity{}
+		if s.window { // it is looked at while another has the pointer
+			full := 100.0
+			op.Outside = &full
+		}
 	}
 	s.fade.reset(op, d.root)
 	d.root.SetVisible(true)
-	s.win.SetChild(d.root)
+	s.put(d.root, cfg)
 	s.win.SetFocusVisible(true) // a dialog is usually opened from the keyboard
 	s.replaceShown(d)
 }
@@ -412,14 +473,14 @@ func (s *Shell) answer(d *dialog, r result) protocol.Response {
 	return protocol.Response{Code: code, Stdout: d.out.String(), Stderr: d.errOut.String(), Version: protocol.Version}
 }
 
-func applyKeyboard(win *gtk.Window, mode string) {
+func (s *Shell) applyKeyboard(mode string) {
 	switch config.ParseKeyboard(mode) {
 	case "none":
-		gtk4layershell.SetKeyboardMode(win, gtk4layershell.LayerShellKeyboardModeNone)
+		s.setKeyboard(gtk4layershell.LayerShellKeyboardModeNone)
 	case "on-demand":
-		gtk4layershell.SetKeyboardMode(win, gtk4layershell.LayerShellKeyboardModeOnDemand)
+		s.setKeyboard(gtk4layershell.LayerShellKeyboardModeOnDemand)
 	default:
-		gtk4layershell.SetKeyboardMode(win, gtk4layershell.LayerShellKeyboardModeExclusive)
+		s.setKeyboard(gtk4layershell.LayerShellKeyboardModeExclusive)
 	}
 }
 

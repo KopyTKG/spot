@@ -63,7 +63,10 @@ type Request struct {
 	// Replace: take the place of the dialog on screen and those it covers,
 	// which are cancelled, instead of waiting for them.
 	Replace bool `json:"replace,omitempty"`
-	Back    bool `json:"back,omitempty"` // show the Back control (SPOT_BACK in Env asks for it too)
+	// Window: shown as a normal window by the process that asks, never sent
+	// to the daemon.
+	Window bool `json:"-"`
+	Back   bool `json:"back,omitempty"` // show the Back control (SPOT_BACK in Env asks for it too)
 	// Accept: the client reads a Response with Accepted before the
 	// dialog's own. Only then is one sent: a client that does not ask would
 	// take it for the dialog's answer (two builds of one version string).

@@ -146,6 +146,7 @@ TOML's own directory.
 | `--chain` · `--last` | Another dialog follows: keep the window up for it · nothing follows: release it at once |
 | `--sub` | Open on top of the dialog that is showing; it returns when this one closes |
 | `--replace` | Take the place of the dialog that is showing, and of those under it: they are cancelled (status 1) and this one is drawn in the same window. For keybinds that switch between menus |
+| `--window` | Show it as a normal window, which can be moved, tiled and left open (also `window = true`) |
 | `--oneshot` | Do not use the daemon (also `SPOT_NO_DAEMON=1`) |
 | `--dismiss` · `--quit` · `--status` | Control the daemon: cancel every dialog and release the window · stop it once idle · report whether it runs |
 

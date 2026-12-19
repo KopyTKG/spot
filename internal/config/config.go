@@ -32,6 +32,7 @@ type Config struct {
 	Keyboard     string // exclusive (default) | on-demand | none
 	Toggle       bool   // a keybind dialog: asking for it again closes it, and repeats do not queue up
 	Replace      bool   // a keybind dialog: it takes the place of the dialog on screen instead of waiting (#74)
+	Window       bool   // a normal window, in a process of its own, instead of an overlay (#27)
 	Layer        string // "top" or "overlay" (above fullscreen windows); default [daemon] layer, else top
 	Items        []Item
 	Submit       Submit
@@ -312,6 +313,9 @@ func takesDefault(t string) bool {
 func (c *Config) validate() error {
 	if !ValidLayer(c.Layer) {
 		return fmt.Errorf("layer: unknown layer %q (want \"top\" or \"overlay\")", c.Layer)
+	}
+	if c.Window && c.HasPassword() {
+		return ErrPasswordWindow
 	}
 	switch c.Submit.Format {
 	case "", "json":

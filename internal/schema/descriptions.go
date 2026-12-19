@@ -49,6 +49,7 @@ var descriptions = map[string]string{
 	"Config.keyboard":               "How the layer surface takes the keyboard. Default \"exclusive\".",
 	"Config.layer":                  "The layer-shell layer: \"top\" (under fullscreen windows) or \"overlay\" (above them). Default: layer in daemon.toml, else \"top\".",
 	"Config.toggle":                 "For a dialog on a keybind: asking for it again closes it (not while it runs its submit.exec or a mod call).",
+	"Config.window":                 "Show it as a normal window, which can be moved, tiled and left open, instead of an overlay. The same as spot --window. Not with a password.",
 	"Config.replace":                "For a dialog on a keybind: asked for while another dialog shows, it takes that one's place (which is cancelled) instead of waiting; it waits only while that one, or one it covers, runs its submit.exec or a mod call.",
 	"Config.items":                  "The things in the dialog, top to bottom.",
 	"Config.submit":                 "What happens on Enter.",

@@ -1,0 +1,46 @@
+# A normal window to leave open: what your machine is doing. Move it, tile it;
+# asking for it again closes it, so it can be on a key.
+#
+#   spot examples/components/monitor.toml
+
+window = true
+title  = "Monitor"
+width  = 760
+height = 560
+style  = "style.css"
+toggle = true
+
+[[items]]
+type  = "row"
+items = ["cpu", "memory"]
+
+[[items]]
+type       = "graph"
+id         = "cpu"
+label      = "Processor"
+state      = "\"$SPOT_CONFIG_DIR/demo.sh\" cpu"
+refresh    = 1000
+max        = 100
+format     = "{value} %"
+warn_above = 70
+crit_above = 90
+
+[[items]]
+type       = "graph"
+id         = "memory"
+label      = "Memory"
+state      = "\"$SPOT_CONFIG_DIR/demo.sh\" memory"
+refresh    = 2000
+max        = 100
+format     = "{value} %"
+warn_above = 80
+crit_above = 95
+
+[[items]]
+type        = "list"
+id          = "program"
+run         = "\"$SPOT_CONFIG_DIR/demo.sh\" busy"
+headers     = ["PID", "Program", "CPU %", "Memory %"]
+placeholder = "Filter…"
+height      = 200
+refresh     = 3000

@@ -6,7 +6,12 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/config"
 )
 
+// placeRoot puts the dialog where the config says; in a window it has all of it.
 func placeRoot(root *gtk.Box, cfg *config.Config) {
+	if cfg.Window {
+		root.SetSizeRequest(-1, -1) // the window's to start with (inWindow), not its least
+		return
+	}
 	h, v := config.ParseAnchor(cfg.Anchor)
 	root.SetHAlign([]gtk.Align{gtk.AlignCenter, gtk.AlignStart, gtk.AlignEnd}[h])
 	root.SetVAlign([]gtk.Align{gtk.AlignCenter, gtk.AlignStart, gtk.AlignEnd}[v])

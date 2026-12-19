@@ -95,6 +95,7 @@ no `.toml` suffix is looked up as `${XDG_CONFIG_HOME:-~/.config}/spot/<name>.tom
 | `--last` | Nothing follows: release the window immediately |
 | `--sub` | Open on top of the dialog that is showing; it returns when this one closes |
 | `--replace` | Take the place of the dialog that is showing, and of those under it: they are cancelled (status 1) and this one is drawn in the same window. For keybinds that switch between menus |
+| `--window` | Show it as a [normal window](#a-normal-window). Not with `--sub` or `--replace` |
 | `--oneshot` | Do not use the daemon (also `SPOT_NO_DAEMON=1`) |
 | `--dismiss`, `--quit`, `--status` | Control the daemon: cancel everything and release the window / stop it once idle / report whether it runs |
 
@@ -141,8 +142,33 @@ has `:focus-visible` to style.
 | `footer` | none | Small text at the bottom |
 | `toggle` | `false` | For dialogs bound to a key (a launcher, a menu): pressing the key again **closes** the dialog instead of opening another, and repeated or held-down presses never pile up in the queue. Matched by config file; the repeat exits with status 1. While the dialog, one it covers or one on top of it runs its `submit.exec` or a mod call, the key does nothing: closing would stop the command halfway |
 | `replace` | `false` | For dialogs bound to a key: asked for while another dialog is showing, this one **takes its place** instead of waiting. The one showing, and any it covers, are cancelled (status 1); the window stays up, so nothing flickers. Waiting requests keep waiting. With `toggle` too, the same key again closes it and another key switches; without it, the same key again does nothing. A dialog still running its `submit.exec` or a mod call, on screen or covered, is not replaced: the request waits until the command is over, and then replaces the dialog if it is still up (the command failed and `on_error = "show"` kept it). Asked for again meanwhile, it still waits as one request; another replacing dialog asked for meanwhile waits in its place. The same as `spot --replace`. **Whatever is showing is cancelled**, also a dialog a script waits on, which then reads status 1 as "no": bind it to launchers and menus |
+| `window` | `false` | Show it as a [normal window](#a-normal-window) instead of an overlay |
 | `layer` | `layer` in [daemon.toml](daemon.md), else `top` | The layer-shell layer: `top`, under fullscreen windows, or `overlay`, above them (a launcher or a menu over a game or a fullscreen video). A dialog opened from another, or with `--sub`, takes the layer of the one it covers unless it names its own |
 | `keyboard` | `exclusive` | Layer-shell keyboard mode: `exclusive` (always has keys), `on-demand` (focus like a normal window), `none` |
+
+### A normal window
+
+With `window = true`, or `spot --window <config>` for any config, the dialog is a window like those of other
+programs: the compositor places it, and it can be moved, resized, tiled and left open. It suits a monitor or a settings
+page; launchers, menus and questions are better as the overlay.
+
+- It runs in a process of its own. Overlay dialogs show beside it as always, and `--dismiss` and `replace` do not
+  touch it.
+- **It closes** with the compositor's key for that, with Esc, or when it is submitted. Enter does not close a window that has no
+  `[submit]` of its own, and a click elsewhere never does.
+- `width` and `height` are the size it starts with. The items take the width they are given, a list the height that
+  is left, and what does not fit scrolls.
+- It has no title bar. Drag it by any free spot, or with your compositor's keys.
+- With `toggle = true`, asking for it again closes it; without, another window opens.
+- What a menu entry, a tile or a button opens with `dialog = "..."` shows in the same window, with Back.
+- `anchor`, the margins and offsets, `layer`, `keyboard` and `replace` do nothing. It does not fade while the pointer is
+  elsewhere, unless `[opacity]` says so.
+- A dialog with a password is never a window, and opens as an overlay from one.
+- **Window rules:** its class (`app_id`) is `dev.kopy.spot.c_<name>`, from the file's name with everything but letters and
+  digits as `_`. In Hyprland, `hyprctl clients` shows it.
+- Classes: `.spot-window` also has `.spot-windowed` ([css.md](css.md)).
+
+Example: [monitor.toml](../examples/components/monitor.toml).
 
 ## `[opacity]`
 
@@ -665,8 +691,7 @@ again while the dialog is open:
 
 - on F5 or Ctrl+R, after an action with `stay`, and after a switch of the dialog is flipped;
 - every `refresh` ms, when the list says so;
-- with `from`, whenever the mod has a new value: nothing to set. (Only in a dialog the daemon
-  shows; one that runs in its own process, as with `--oneshot`, reads it on the others.)
+- with `from`, whenever the mod has a new value: nothing to set.
 
 What you were doing stays: the selected row stays selected wherever it moves (found by its key,
 else its name); so do the picked rows of a `multi` list, ticks, folded groups and what is typed in

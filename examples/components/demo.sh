@@ -9,6 +9,7 @@
 #   demo.sh windows                 four pretend windows and the space of each
 #   demo.sh move <window> <space>   put one on another space
 #   demo.sh cpu | memory | network  real readings, for the graphs: % in use, % in use, KB/s coming in
+#   demo.sh busy                    your busiest programs: pid, name, processor, memory
 #   demo.sh broken                  always fails, to show an unknown state
 
 [[ -n ${XDG_RUNTIME_DIR:-} ]] || { echo "demo.sh: XDG_RUNTIME_DIR is not set" >&2; exit 1; }
@@ -41,6 +42,7 @@ case ${1:-} in
   memory) awk '$1 == "MemTotal:" { t = $2 } $1 == "MemAvailable:" { a = $2 } END { if (!t) exit 1; printf "%.0f\n", 100 * (t - a) / t }' /proc/meminfo ;;
   network) got() { awk -F: 'NR > 2 && $1 !~ /^ *lo$/ { split($2, f, " "); n += f[1] } END { printf "%.0f\n", n }' /proc/net/dev; }
           a=$(got); sleep 0.5; b=$(got); echo $(( (b - a) / 512 )) ;;
+  busy)   ps -eo pid=,comm=,pcpu=,pmem= --sort=-pcpu | head -n 40 | awk '{ name = $2; for (i = 3; i <= NF - 2; i++) name = name " " $i; printf "%s\t%s\t%s\t%s\n", $1, name, $(NF-1), $NF }' ;;
   broken) echo "demo.sh: this one cannot be read, on purpose" >&2; exit 1 ;;
-  *)      echo "usage: demo.sh get|set|add|spaces|windows|move|cpu|memory|network|broken" >&2; exit 2 ;;
+  *)      echo "usage: demo.sh get|set|add|spaces|windows|move|cpu|memory|network|busy|broken" >&2; exit 2 ;;
 esac

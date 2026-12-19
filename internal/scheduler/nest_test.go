@@ -3,6 +3,7 @@ package scheduler
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -108,6 +109,23 @@ func TestChild(t *testing.T) {
 	}
 	if _, err := Child(ChildRequest(parent, "pw.toml"), nil); !errors.Is(err, ErrOwnProcess) {
 		t.Error(err)
+	}
+	// A window is not shown in an overlay; what a window opens is, as far as it
+	// asks for no password, shown in it.
+	if err := os.WriteFile(filepath.Join(filepath.Dir(parent.Config), "win.toml"), []byte("window=true\n[[items]]\ntype='field'\nid='a'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Child(ChildRequest(parent, "win.toml"), nil); !errors.Is(err, ErrOwnProcess) {
+		t.Errorf("a window from an overlay: %v", err)
+	}
+	inWindow := ChildRequest(parent, "win.toml")
+	inWindow.Window = true
+	if j, err := Child(inWindow, nil); err != nil || !j.Cfg.Window {
+		t.Errorf("a window from a window: %v", err)
+	}
+	inWindow.Config = filepath.Join(filepath.Dir(parent.Config), "pw.toml")
+	if _, err := Child(inWindow, nil); !errors.Is(err, ErrOwnProcess) {
+		t.Errorf("a password from a window: %v", err)
 	}
 	if _, err := Child(ChildRequest(parent, "gone.toml"), nil); err == nil {
 		t.Error("a missing file")

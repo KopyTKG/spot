@@ -54,6 +54,8 @@ flags:
                    this one closes (without it, the request waits its turn)
   --replace        take the place of the dialog that is showing (and those under
                    it), which are cancelled; for keybinds that switch menus
+  --window         show it as a normal window, which can be moved, tiled and left
+                   open (also: window = true in the config)
   --oneshot        do not use the daemon (also: SPOT_NO_DAEMON=1)
   --dismiss        cancel every dialog the daemon is showing or holding, and
                    release the window; exit 0 if there was one, 1 if not
@@ -142,11 +144,11 @@ func main() {
 	}
 
 	var (
-		arg                                      string
-		chain, last, sub, back, oneshot, replace bool
-		page                                     string
-		wantPage                                 bool
-		isDaemon, dismiss, quit, stat            bool
+		arg                                              string
+		chain, last, sub, back, oneshot, replace, window bool
+		page                                             string
+		wantPage                                         bool
+		isDaemon, dismiss, quit, stat                    bool
 	)
 	for _, a := range os.Args[1:] {
 		switch {
@@ -170,6 +172,8 @@ func main() {
 			sub = true
 		case a == "--replace":
 			replace = true
+		case a == "--window":
+			window = true
 		case a == "--back":
 			back = true
 		case a == "--oneshot":
@@ -198,6 +202,9 @@ func main() {
 	}
 	if sub && replace {
 		usageError("--sub and --replace contradict each other")
+	}
+	if window && (sub || replace) {
+		usageError("--window goes without --sub and --replace: a window is beside the overlay, not in it")
 	}
 
 	switch {
@@ -249,6 +256,13 @@ func main() {
 	if page != "" && cfg.Pages[page] == nil {
 		failDialog(cfgPath, "%s has no page %q", cfgPath, page)
 	}
+	req.Window = window || cfg.Window
+	if req.Window && cfg.HasPassword() {
+		failDialog(cfgPath, "%v", config.ErrPasswordWindow)
+	}
+	if req.Window && cfg.Toggle && daemon.CloseWindow(cfgPath) {
+		os.Exit(protocol.ExitCancelled)
+	}
 	for _, it := range cfg.Items {
 		if it.Type == "list" && it.Stdin {
 			var b strings.Builder
@@ -269,7 +283,8 @@ func main() {
 	var resp protocol.Response
 	// A password never goes through the daemon, and root gets no daemon: one
 	// running with its rights would take requests for as long as it lives.
-	if oneshot || cfg.HasPassword() || daemon.IsRoot() || os.Getenv("SPOT_NO_DAEMON") != "" || os.Getenv("WAYLAND_DISPLAY") == "" {
+	// A window that stays open would keep the daemon's other dialogs waiting.
+	if req.Window || oneshot || cfg.HasPassword() || daemon.IsRoot() || os.Getenv("SPOT_NO_DAEMON") != "" || os.Getenv("WAYLAND_DISPLAY") == "" {
 		resp = daemon.RunOneshot(req)
 	} else if r, ok := client.ViaDaemon(req); ok {
 		resp = r

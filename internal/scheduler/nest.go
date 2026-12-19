@@ -15,7 +15,8 @@ import (
 // end of it ends both, as when the entry had run `spot other.toml` and closed.
 
 // ErrOwnProcess: the dialog asks for a password, which is only ever typed into
-// the process of whoever opens it (see config.HasPassword).
+// the process of whoever opens it (see config.HasPassword), or it is a window
+// and what opens it is not.
 var ErrOwnProcess = errors.New("this dialog is shown by a process of its own")
 
 // OpenedPath is the file dialog = "name" means: beside the config that says it,
@@ -52,11 +53,14 @@ func ChildRequest(parent *Job, name string) protocol.Request {
 // Child builds the dialog, with the same checks as when it is asked for by name.
 func Child(req protocol.Request, mods config.ModSource) (*Job, error) {
 	j, err := BuildJob(req, mods)
+	if errors.Is(err, config.ErrPasswordWindow) && req.Window { // opened from a window
+		return nil, ErrOwnProcess
+	}
 	if err != nil {
 		tellRefused(err)
 		return nil, err
 	}
-	if j.Cfg.HasPassword() {
+	if j.Cfg.HasPassword() || j.Cfg.Window && !req.Window {
 		return nil, ErrOwnProcess
 	}
 	return j, nil

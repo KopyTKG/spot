@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- `window = true` in a config, or `spot --window`: a normal window that can be moved, tiled and left open, beside the
+  overlay ([#27](https://github.com/KopyTKG/spot/issues/27)).
+- A dialog in a process of its own (`--oneshot`, a window) follows a mod's value as it changes, as the daemon's do.
+
 ## 0.18.0 — 2026-12-19
 
 Dialogs that stay current, items side by side, and one dialog taking another's place. Existing configs keep working.

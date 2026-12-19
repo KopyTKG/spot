@@ -36,6 +36,11 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 		if d.done || d.busy {
 			return
 		}
+		// A window is there to be left open: Enter does not close one that has
+		// nothing to submit.
+		if b.cfg.Window && !b.cfg.Submits() && b.appsRes == nil {
+			return
+		}
 		vals := make(map[string]string, len(b.values))
 		for id, get := range b.values {
 			vals[id] = get()

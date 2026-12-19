@@ -94,6 +94,7 @@ The widget inside an `.spot-item`, by `type`:
 | Class | Applies to |
 |-------|-----------|
 | `.spot-window` | Full-screen layer surface (keep transparent) |
+| `.spot-windowed` | Added to `.spot-window` in a [normal window](toml.md#a-normal-window), which the dialog fills: `.spot-windowed .spot-root { border-radius: 0; }` |
 | `.spot-root` | The dialog card |
 | `.spot-title` | Heading from `title` |
 | `.spot-header` | Row holding the Back button and the (centred) title; exists only when the caller offers [Back](toml.md#back). `.spot-title` keeps its class inside it |

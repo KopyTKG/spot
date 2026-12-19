@@ -27,7 +27,12 @@ func appID(name string, pid int) string {
 	return fmt.Sprintf("dev.kopy.spot.c_%s.p%d", config.SanitizeID(name), pid)
 }
 
+// windowID is the application ID of a config's windows, which a compositor
+// shows as their class or app_id.
+func windowID(name string) string { return "dev.kopy.spot.c_" + config.SanitizeID(name) }
+
 // RunOneshot shows the dialog in a window of its own and exits with the answer.
+// With req.Window that is a normal window.
 func RunOneshot(req protocol.Request) protocol.Response {
 	knowWhatModsWrite()
 	j, err := scheduler.BuildJob(req, client.Mods{})
@@ -49,10 +54,30 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	}
 	// Per-invocation app ID so concurrent `spot` calls don't dedupe.
 	base := strings.TrimSuffix(filepath.Base(req.Config), filepath.Ext(req.Config))
-	app := gtk.NewApplication(appID(base, os.Getpid()), gio.ApplicationFlagsNone)
+	id, flags := appID(base, os.Getpid()), gio.ApplicationFlagsNone
+	if j.Cfg.Window { // the same each time, for the compositor's window rules
+		id, flags = windowID(base), gio.ApplicationNonUnique
+	}
+	app := gtk.NewApplication(id, flags)
 	// daemon.toml as the daemon has it: its layer for a dialog that names
 	// none. (grace and chain do not apply: the run ends with its dialog.)
 	sh := ui.NewShell(app, true, config.Daemon())
+	if j.Cfg.Window {
+		sh.AsWindow()
+		if j.Cfg.Toggle {
+			stop, first := onWindowAsked(req.Config, func() {
+				onMain(func() {
+					if cur := sh.Sched.Cur; cur != nil && !sh.Busy(cur) {
+						sh.Sched.DismissAll()
+					}
+				})
+			})
+			defer stop()
+			if !first {
+				return protocol.Response{Code: protocol.ExitCancelled}
+			}
+		}
+	}
 	app.ConnectActivate(func() {
 		sh.Init()
 		if j.Cfg.HasPassword() {

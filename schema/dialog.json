@@ -1021,6 +1021,10 @@
     "width": {
       "description": "Width of the dialog in pixels.",
       "type": "integer"
+    },
+    "window": {
+      "description": "Show it as a normal window, which can be moved, tiled and left open, instead of an overlay. The same as spot --window. Not with a password.",
+      "type": "boolean"
     }
   },
   "title": "spot dialog or menu",

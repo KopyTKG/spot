@@ -35,6 +35,13 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		return nil, fmt.Errorf("%s: %w", req.Config, err)
 	}
 
+	if req.Window {
+		if cfg.HasPassword() {
+			return nil, config.ErrPasswordWindow
+		}
+		cfg.Window = true
+	}
+
 	// The stylesheet is read here, once: what is checked is what is shown.
 	css, style := "", ""
 	if cfg.Style != "" {

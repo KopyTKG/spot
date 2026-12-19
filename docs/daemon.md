@@ -265,7 +265,7 @@ version mismatches after an upgrade need no action.
   one closes. `toggle` comes first: the same config asked for again closes;
   without it the same config again does nothing. A dialog still running its
   `submit.exec` or a mod call is not replaced; the request waits for it.
-  Dialogs shown by their own process (`--oneshot`, password dialogs) are not
+  Dialogs shown by their own process (`--oneshot`, `--window`, password dialogs) are not
   the daemon's and are never replaced.
 - **Password prompts** go first: while one can be typed into, the window is off
   the screen, whatever it shows, and comes back when the prompt is gone or runs
