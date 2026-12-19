@@ -22,6 +22,8 @@ Dialogs that stay current, and layout.
   ([#26](https://github.com/KopyTKG/spot/issues/26)).
 - `type = "graph"`: the last readings of a number as a line, with `points`, `height` and the limits of a meter
   ([#81](https://github.com/KopyTKG/spot/issues/81)).
+- `accepts` and `on_drop` on `tiles`: drag a row of a list or a tile onto a tile, or pick it up with Ctrl+X and put it
+  down with Enter ([#78](https://github.com/KopyTKG/spot/issues/78)).
 - The message of a reading that failed goes away once one works.
 - A new [example](examples/mods): a firewall dialog for ufw, from a parser, a mod and no script.
 

@@ -120,6 +120,8 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-tile-icon` | A tile's `icon` |
 | `.spot-tile-label` | A tile's `label` |
 | `.spot-tile-picture`, `.spot-tile-lines` | The picture and the list in a [card](toml.md#cards) |
+| `.spot-takes`, `.spot-drop` | On `.spot-tiles` while something is moved that its tiles [take](toml.md#moving-things-onto-tiles), and on the tile under the mouse |
+| `.spot-moving` | The popover under the dialog that says what is being moved |
 | `.spot-value-<value>` | The tile with that `value`; plus the tile's own `class` |
 | `.spot-check`, `.spot-check-row`, `.spot-checked` | A tick box, its row, and the line listing what is ticked (`check`) |
 | `.spot-tile-state` | "On" / "Off" on a tile that switches; the tile has `.spot-on`, `.spot-unknown`, `.spot-busy` |

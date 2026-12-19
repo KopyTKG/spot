@@ -91,6 +91,8 @@ type Item struct {
 	Points       int      // graph: how many readings it shows (default 60)
 	Columns      int      // tiles: max children per row (default 3); grid: how many items side by side (default 2)
 	Picture      string   `spot:"command"` // tiles with run or from: a command printing the file of a tile's picture
+	Accepts      []string // tiles: the ids of the lists and tiles whose rows may be put on a tile
+	OnDrop       string   `toml:"on_drop" spot:"command"` // ... and the command that moves {value} to the tile {key}
 	Items        []string // row, column, grid: the ids of the items in it
 	Tiles        []Tile   // tiles: per-tile icon/label/value
 	Current      string   // tiles: value of the tile marked as the live setting (.spot-active); "default": the starting one
@@ -409,6 +411,9 @@ func (c *Config) validate() error {
 				return fmt.Errorf("item %q: min is greater than max", it.ID)
 			}
 		}
+	}
+	if err := c.checkDrops(); err != nil {
+		return err
 	}
 	return c.checkLayout()
 }

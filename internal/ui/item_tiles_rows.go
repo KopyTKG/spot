@@ -95,7 +95,7 @@ func (r *rowTiles) target(i int) (target, bool) {
 	if i >= len(r.rows) {
 		return target{}, false
 	}
-	return target{label: r.rows[i].Label, value: r.rows[i].Key, set: r.b.cfg.Actions[r.item.Actions],
+	return target{item: r.item.ID, label: r.rows[i].Label, value: r.rows[i].Key, set: r.b.cfg.Actions[r.item.Actions],
 		outside: true, allowDash: r.item.AllowLeadingDash, at: r.places[i].child}, true
 }
 
@@ -193,7 +193,7 @@ func (r *rowTiles) fill(rows []config.Row, unsure bool) {
 		g.picks = append(g.picks, r.places[i].pick)
 		g.flips = append(g.flips, r.flip(row))
 		var of func() (target, bool)
-		if r.item.Actions != "" {
+		if r.item.Actions != "" || r.item.OnDrop != "" || r.b.cfg.Carries(r.item.ID) {
 			of = func() (target, bool) { return r.target(i) }
 		}
 		g.targets = append(g.targets, of)

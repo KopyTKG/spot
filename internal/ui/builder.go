@@ -57,6 +57,7 @@ type builder struct {
 	applySearch []func()
 
 	acts       *actionMenu
+	drops      *drops
 	itemTarget func() (target, bool) // of the item being built: what its actions act on
 	shown      func() string         // of the item being built, if it only shows something: what it shows
 	// fallbackFocus is where the keyboard starts in a dialog with nothing else

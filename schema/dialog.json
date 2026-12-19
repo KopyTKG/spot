@@ -266,6 +266,13 @@
     "Item": {
       "additionalProperties": false,
       "properties": {
+        "accepts": {
+          "description": "tiles: the ids of the lists and tiles whose rows can be moved onto a tile of this one, with the mouse or Ctrl+X and Enter.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "action": {
           "additionalProperties": {},
           "description": "button: a built-in action it does instead of exec or call: { do = \"<kind>.<action>\", <its arguments> }. Written as an action, not as a command line; the actions are in docs/modding.md.",
@@ -443,6 +450,10 @@
         },
         "on_change": {
           "description": "A command that applies a new value ({value}); the dialog stays open.",
+          "type": "string"
+        },
+        "on_drop": {
+          "description": "tiles: the command that moves {value}, what was dropped, to the tile {key}.",
           "type": "string"
         },
         "options": {

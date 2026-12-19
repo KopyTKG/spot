@@ -1,6 +1,7 @@
 # Tiles whose rows a command prints, read again while the dialog is open: five
 # pretend workspaces as cards, with a picture and their windows. Picking one goes
-# there; the active one is lit.
+# there; the active one is lit. Drag a window onto a space, or pick it up with
+# Ctrl+X and put it down with Enter.
 
 title  = "Workspaces"
 width  = 640
@@ -16,3 +17,13 @@ height    = 70
 run       = "\"$SPOT_CONFIG_DIR/demo.sh\" spaces"
 on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set space {key}"
 refresh   = 1000     # another program may have gone elsewhere
+accepts   = ["window"]
+on_drop   = "\"$SPOT_CONFIG_DIR/demo.sh\" move {value} {key}"
+
+[[items]]
+type    = "list"
+id      = "window"
+run     = "\"$SPOT_CONFIG_DIR/demo.sh\" windows"
+headers = ["Window", "Space"]
+height  = 130
+refresh = 1000
