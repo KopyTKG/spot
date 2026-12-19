@@ -3,9 +3,11 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.18.0 — 2026-12-19
 
-Dialogs that stay current, and layout.
+Dialogs that stay current, items side by side, and one dialog taking another's place. Existing configs keep working.
+
+**New**
 
 - `refresh` on `switch`, `segmented`, `scale`, `meter` and `image` reads their value again every so many ms while the
   dialog is open; one fed by a mod (`from`) follows its value. A slider being dragged and a value picked for the submit
@@ -24,8 +26,32 @@ Dialogs that stay current, and layout.
   ([#81](https://github.com/KopyTKG/spot/issues/81)).
 - `accepts` and `on_drop` on `tiles`: drag a row of a list or a tile onto a tile, or pick it up with Ctrl+X and put it
   down with Enter ([#78](https://github.com/KopyTKG/spot/issues/78)).
-- The message of a reading that failed goes away once one works.
+- `replace = true` in a config, or `spot --replace`: a dialog takes the place of the one on screen, in the same window,
+  instead of waiting behind it. The one replaced is cancelled; one running its command is waited for ([#74](https://github.com/KopyTKG/spot/issues/74)).
+- `layer = "overlay"` in a dialog or `daemon.toml` shows dialogs above fullscreen windows ([#75](https://github.com/KopyTKG/spot/issues/75)).
 - A new [example](examples/mods): a firewall dialog for ufw, from a parser, a mod and no script.
+
+**Changed**
+
+- Esc stops a running `submit.exec`, with what it started, and cancels the dialog. A program that a submit leaves running
+  is not waited for past 2 s.
+- While a password prompt is up, no other spot dialog takes the keyboard, and a second prompt waits for the first, so a
+  password is never typed into another dialog.
+- What a failed `submit.exec` printed is no longer added to the answer when the dialog stays open (`on_error = "show"`).
+- A root command too long for the password popup to show in full is refused, not cut.
+- A dialog that uses mods is checked for trust before any of its commands runs, not only before its mods.
+
+**Fixed**
+
+- In a list, Enter, the arrows, Tab and shortcuts pressed right after typing act on the rows of what is typed, not on those
+  shown before it.
+- A mod's switch row in a menu whose call fails shows the mod's last position at once, and why it failed stays shown.
+- A password item shows its `placeholder`.
+- The message of a reading that failed goes away once one works.
+- A `--oneshot` dialog uses the `layer` of `daemon.toml`.
+- Mod hosts: programs of a pipeline that could not be started whole are ended, nothing a mod started is left behind when it
+  is stopped, and the leftovers of a daemon that is gone are found also when its process id was taken by another program.
+- `spot mods check` warns about a file redirected in without `-`, as about a pipe.
 
 ## 0.17.0 — 2026-12-09
 
@@ -132,7 +158,7 @@ Lists that update while open, and tables ([#26](https://github.com/KopyTKG/spot/
     `[permissions.app]`: the entry file spot found and checked, through `uwsm-app` or `gio launch`.
     Refused while a mod may write the entry, the program its `Exec` runs or a file it names, where
     D-Bus activation finds what it starts, or what chooses programs. With `hyprland.read.clients` and `hyprland.window.focus`, a mod can focus an
-    app if it is open and start it if not ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness)).
+    app if it is open and start it if not ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness-disk)).
 - `hyprland.read.workspaces`: a named workspace (whose id Hyprland gives as null) is no longer said to
   be active whenever another named one is.
 
@@ -174,7 +200,7 @@ them onto the PATH ([launcher.md](docs/launcher.md#recipes)):
 ## 0.13.0 — 2026-12-06
 
 More built-in actions ([#67](https://github.com/KopyTKG/spot/issues/67)), so that the last of
-hypr-setup's scripts can be mods ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness),
+hypr-setup's scripts can be mods ([modding.md](docs/modding.md#built-in-actions-service-process-notify-clipboard-open-terminal-app-audio-brightness-disk),
 [hyprland-actions.md](docs/hyprland-actions.md)):
 
 - `audio.read.outputs` and `audio.output.default`: PipeWire's outputs, and the default one, set by

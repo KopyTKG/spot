@@ -47,8 +47,9 @@ What mid and big tools need, and widgets alone do not give:
 | [0.10.x](https://github.com/KopyTKG/spot/milestone/8) | **Fewer wrapper scripts:** list rows ([#46](https://github.com/KopyTKG/spot/issues/46)) and initial values ([#48](https://github.com/KopyTKG/spot/issues/48)) from commands, a config finding its folder ([#50](https://github.com/KopyTKG/spot/issues/50)), opening dialogs in one process ([#49](https://github.com/KopyTKG/spot/issues/49)), list previews ([#47](https://github.com/KopyTKG/spot/issues/47)), an image item ([#45](https://github.com/KopyTKG/spot/issues/45)) | wrapper scripts of a real setup removed |
 | [0.11](https://github.com/KopyTKG/spot/milestone/5) | **Trust:** approvals only root can write, fingerprints for configs, CSS and scripts, a built-in manager ([draft](framework.md)) | a cloned setup reviewed and approved in one window |
 | [0.12](https://github.com/KopyTKG/spot/milestone/6) | **Actions:** built-in actions for mods, root commands confirmed each time, unsandboxed mods as an alpha ([draft](framework.md)) | real shell scripts replaced |
-| [0.17](https://github.com/KopyTKG/spot/milestone/3) | Layout containers; live lists and tables; row actions | [firewall](../examples/mods/firewall) and ["Open With"](../examples/open-with.toml) tools |
-| [0.18](https://github.com/KopyTKG/spot/milestone/4) | Window mode; a long-running backend exchanging JSON lines with the window | a small control centre |
+| [0.17](https://github.com/KopyTKG/spot/milestone/3) | Live lists and tables; row actions | [firewall](../examples/mods/firewall) and ["Open With"](../examples/open-with.toml) tools |
+| 0.18 | What was left of 0.17: controls, meters and tiles that follow their values, `info`, `graph`, cards, containers, moving things onto tiles; `replace` and `layer` | the firewall tool, a pretend [workspace overview](../examples/components/workspaces.toml) |
+| [0.19](https://github.com/KopyTKG/spot/milestone/4) | Window mode; a long-running backend exchanging JSON lines with the window | a small control centre |
 
 **What removes shell scripts.** From a real setup of 63: [0.10.x](https://github.com/KopyTKG/spot/milestone/8)
 takes away wrappers around dialogs, root commands ([#37](https://github.com/KopyTKG/spot/issues/37)) most of a firewall tool, built-in
@@ -64,8 +65,9 @@ trees have used it.
 Open design questions, to settle before the release that needs them:
 
 - 0.11: what the root-owned helper reads and shows by itself; checking files without slowing menus.
-- 0.17: how containers nest in TOML without becoming unreadable.
-- 0.18: how a mod host and a backend share one model; the backend protocol, its versioning, and what
+- ~~0.17: how containers nest in TOML without becoming unreadable~~: they name their items by id, and the list of items
+  stays flat (0.18).
+- 0.19: how a mod host and a backend share one model; the backend protocol, its versioning, and what
   happens when the backend dies.
 
 ## Where 0.9 stands
@@ -120,8 +122,8 @@ Not tied to a release above:
 
 - **"Open With" by file type** ([#13](https://github.com/KopyTKG/spot/issues/13)); its extra keys
   should come from the general row actions.
-- **Components with no release** ([#40](https://github.com/KopyTKG/spot/issues/40)): tabs, a number stepper, tables with real
-  columns, a grid layout and more.
+- **Components with no release** ([#40](https://github.com/KopyTKG/spot/issues/40)): tabs, a number stepper, split views
+  and more.
 - **A filesystem watcher for the app index**, so an edited `.desktop` file shows at once.
 - **Desktop actions** ("New Window", "New Private Window") as secondary entries of an app.
 - **`spot --check`** to validate a config.
@@ -170,6 +172,7 @@ Not tied to a release above:
 | 0.16.2 | A unit's program named without a folder (Waybar's `kill`) is checked where systemd may find it, not refused |
 | 0.16.3 | The root password popup takes a theme from `/etc/spot/askpass.css`, root's alone; never from yours |
 | 0.17.0 | Lists and menu pages that update while open (`refresh`, F5, a mod's value followed); tables with `headers` ([#26](https://github.com/KopyTKG/spot/issues/26)) |
+| 0.18.0 | Controls, meters and tiles that follow their values; `info`, `graph`, cards; `row`, `column`, `grid`; moving things onto tiles; `replace`; `layer` ([#26](https://github.com/KopyTKG/spot/issues/26), [#73](https://github.com/KopyTKG/spot/issues/73) to [#81](https://github.com/KopyTKG/spot/issues/81)) |
 
 ## Not planned
 

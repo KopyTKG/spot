@@ -1508,7 +1508,7 @@ write 64 MB within an hour.
 
 ### Broken messages between daemon and host
 
-The other side is not trusted, all the less once any program can be a backend (0.18).
+The other side is not trusted, all the less once any program can be a backend (0.19).
 
 | Case | What the daemon does |
 |------|----------------------|
@@ -1583,7 +1583,7 @@ outside spot's mods.
 
 ### One model for mods and backends
 
-A mod host and a long-running **external backend** (0.18) are the same thing to the daemon: a
+A mod host and a long-running **external backend** (0.19) are the same thing to the daemon: a
 process that publishes values and answers requests in JSON lines. A mod host is simply a backend
 that runs Lua.
 
