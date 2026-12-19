@@ -147,6 +147,8 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 		root.Append(t)
 	}
 
+	head := root.LastChild() // the title, if any
+
 	// Shown when an exec command fails and on_error = "show", or a control's does.
 	execErr := gtk.NewLabel("")
 	execErr.AddCSSClass("spot-error")
@@ -192,7 +194,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 		root.Append(f)
 	}
 
-	root.Append(execErr)
+	placeError(root, execErr, head, cfg)
 	d.root = root
 	d.firstFocus = b.firstFocus
 	if d.firstFocus == nil {

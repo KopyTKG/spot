@@ -107,3 +107,21 @@ func TestAWindowIsSubmitted(t *testing.T) {
 	sh.shown.onKey(gdk.KEY_Return, 0, nil)
 	waitFor(t, "the answer", func() bool { r, ended := answered(j); return ended && r.Code == 0 && r.Stdout == "yes\n" })
 }
+
+// What went wrong is said where it shows: under the title, not below the end of
+// a window that was as high as its dialog before.
+func TestAWindowShowsWhatWentWrong(t *testing.T) {
+	for _, toml := range []string{
+		"title='T'\n[[items]]\ntype='info'\nid='a'\nlabel='A'\nvalue='x'\n[[items]]\ntype='button'\nid='b'\nlabel='B'\nexec='echo no >&2; exit 1'\n",
+		"[[items]]\ntype='button'\nid='b'\nlabel='B'\nexec='echo no >&2; exit 1'\n",
+	} {
+		sh, _ := windowShell(t, toml)
+		widgetByClass(sh.shown.root, "spot-button").(interface{ Activate() bool }).Activate()
+		waitFor(t, "the error", func() bool { return errorShown(sh.shown) == "no" })
+		line := gtk.BaseWidget(widgetByClass(sh.shown.root, "spot-error"))
+		waitFor(t, "its place", func() bool { return line.Height() > 0 })
+		if _, y, ok := line.TranslateCoordinates(sh.win, 0, float64(line.Height())); !ok || y > float64(sh.win.Height()) {
+			t.Errorf("it ends at %v of %d", y, sh.win.Height())
+		}
+	}
+}
