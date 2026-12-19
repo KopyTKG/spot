@@ -58,8 +58,10 @@ type builder struct {
 
 	acts       *actionMenu
 	itemTarget func() (target, bool) // of the item being built: what its actions act on
-	meterValue func() string
-	imageValue func() string
+	shown      func() string         // of the item being built, if it only shows something: what it shows
+	// fallbackFocus is where the keyboard starts in a dialog with nothing else
+	// to be on: a row that can only be copied.
+	fallbackFocus gtk.Widgetter
 
 	// live controls (see live.go)
 	refreshers []func()   // re-read each state
@@ -78,7 +80,7 @@ func (b *builder) focus(w gtk.Widgetter) {
 func (b *builder) item(item config.Item) *gtk.Box {
 	row := gtk.NewBox(gtk.OrientationVertical, 4)
 	row.AddCSSClass("spot-item")
-	if item.Label != "" && item.Type != "toggle" && item.Type != "switch" && item.Type != "button" {
+	if item.Label != "" && item.Type != "toggle" && item.Type != "switch" && item.Type != "button" && item.Type != "info" {
 		lbl := gtk.NewLabel(item.Label)
 		lbl.AddCSSClass("spot-label")
 		lbl.SetXAlign(0)
@@ -93,6 +95,7 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		row.Append(lbl)
 	}
 	groups := len(b.nav.groups)
+	b.shown = nil
 	var input gtk.Widgetter // the widget .spot-invalid is put on and focus goes to
 	var onEdit func(func()) // registers a callback for edits (clears .spot-invalid)
 	switch item.Type {
@@ -114,6 +117,8 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		b.scale(item, row)
 	case "meter":
 		b.meter(item, row)
+	case "info":
+		b.info(item, row)
 	case "image":
 		b.image(item, row)
 	case "switch":
@@ -134,7 +139,7 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		of = b.wholeItem(item, row)
 		b.acts.right(row, of)
 	}
-	if item.Type != "meter" && item.Type != "image" && item.Type != "separator" {
+	if item.Type != "meter" && item.Type != "image" && item.Type != "separator" && (item.Type != "info" || item.Copy) {
 		s := stop{row: row, kind: item.Type, target: of}
 		if len(b.nav.groups) > groups {
 			s.tiles = b.nav.groups[groups]
@@ -171,15 +176,13 @@ func (b *builder) item(item config.Item) *gtk.Box {
 
 // wholeItem is the target of an item that is one thing: its value now.
 func (b *builder) wholeItem(item config.Item, row *gtk.Box) func() (target, bool) {
-	meter, picture := b.meterValue, b.imageValue
+	shown := b.shown
 	return func() (target, bool) {
 		t := target{label: item.Label, set: b.cfg.Actions[item.Actions], outside: item.From != "", allowDash: item.AllowLeadingDash, at: row}
 		if get := b.values[item.ID]; get != nil {
 			t.value = get()
-		} else if item.Type == "meter" && meter != nil {
-			t.value = meter()
-		} else if item.Type == "image" && picture != nil {
-			t.value = picture()
+		} else if shown != nil {
+			t.value = shown()
 		}
 		return t, true
 	}

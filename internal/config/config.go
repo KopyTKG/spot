@@ -79,7 +79,7 @@ type Opacity struct {
 
 type Item struct {
 	Include      string // a file whose items stand here; the entry has no other key
-	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter
+	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter | image | info
 	ID           string
 	Label        string
 	Placeholder  string
@@ -96,6 +96,8 @@ type Item struct {
 	Match        string   // list: "contains" (default) | "smart" (see smartScore)
 	Details      bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
 	Headers      []string // list: rows are "A<TAB>B<TAB>…", shown as cells under these headers; the value is the first
+	Value        string   // info: what it shows (or state, or from)
+	Copy         bool     // info: picking the row copies the value
 	File         string   // image: the picture to show (or state: a command naming it)
 	Preview      string   `spot:"command"`       // list, apps: a command run for the selected row, shown beside
 	PreviewType  string   `toml:"preview_type"`  // "text" (default) | "image"
@@ -103,7 +105,7 @@ type Item struct {
 	Separator    *string  // list (multi): joins the selected options (default newline)
 	Query        string   // list, apps: text the search box starts with (SPOT_QUERY overrides it)
 	HideEmpty    bool     `toml:"hide_empty"` // list, apps: the results list is hidden while it has no rows (a bare search bar)
-	Refresh      int      // list with run, from or parse: ms between readings of its rows while open (0: only on F5, after an action)
+	Refresh      int      // list with run, from or parse, control with state or from: ms between readings while open (0: only on F5, after an action)
 	Collapsible  bool     // list: options are "GROUP<TAB>ROW"; groups fold and unfold (see package match)
 	Collapsed    *bool    // list (collapsible): groups start folded (default true)
 	GroupSep     *string  `toml:"group_separator"` // list (collapsible): what splits group from row (default tab)
@@ -125,8 +127,13 @@ type Item struct {
 	Action   ActionCall `spot:"action"`  // button: a built-in action it does instead: { do = "...", <its arguments> }
 	Close    bool       // button: start the command and close the dialog
 	Timeout  int        // ms a control's command may take (default 10000)
-	Format   string     // meter: the text beside the bar, with {value} (default "{value}")
-	Switches bool       // list: rows are "LABEL<TAB>KEY<TAB>on|off"; rows with a state are switches
+	// meter: past these the row is marked, for a stylesheet (see MeterLevel).
+	WarnBelow *float64 `toml:"warn_below"`
+	WarnAbove *float64 `toml:"warn_above"`
+	CritBelow *float64 `toml:"crit_below"`
+	CritAbove *float64 `toml:"crit_above"`
+	Format    string   // meter: the text beside the bar, with {value} (default "{value}")
+	Switches  bool     // list: rows are "LABEL<TAB>KEY<TAB>on|off"; rows with a state are switches
 
 	// Mods (see mods.go).
 	From             string // list, switch, segmented, scale: <mod>.<value> to show

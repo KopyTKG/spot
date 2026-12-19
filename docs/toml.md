@@ -466,9 +466,9 @@ outside it are refused), and a file cannot include itself. Menus take more pages
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`. An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`, `info`. An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
-| `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading |
+| `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading; for `info` it stands beside the value |
 | `placeholder` | field, password, text, list | Greyed-out hint text |
 | `query` | list, apps | Text the search box starts with (`SPOT_QUERY` overrides it) |
 | `hide_empty` | list, apps | Hide the results list while it has no rows: just a search bar until you type something that matches (a Spotlight / run-dialog look) |
@@ -809,6 +809,34 @@ on_change = "my-settings set waybar {value}"     # {value} is on or off
   to the request as its argument.
 - `timeout` on the item bounds the commands (ms, default 10000).
 
+#### Tiles from a command or a mod
+
+Instead of `[[items.tiles]]`, the tiles can come from `run`, `run` with `parse`, or `from`, as the
+rows of a list do. A grid of workspaces that shows which one is active and goes to the one picked:
+
+```toml
+[[items]]
+type      = "tiles"
+id        = "workspace"
+columns   = 5
+run       = "my-workspaces"                        # 1<TAB>1<TAB>on, 2<TAB>2<TAB>off ...
+on_change = "hyprctl dispatch workspace {key}"     # the dialog stays; without it a pick submits {id}
+refresh   = 1000
+```
+
+- A line of `run` is `LABEL<TAB>KEY<TAB>on|off<TAB>ICON`; all but the label can be left out. The key
+  is the tile's value (the label when there is none) and the icon a name from the icon theme. Rows of
+  `from` and `parse` have the same `label`, `key`, `state` and `icon`.
+- A tile with a state shows it. With `on_change` (for `run`) or `call` (for `from`) picking it
+  switches it and the dialog stays open: the command gets `{key}` and the new `{value}`
+  (`on` or `off`), the request the two as its arguments. A tile without a state is an ordinary choice.
+- The tiles are read again on F5 or Ctrl+R, after a switch and an action with `stay`, every `refresh`
+  ms (at least `500`), and as a mod's value changes. The tile the keyboard is on and the picked one
+  stay, by their key.
+- When a reading fails, why is said and the tiles stay, but their states show `…` until one works.
+- With no tiles to choose from, Enter does nothing. A key starting with `-` is not given to
+  `on_change`, `call` or an action unless `allow_leading_dash = true`.
+
 ### `toggle`
 
 A checkbox labelled with `label`.
@@ -859,6 +887,7 @@ staying open. `toggle` is different: it only changes what is submitted.
 | `state` | Command that prints the current value. Run when the dialog opens and again after every change made in it (of any control: one setting may change another) |
 | `on_change` | Command that applies a new value. `{value}`, `{id}` and `{key}` are shell-quoted; the value is also in `$SPOT_VALUE` |
 | `timeout` | ms a command may take before it is killed and reported (default `10000`) |
+| `refresh` | Read `state` (or `from`) again every so many ms while the dialog is open, at least `500`. Not set: only when the dialog opens, after a change, and on F5 or Ctrl+R |
 
 - Commands run with `sh -c` in the caller's environment and directory, off the UI thread.
 - The value is the **last line** printed. For a switch, `on` / `off`, `true` / `false`, `1` / `0`,
@@ -868,7 +897,12 @@ staying open. `toggle` is different: it only changes what is submitted.
 - Without `state`, `on_change` may print the value it settled on.
 - A control keeps its value for `[submit]`, if there is one. Enter on a focused switch, segment or
   button activates it rather than submitting; Up and Down move between controls (not off a slider).
-- A change made elsewhere while the dialog is open is not noticed until the next change in it.
+- A change made elsewhere while the dialog is open shows with `refresh`, and for a mod's value
+  (`from`) as soon as the mod has it, in a dialog the daemon shows. Else it waits for the next
+  change made in the dialog, or F5.
+- `refresh` skips a turn while the last reading still runs, the control is being changed or the
+  dialog is busy. A control that only goes into `[submit]` (no `on_change` or `call`) is not read
+  again by it once you have picked something.
 
 Complete examples: [`settings.toml`](../examples/settings.toml), [`switches.toml`](../examples/switches.toml).
 
@@ -915,8 +949,8 @@ A line between groups of items, under its `label` if it has one.
 
 ### `image`
 
-A picture in the dialog: a file, or the file a command names, asked again after changes like a
-meter.
+A picture in the dialog: a file, or the file a command names, asked again after changes and every
+`refresh` ms, like a meter.
 
 ```toml
 [[items]]
@@ -966,10 +1000,50 @@ format = "{value} %"
 | `state`, or `from` | one is needed | A command printing the number (a trailing `%` is fine), or a mod's value |
 | `min`, `max` | `0`, `100` | The ends of the bar; a number outside is shown as it is, with the bar full or empty |
 | `format` | `{value}` | The text beside the bar |
+| `refresh` | none | Read it again every so many ms while the dialog is open, at least `500` |
+| `warn_below`, `warn_above` | none | Below or above this number the row has the class `.spot-meter-warn`, and the bar is amber |
+| `crit_below`, `crit_above` | none | The same with `.spot-meter-crit` and red; it takes the place of the warning |
 
-It is read when the dialog opens and after every change made in it, not on a timer. A value that
-cannot be read shows `…`. Hovering shows the formatted text, with the number under it when the text does not hold it. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
+```toml
+[[items]]
+type       = "meter"
+label      = "Disk"
+state      = "df --output=pcent / | tail -1"
+format     = "{value} %"
+refresh    = 5000
+warn_above = 80
+crit_above = 95
+```
+
+It is read when the dialog opens, after every change made in it, every `refresh` ms, and a mod's
+value as the mod gives a new one. The limits are in the meter's own numbers, and a number equal to
+one is not past it. A value that cannot be read shows `…`, not an old number, and no limit is
+marked. Hovering shows the formatted text, with the number under it when the text does not hold it. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
 `.spot-meter-text`, `.spot-unknown`.
+
+### `info`
+
+A value beside its label, which nobody can change here: an address, a kernel, whether something runs.
+
+```toml
+[[items]]
+type    = "info"
+label   = "Address"
+state   = "hostname -i"
+refresh = 5000
+copy    = true
+```
+
+| Key | Default | |
+|-----|---------|---|
+| `value`, `state` or `from` | exactly one is needed | The text itself, a command printing it (its last line), or a mod's value |
+| `copy` | `false` | A click, or Enter on the row, copies the value to the clipboard (`wl-copy`), and the row says so for a moment. Without it the keyboard does not stop on the row |
+| `refresh` | none | Read it again every so many ms while the dialog is open, at least `500` |
+
+It is read as a [meter](#meter) is. A value that cannot be read shows `…`, and why is said under the
+dialog; an empty one shows `–`. A long value is cut with an ellipsis, and hovering shows all of it.
+The value is not part of what the dialog submits. Actions get it as `$SPOT_VALUE`. Classes:
+`.spot-info-row`, `.spot-info-label`, `.spot-info-value`, `.spot-unknown`, `.spot-copied`.
 
 ### Lists with switches
 

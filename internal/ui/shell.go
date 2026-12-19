@@ -53,13 +53,14 @@ func (s *Shell) Init() {
 	}
 	// Default look of the keyboard cursor; any theme CSS overrides it.
 	cursor := gtk.NewCSSProvider()
-	cursor.LoadFromString(".spot-picked { background: alpha(currentColor, 0.18); }\n.spot-tile.spot-on { box-shadow: inset 0 -4px currentColor; }\n.spot-tile.spot-unknown { opacity: 0.5; }\n.spot-detail .spot-app-name { font-weight: bold; }\n.spot-preview-text { font-family: monospace; font-size: smaller; padding: 6px 8px; }\n.spot-image-note { opacity: 0.7; }\n.spot-detail .spot-app-comment { opacity: 0.65; font-size: smaller; }\n.spot-tile:hover { background: alpha(currentColor, 0.08); }\n.spot-busy { opacity: 0.6; }\n.spot-control:focus-visible, .spot-scale:focus-visible, .spot-toggle:focus-visible { outline: 2px solid alpha(currentColor, 0.8); outline-offset: 2px; }\n.spot-cursor { outline: 2px solid alpha(currentColor, 0.8); outline-offset: -2px; border-radius: 12px; }")
+	cursor.LoadFromString(".spot-picked { background: alpha(currentColor, 0.18); }\n.spot-tile.spot-on { box-shadow: inset 0 -4px currentColor; }\n.spot-tile.spot-unknown { opacity: 0.5; }\n.spot-detail .spot-app-name { font-weight: bold; }\n.spot-preview-text { font-family: monospace; font-size: smaller; padding: 6px 8px; }\n.spot-image-note { opacity: 0.7; }\n.spot-info-label { opacity: 0.7; }\n.spot-info-row.spot-unknown .spot-info-value { opacity: 0.5; }\n.spot-detail .spot-app-comment { opacity: 0.65; font-size: smaller; }\n.spot-tile:hover { background: alpha(currentColor, 0.08); }\n.spot-busy { opacity: 0.6; }\n.spot-control:focus-visible, .spot-scale:focus-visible, .spot-toggle:focus-visible { outline: 2px solid alpha(currentColor, 0.8); outline-offset: 2px; }\n.spot-cursor { outline: 2px solid alpha(currentColor, 0.8); outline-offset: -2px; border-radius: 12px; }")
 	gtk.StyleContextAddProviderForDisplay(
 		gdk.DisplayGetDefault(), cursor, uint(gtk.STYLE_PROVIDER_PRIORITY_FALLBACK))
-	// The chosen action must show over the GTK theme, which styles buttons; a
+	// The chosen action and a meter past its limit must show over the GTK theme,
+	// which styles buttons and bars; a
 	// config's CSS is still above this.
 	actions := gtk.NewCSSProvider()
-	actions.LoadFromString(".spot-action.spot-cursor { background: alpha(currentColor, 0.15); }\n.spot-action-key { opacity: 0.6; font-size: smaller; }\n.spot-action-question { padding: 6px 10px; }\n.spot-heading { opacity: 0.6; font-size: smaller; font-weight: bold; padding-top: 6px; }")
+	actions.LoadFromString(".spot-action.spot-cursor { background: alpha(currentColor, 0.15); }\n.spot-action-key { opacity: 0.6; font-size: smaller; }\n.spot-action-question { padding: 6px 10px; }\n.spot-meter-warn > .spot-meter > trough > progress { background: #e5a50a; }\n.spot-meter-crit > .spot-meter > trough > progress { background: #e01b24; }\n.spot-heading { opacity: 0.6; font-size: smaller; font-weight: bold; padding-top: 6px; }")
 	gtk.StyleContextAddProviderForDisplay(gdk.DisplayGetDefault(), actions, uint(gtk.STYLE_PROVIDER_PRIORITY_SETTINGS))
 
 	win := gtk.NewApplicationWindow(s.app)

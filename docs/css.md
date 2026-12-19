@@ -123,6 +123,8 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-check`, `.spot-check-row`, `.spot-checked` | A tick box, its row, and the line listing what is ticked (`check`) |
 | `.spot-tile-state` | "On" / "Off" on a tile that switches; the tile has `.spot-on`, `.spot-unknown`, `.spot-busy` |
 | `.spot-meter-row`, `.spot-meter`, `.spot-meter-text` | A `meter`: its box, bar (`trough` and `progress` inside) and text |
+| `.spot-meter-warn`, `.spot-meter-crit` | Added to `.spot-meter-row` while the number is past `warn_*` or `crit_*`; never both. The bar is amber or red unless your stylesheet says otherwise (`.spot-meter-crit .spot-meter progress`) |
+| `.spot-info-row`, `.spot-info-label`, `.spot-info-value` | An `info` row and its two texts; `.spot-unknown` while the value cannot be read, `.spot-copied` for a moment after it was copied. With `copy` the row is a `button` |
 | `.spot-text-scroll` | `text` scroller |
 | `.spot-text` | `text` view (`GtkTextView`) |
 | `.spot-text-placeholder` | `text` placeholder label |

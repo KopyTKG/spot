@@ -81,7 +81,9 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	// Rows that are a command's lines need no mod: they are read here, and from
 	// then on are like rows from stdin.
 	for i := range cfg.Items {
-		if it := &cfg.Items[i]; it.Type == "list" && it.Lines() {
+		if it := &cfg.Items[i]; it.Type == "tiles" && it.Lines() {
+			_, it.Rows, it.Note = FetchRows(context.Background(), cfg.Check, *it, req.Env, req.Dir, nil)
+		} else if it.Type == "list" && it.Lines() {
 			var options []string
 			options, _, it.Note = FetchRows(context.Background(), cfg.Check, *it, req.Env, req.Dir, nil)
 			if it.Note == "" {
@@ -135,7 +137,7 @@ func stdinLines(s string) []string {
 // fetch gets what an item shows from a mod, before the dialog is drawn. A
 // failure does not keep the dialog from opening: it is said under the item.
 func fetch(check shell.Check, it *config.Item, req protocol.Request, mods config.ModSource) {
-	if it.Lines() || it.Type != "list" || it.From == "" && it.Parse == "" {
+	if it.Lines() || it.Type != "list" && it.Type != "tiles" || it.From == "" && it.Parse == "" {
 		return // already read, with no mod; or nothing of a mod
 	}
 	if mods == nil {
@@ -146,14 +148,17 @@ func fetch(check shell.Check, it *config.Item, req protocol.Request, mods config
 }
 
 // FetchRows gets the rows of a list, as when its dialog opened and again while
-// it is open (refresh, F5, after an action): a command's lines (options), or a
-// mod's rows. note says what went wrong; rows may come with it (an old value of
+// it is open (refresh, F5, after an action): a command's lines (options; rows for
+// tiles), or a mod's rows. note says what went wrong; rows may come with it (an old value of
 // a mod, whose switch positions are then unknown).
 func FetchRows(ctx context.Context, check shell.Check, it config.Item, env []string, dir string, mods config.ModSource) (options []string, rows []config.Row, note string) {
 	if it.Lines() {
 		out, err := outputCtx(ctx, check, it.Run, env, dir, it.CommandTimeout())
 		if err != nil {
 			return nil, nil, fmt.Sprintf("%s: %v", it.Run, err)
+		}
+		if it.Type == "tiles" {
+			return nil, it.LineRows(stdinLines(string(out))), ""
 		}
 		return stdinLines(string(out)), nil, ""
 	}

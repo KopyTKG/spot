@@ -9,14 +9,50 @@ import (
 	"time"
 )
 
-// validateLive checks the keys of the controls that apply at once.
-// MinRefresh is the shortest refresh of a list, in ms: a command run more
+// MinRefresh is the shortest refresh, in ms: a command run more
 // often than this would be the dialog's whole work.
 const MinRefresh = 500
 
 // MaxRefresh is the longest: a day.
 const MaxRefresh = 24 * 60 * 60 * 1000
 
+// readsState reports whether the item is one value read while the dialog is open.
+func (it *Item) readsState() bool {
+	switch it.Type {
+	case "switch", "segmented", "scale", "meter", "image", "info":
+		return true
+	}
+	return false
+}
+
+// checkLevels wants the limits of a meter in an order that can all be seen.
+func (it *Item) checkLevels() error {
+	past := func(a, b *float64) bool { return a != nil && b != nil && *a > *b }
+	switch {
+	case past(it.CritBelow, it.WarnBelow):
+		return errors.New("crit_below must not be above warn_below")
+	case past(it.WarnAbove, it.CritAbove):
+		return errors.New("crit_above must not be below warn_above")
+	case past(it.WarnBelow, it.WarnAbove), past(it.CritBelow, it.CritAbove), past(it.CritBelow, it.WarnAbove), past(it.WarnBelow, it.CritAbove):
+		return errors.New("a limit below must not be higher than one above: every number would be past one")
+	}
+	return nil
+}
+
+// MeterLevel is "crit", "warn" or "" for a meter's number: past a limit, and
+// not on it.
+func (it *Item) MeterLevel(n float64) string {
+	past := func(below, above *float64) bool { return below != nil && n < *below || above != nil && n > *above }
+	switch {
+	case past(it.CritBelow, it.CritAbove):
+		return "crit"
+	case past(it.WarnBelow, it.WarnAbove):
+		return "warn"
+	}
+	return ""
+}
+
+// validateLive checks the keys of the controls that apply at once.
 func (it *Item) validateLive() error {
 	fail := func(format string, args ...any) error {
 		return fmt.Errorf("item %q: "+format, append([]any{it.ID}, args...)...)
@@ -97,8 +133,13 @@ func (it *Item) validateLive() error {
 	}
 	switch {
 	case it.Refresh == 0:
-	case it.Type != "list" || it.Run == "" && it.From == "":
-		return fail("refresh applies to a list whose rows come from run or from")
+	case (it.Type == "list" || it.Type == "tiles") && it.Fed():
+	case it.readsState() && (it.State != "" || it.From != ""):
+	default:
+		return fail("refresh applies to a list or tiles whose rows come from run or from, and to a switch, segmented, scale, meter, image or info with state or from")
+	}
+	switch {
+	case it.Refresh == 0:
 	case it.Refresh < MinRefresh || it.Refresh > MaxRefresh:
 		return fail("refresh is in ms, from %d to %d", MinRefresh, MaxRefresh)
 	}
@@ -112,9 +153,9 @@ func (it *Item) validateLive() error {
 	case it.PreviewWidth < 0:
 		return fail("preview_width must not be negative")
 	}
-	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Switches
-	if !live && it.Type != "meter" && it.Type != "image" && (it.State != "" || it.OnChange != "") {
-		return fail("state and on_change only apply to switch, segmented, scale, meter, lists with switches and tiles")
+	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Switches || it.Type == "tiles" && it.Run != ""
+	if !live && it.Type != "meter" && it.Type != "image" && it.Type != "info" && (it.State != "" || it.OnChange != "") {
+		return fail("state and on_change only apply to switch, segmented, scale, meter, image, info, lists with switches, tiles with run and each of [[items.tiles]]")
 	}
 	if it.Type == "meter" {
 		switch {
@@ -125,10 +166,39 @@ func (it *Item) validateLive() error {
 		case it.Min != nil && it.Max != nil && *it.Max <= *it.Min:
 			return fail("max must be greater than min")
 		}
+		if err := it.checkLevels(); err != nil {
+			return fail("%v", err)
+		}
 	} else if it.Format != "" {
 		return fail("format only applies to a meter")
+	} else if it.WarnBelow != nil || it.WarnAbove != nil || it.CritBelow != nil || it.CritAbove != nil {
+		return fail("warn_below, warn_above, crit_below and crit_above only apply to a meter")
+	}
+	if it.Type == "info" {
+		n := 0
+		for _, from := range []string{it.Value, it.State, it.From} {
+			if from != "" {
+				n++
+			}
+		}
+		switch {
+		case n != 1:
+			return fail("an info row shows exactly one of value, state and from")
+		case strings.ContainsAny(it.Value, "\r\n"):
+			return fail("value is one line")
+		case it.OnChange != "" || it.Default != nil:
+			return fail("an info row only shows: it takes no on_change or default")
+		}
+	} else if it.Value != "" || it.Copy {
+		return fail("value and copy only apply to an info row")
 	}
 	if it.Type == "tiles" {
+		switch {
+		case it.Fed() && len(it.Tiles) > 0:
+			return fail("tiles come from run or from, or are written as [[items.tiles]], not both")
+		case it.State != "":
+			return fail("state goes with each of [[items.tiles]]; rows from run or from say theirs")
+		}
 		for i := range it.Tiles {
 			if err := it.Tiles[i].validate(); err != nil {
 				return fail("tile %d: %v", i+1, err)

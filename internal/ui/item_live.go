@@ -27,7 +27,7 @@ func (b *builder) live(c *control, w gtk.Widgetter) {
 	}
 	gtk.BaseWidget(w).AddCSSClass("spot-control")
 	b.values[c.item.ID] = func() string { return c.value }
-	b.refreshers = append(b.refreshers, c.refresh)
+	b.keepRead(c)
 	b.focus(w)
 }
 
@@ -170,7 +170,7 @@ func (b *builder) segmented(item config.Item, row *gtk.Box) {
 	start := buttons[max(slices.Index(item.Options, c.value), 0)]
 	b.modControl(c, box, box)
 	b.values[item.ID] = func() string { return c.value }
-	b.refreshers = append(b.refreshers, c.refresh)
+	b.keepRead(c)
 	b.focus(start)
 }
 
@@ -270,5 +270,5 @@ func (b *builder) liveScale(item config.Item, sc *gtk.Scale) {
 		})
 	}))
 	b.values[item.ID] = format
-	b.refreshers = append(b.refreshers, c.refresh)
+	b.keepRead(c)
 }

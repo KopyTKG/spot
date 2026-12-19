@@ -130,14 +130,14 @@ func TestKeysThroughControls(t *testing.T) {
 	pump(func() bool { return false }) // the states are read
 	k.wants("start", []string{k.at()}, "switch")
 	k.wants("down", k.walk(gdk.KEY_Down, 6),
-		"toggle button", "check A check box", "segment Balanced", "scale", "scale", "scale")
+		"toggle button", "check A check box", "segment Balanced", "scale", "button", "button") // past the meter, to the info row that copies
 	var scales []*gtk.Scale
 	find[*gtk.Scale](k.d.root, &scales)
 	if scales[0].Value() != 40 {
 		t.Errorf("walking moved the slider to %v", scales[0].Value())
 	}
-	k.wants("up, out of the slider", k.walk(gdk.KEY_Up, 5),
-		"segment Balanced", "check A check box", "toggle button", "switch", "switch")
+	k.wants("up, out of the slider", k.walk(gdk.KEY_Up, 6),
+		"scale", "segment Balanced", "check A check box", "toggle button", "switch", "switch")
 	k.walk(gdk.KEY_Down, 3)
 	k.wants("within the segments", append(k.walk(gdk.KEY_Right, 2), k.walk(gdk.KEY_Left, 3)...),
 		"segment Fast", "segment Fast", "segment Balanced", "segment Saver", "segment Saver")

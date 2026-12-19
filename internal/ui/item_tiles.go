@@ -31,8 +31,8 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 		current = item.DefaultString()
 	}
 	children := make([]*gtk.FlowBoxChild, len(tiles))
-	picks := make([]*gtk.Label, len(tiles)) // "●" marker, shown on the picked tile
-	flips := make([]func(), len(tiles))     // of the tiles that switch something; else nil
+	picks := make([]*gtk.Label, len(tiles))
+	flips := make([]func(), len(tiles)) // of the tiles that switch something; else nil
 	targets := make([]func() (target, bool), len(tiles))
 	for i, tl := range tiles {
 		tileBox := gtk.NewBox(gtk.OrientationVertical, 6)
@@ -128,23 +128,19 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 		b.activeID = item.ID
 	}
 	itemID := item.ID
-	group := &tileGroup{id: itemID, flow: flow, children: children, cols: cols, flips: flips, targets: targets}
+	group := &tileGroup{id: itemID, flow: flow, children: children, picks: picks, cols: cols, flips: flips, targets: targets}
 	b.nav.groups = append(b.nav.groups, group)
-	markPicked := func() {
-		for i, c := range children {
-			c.RemoveCSSClass("spot-picked")
-			picks[i].SetVisible(false)
-		}
-		if i := group.selected(); i >= 0 {
-			children[i].AddCSSClass("spot-picked")
-			// A "●" on a tile that switches something would read as "on".
-			picks[i].SetVisible(flips[i] == nil)
-		}
+	var fed *rowTiles
+	if item.Fed() {
+		fed = b.fedTiles(item, group, current)
 	}
-	markPicked()
+	group.mark()
 	d.hook(flow, flow.ConnectSelectedChildrenChanged(func() {
+		if fed != nil && fed.filling { // a new reading, nobody's pick
+			return
+		}
 		b.activeID = itemID
-		markPicked()
+		group.mark()
 	}))
 	focus := gtk.NewEventControllerFocus()
 	d.hook(focus, focus.ConnectEnter(func() {
@@ -160,22 +156,21 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 	flow.AddController(focus)
 
 	b.values[item.ID] = func() string {
-		selected := flow.SelectedChildren()
-		if len(selected) == 0 {
-			return ""
+		i := group.selected()
+		switch {
+		case fed != nil && i >= 0 && i < len(fed.rows):
+			return fed.rows[i].Key
+		case i >= 0 && i < len(tiles):
+			return tiles[i].Value
 		}
-		idx := selected[0].Index()
-		if idx < 0 || idx >= len(tiles) {
-			return ""
-		}
-		return tiles[idx].Value
+		return ""
 	}
 
 	d.hook(flow, flow.ConnectChildActivated(func(child *gtk.FlowBoxChild) {
 		flow.SelectChild(child)
 		b.activeID = itemID
-		if i := child.Index(); i >= 0 && i < len(flips) && flips[i] != nil {
-			flips[i]()
+		if i := child.Index(); i >= 0 && i < len(group.flips) && group.flips[i] != nil {
+			group.flips[i]()
 			return
 		}
 		if b.submit != nil {
@@ -239,10 +234,25 @@ type tileGroup struct {
 	id       string
 	flow     *gtk.FlowBox
 	children []*gtk.FlowBoxChild
+	picks    []*gtk.Label // the "●" of each, shown on the picked one
 	cols     int
+	fed      bool // its tiles come from a command or a mod (rowTiles): there may be none
 	flips    []func()
 	targets  []func() (target, bool)
 	stop     int // which item of the dialog this is, among those the keyboard walks
+}
+
+// mark shows which tile is picked.
+func (g *tileGroup) mark() {
+	for i, c := range g.children {
+		c.RemoveCSSClass("spot-picked")
+		g.picks[i].SetVisible(false)
+	}
+	if i := g.selected(); i >= 0 && i < len(g.children) {
+		g.children[i].AddCSSClass("spot-picked")
+		// A "●" on a tile that switches something would read as "on".
+		g.picks[i].SetVisible(g.flips[i] == nil)
+	}
 }
 
 // selected is the index of the section's selected tile, or -1.

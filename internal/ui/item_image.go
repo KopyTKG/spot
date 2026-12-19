@@ -84,7 +84,7 @@ func (b *builder) image(item config.Item, row *gtk.Box) {
 	row.Append(v.box)
 	home := b.envOf("HOME")
 	current := ""
-	b.imageValue = func() string { return current }
+	b.shown = func() string { return current }
 	if item.State == "" {
 		current = picturePath(item.File, b.envOf("SPOT_CONFIG_DIR"), home)
 		v.show(current)
@@ -107,5 +107,5 @@ func (b *builder) image(item config.Item, row *gtk.Box) {
 		}
 	}
 	c.unsure(true)
-	b.refreshers = append(b.refreshers, c.refresh)
+	b.keepRead(c)
 }
