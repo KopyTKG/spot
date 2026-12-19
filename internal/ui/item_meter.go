@@ -22,10 +22,6 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 	if high <= low {
 		high = low + 100
 	}
-	format := item.Format
-	if format == "" {
-		format = "{value}"
-	}
 
 	bar := gtk.NewProgressBar()
 	bar.AddCSSClass("spot-meter")
@@ -44,13 +40,8 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 		classOn(box, "spot-meter-crit", l == "crit")
 	}
 
-	c := &control{b: b, item: item, strict: true}
+	c := &control{b: b, item: item, strict: true, read: readNumber}
 	b.shown = func() string { return c.value }
-	c.read = func(out string) (string, bool) {
-		// "87%" is as good as "87".
-		v, ok := parseNumber(strings.TrimSpace(strings.TrimSuffix(config.LastLine(out), "%")))
-		return config.FormatNumber(v), ok
-	}
 	c.show = func(v string) {
 		n, ok := parseNumber(v)
 		if !ok {
@@ -58,7 +49,7 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 		}
 		bar.SetFraction(max(0, min(1, (n-low)/(high-low))))
 		level(item.MeterLevel(n))
-		said := strings.ReplaceAll(format, "{value}", v)
+		said := item.FormatValue(v)
 		text.SetText(said)
 		box.SetTooltipText(meterTip(said, v))
 	}

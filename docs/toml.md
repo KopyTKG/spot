@@ -253,7 +253,7 @@ Key of an action | |
 `key` | `ctrl+` or `alt+` with a letter, digit, `delete` or `enter`; or `F1` to `F12`
 
 Without `stay` the dialog closes as with Esc: nothing is submitted (a menu exits 0, as for its
-entries). A meter has actions on right click only, since the keyboard does not stop on it. Not on
+entries). A meter or graph has actions on right click only, since the keyboard does not stop on it. Not on
 `password`, `separator` or `multi` lists.
 
 Only your config defines actions: rows from a command or a mod cannot add or change one. Share a
@@ -502,7 +502,7 @@ id   = "power"
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`, `info`, and the containers `row`, `column`, `grid` ([layout](#layout)). An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `graph`, `image`, `info`, and the containers `row`, `column`, `grid` ([layout](#layout)). An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
 | `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading; for `info` it stands beside the value |
 | `placeholder` | field, password, text, list | Greyed-out hint text |
@@ -1080,6 +1080,36 @@ value as the mod gives a new one. The limits are in the meter's own numbers, and
 one is not past it. A value that cannot be read shows `…`, not an old number, and no limit is
 marked. Hovering shows the formatted text, with the number under it when the text does not hold it. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
 `.spot-meter-text`, `.spot-unknown`.
+
+### `graph`
+
+The last readings of a number as a line: the processor, the network, a temperature.
+
+```toml
+[[items]]
+type       = "graph"
+label      = "Load"
+state      = "cut -d' ' -f1 /proc/loadavg"
+refresh    = 2000
+warn_above = 8
+```
+
+| Key | Default | |
+|-----|---------|---|
+| `state`, or `from` | one is needed | As for a [meter](#meter) |
+| `refresh` | needed | ms between two readings, at least `500`. Each moves the graph on by one |
+| `points` | `60` | How many readings it shows, from 2 to 2000: with `refresh = 1000`, a minute |
+| `height` | `48` | In px |
+| `min` | `0` | The number at the bottom. Without it, the lowest reading shown if that is under 0 |
+| `max` | the highest reading shown | The number at the top. Say `100` for a percentage, or a quiet processor fills the graph |
+| `format` | `{value}` | The text beside it, which is the newest reading |
+| `warn_below`, `warn_above`, `crit_below`, `crit_above` | none | As for a [meter](#meter), by the newest reading, with `.spot-graph-warn` and `.spot-graph-crit` |
+
+It starts empty each time the dialog opens, and nothing is written to disk. A reading that fails is a
+gap in the line, never a zero. F5, a change made in the dialog or a mod's new value corrects the
+newest reading and does not move the graph. Hovering shows the lowest and highest reading. Classes:
+`.spot-graph-row`, `.spot-graph`, `.spot-graph-line`, `.spot-graph-fill`, `.spot-graph-text`,
+`.spot-unknown` ([colours](css.md)). Example: [graphs.toml](../examples/components/graphs.toml).
 
 ### `info`
 

@@ -22,6 +22,10 @@ label = "  Controls that apply at once"
 dialog = 'controls.toml'
 
 [[page.main.entry]]
+label = "  Graphs"
+dialog = 'graphs.toml'
+
+[[page.main.entry]]
 label = "  Lists"
 dialog = 'lists.toml'
 
