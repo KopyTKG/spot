@@ -3,13 +3,24 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.19.0 — 2026-12-20
 
-- `window = true` in a config, or `spot --window`: a normal window that can be moved, tiled and left open, beside the
-  overlay ([#27](https://github.com/KopyTKG/spot/issues/27)).
-- `[backend]`: a program of yours that runs as long as the dialog is open, publishes values for `from` and answers `call`, in JSON
-  lines. When it ends the dialog stays open and says why, and F5 starts it again. The example is a small control centre ([#27](https://github.com/KopyTKG/spot/issues/27)).
-- A dialog in a process of its own (`--oneshot`, a window) follows a mod's value as it changes, as the daemon's do.
+Dialogs as normal windows, and programs behind them. Existing configs keep working.
+
+**New**
+
+- **Window mode:** `window = true` in a config, or `spot --window`, shows a dialog as a normal window that can be moved,
+  tiled and left open, beside the overlay. With `toggle`, asking for it again closes it. A password is still always asked for in an overlay
+  ([a normal window](docs/toml.md#a-normal-window), [#27](https://github.com/KopyTKG/spot/issues/27)).
+- **Backends:** `[backend]` names a program of yours that runs as long as the dialog is open. It publishes values for `from`
+  and answers `call`, in JSON lines, in any language. When it ends, the dialog stays open and says why, and F5 starts it again
+  ([the protocol](docs/toml.md#backend), [#27](https://github.com/KopyTKG/spot/issues/27)).
+- Two examples: a [monitor](examples/components/monitor.toml) to leave open, and a small
+  [control centre](examples/control-centre/) for sound, brightness and power, which needs `python3`.
+
+**Changed**
+
+- A dialog in a process of its own (`--oneshot`, a window) follows a mod's value as it changes, as the daemon's dialogs do.
 
 ## 0.18.0 — 2026-12-19
 

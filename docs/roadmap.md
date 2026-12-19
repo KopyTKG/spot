@@ -1,7 +1,7 @@
 # Roadmap
 
 Where spot is going, and what it is not. Shipped work is in the [changelog](../CHANGELOG.md).
-Nothing in the plan after 0.10 exists yet, and the version numbers show order, not dates.
+Version numbers in the plan show order, not dates; those up to 0.19 are released.
 
 ## Direction
 
@@ -173,6 +173,7 @@ Not tied to a release above:
 | 0.16.3 | The root password popup takes a theme from `/etc/spot/askpass.css`, root's alone; never from yours |
 | 0.17.0 | Lists and menu pages that update while open (`refresh`, F5, a mod's value followed); tables with `headers` ([#26](https://github.com/KopyTKG/spot/issues/26)) |
 | 0.18.0 | Controls, meters and tiles that follow their values; `info`, `graph`, cards; `row`, `column`, `grid`; moving things onto tiles; `replace`; `layer` ([#26](https://github.com/KopyTKG/spot/issues/26), [#73](https://github.com/KopyTKG/spot/issues/73) to [#81](https://github.com/KopyTKG/spot/issues/81)) |
+| 0.19.0 | Dialogs as normal windows (`window`, `--window`); `[backend]`, a program behind a dialog; a small control centre ([#27](https://github.com/KopyTKG/spot/issues/27)) |
 
 ## Not planned
 
