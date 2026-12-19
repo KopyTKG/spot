@@ -271,6 +271,7 @@ type tileNav struct {
 	groups []*tileGroup
 	active *tileGroup // section holding keyboard focus, nil if none
 	cur    int        // cursor tile within active
+	beside bool       // items stand side by side: leaving a section goes by place (toward)
 }
 
 // flip switches the tile under the cursor, if it is one that does.
@@ -326,12 +327,17 @@ func (n *tileNav) move(dx, dy int) bool {
 	case dx != 0:
 		next = idx + dx
 		if next < 0 || next > last || next/g.cols != row {
+			if n.beside {
+				return false
+			}
 			return true // end of the row: stay, but the key is ours
 		}
 	case dy > 0 && idx+g.cols <= last:
 		next = idx + g.cols
 	case dy > 0 && row < last/g.cols:
 		next = last // short final row
+	case n.beside:
+		return false
 	case dy > 0:
 		// Only into the grid right below: what lies between must not be skipped.
 		if gi+1 >= len(n.groups) || len(n.groups[gi+1].children) == 0 || n.groups[gi+1].stop != g.stop+1 {

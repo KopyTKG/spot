@@ -127,12 +127,29 @@ func (b *builder) walks(focus gtk.Widgetter) bool {
 	return false
 }
 
+// sideways reports whether Left and Right leave the item focus is in: it has no
+// use for them itself, as a slider, segments, or a text's cursor has.
+func (b *builder) sideways(focus gtk.Widgetter) bool {
+	i := b.stopOf(focus)
+	if i < 0 {
+		return false
+	}
+	switch b.stops[i].kind {
+	case "switch", "button", "toggle", "select", "info":
+		return true
+	}
+	return false
+}
+
 // walk moves the keyboard from item i one item down (by 1) or up (by -1), and
 // reports whether there was one to go to. col is the column to land in among
 // tiles.
 func (b *builder) walk(i, by, col int) bool {
 	if i < 0 {
 		return false
+	}
+	if b.beside {
+		return b.toward(i, 0, by, col)
 	}
 	for j := i + by; j >= 0 && j < len(b.stops); j += by {
 		if b.enter(b.stops[j], by, col) {

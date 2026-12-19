@@ -309,7 +309,7 @@
           "type": "boolean"
         },
         "columns": {
-          "description": "tiles: most tiles in a row. Default 3.",
+          "description": "tiles: most tiles in a row. Default 3. grid: how many items side by side. Default 2.",
           "type": "integer"
         },
         "copy": {
@@ -385,6 +385,13 @@
         "include": {
           "description": "A file below this one's folder whose [[items]] stand here; the entry has no other key.",
           "type": "string"
+        },
+        "items": {
+          "description": "row, column, grid: the ids of the items in it, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "label": {
           "description": "Text shown with the item.",
@@ -538,7 +545,10 @@
             "separator",
             "meter",
             "image",
-            "info"
+            "info",
+            "row",
+            "column",
+            "grid"
           ],
           "type": "string"
         },

@@ -124,8 +124,22 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 			if (dx != 0 || dy != 0) && b.nav.move(dx, dy) {
 				return true
 			}
+			if dx != 0 && b.nav.beside { // past the end of a row: to what stands beside it
+				b.toward(b.nav.active.stop, dx, 0, 0)
+				return true
+			}
 			if dy != 0 { // past the first or last row: on to what is above or below
 				b.walk(b.nav.active.stop, dy, b.nav.cur%b.nav.active.cols)
+				return true
+			}
+		}
+		if b.beside && state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 && b.sideways(focus) {
+			switch keyval {
+			case gdk.KEY_Left, gdk.KEY_KP_Left:
+				b.toward(b.stopOf(focus), -1, 0, 0)
+				return true
+			case gdk.KEY_Right, gdk.KEY_KP_Right:
+				b.toward(b.stopOf(focus), 1, 0, 0)
 				return true
 			}
 		}

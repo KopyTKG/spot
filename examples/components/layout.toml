@@ -1,0 +1,61 @@
+# Items side by side: a row holding a column, and a grid of meters. Containers
+# name their items by id, so the list of items stays flat.
+
+title  = "Layout"
+width  = 620
+style  = "style.css"
+toggle = true
+
+[[items]]
+type  = "row"
+items = ["switches", "meters"]
+
+[[items]]
+type  = "column"
+id    = "switches"
+label = "Switches"
+items = ["sw", "btn"]
+
+[[items]]
+type  = "grid"
+id    = "meters"
+label = "Levels"
+items = ["volume", "light", "fan", "space"]
+
+[[items]]
+type      = "switch"
+id        = "sw"
+label     = "One"
+state     = "\"$SPOT_CONFIG_DIR/demo.sh\" get sw"
+on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set sw {value}"
+
+[[items]]
+type      = "switch"
+id        = "btn"
+label     = "Two"
+state     = "\"$SPOT_CONFIG_DIR/demo.sh\" get btn"
+on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set btn {value}"
+
+[[items]]
+type  = "meter"
+id    = "volume"
+label = "Volume"
+state = "\"$SPOT_CONFIG_DIR/demo.sh\" get volume 40"
+
+[[items]]
+type  = "meter"
+id    = "light"
+label = "Light"
+state = "\"$SPOT_CONFIG_DIR/demo.sh\" get light 70"
+
+[[items]]
+type  = "meter"
+id    = "fan"
+label = "Fan"
+state = "\"$SPOT_CONFIG_DIR/demo.sh\" get fan 25"
+
+[[items]]
+type  = "meter"
+id    = "space"
+label = "Disk"
+state = "\"$SPOT_CONFIG_DIR/demo.sh\" get space 85"

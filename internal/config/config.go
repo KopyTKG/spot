@@ -88,7 +88,8 @@ type Item struct {
 	Options      []string // select, list
 	Stdin        bool     // list: read newline-delimited options from stdin
 	Height       int      // list, text: min content height in px
-	Columns      int      // tiles: max children per row (default 3)
+	Columns      int      // tiles: max children per row (default 3); grid: how many items side by side (default 2)
+	Items        []string // row, column, grid: the ids of the items in it
 	Tiles        []Tile   // tiles: per-tile icon/label/value
 	Current      string   // tiles: value of the tile marked as the live setting (.spot-active); "default": the starting one
 	Multi        bool     // list: allow several rows to be selected
@@ -392,6 +393,9 @@ func (c *Config) validate() error {
 		default:
 			return fmt.Errorf("item %q: match: unknown mode %q (want \"contains\" or \"smart\")", it.ID, it.Match)
 		}
+		if err := it.validateContainer(); err != nil {
+			return err
+		}
 		if err := it.validateLive(); err != nil {
 			return err
 		}
@@ -404,7 +408,7 @@ func (c *Config) validate() error {
 			}
 		}
 	}
-	return nil
+	return c.checkLayout()
 }
 
 // Valid reports whether value satisfies the item's required / pattern rules.
