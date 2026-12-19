@@ -170,6 +170,20 @@
       },
       "type": "object"
     },
+    "Backend": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Its name in from and call: <name>.<value>. Not the name of an installed mod.",
+          "type": "string"
+        },
+        "run": {
+          "description": "The command that starts it. It runs as long as the dialog is open and talks in JSON lines.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "Entry": {
       "additionalProperties": false,
       "properties": {
@@ -899,6 +913,14 @@
         }
       ],
       "description": "The Back control, shown when the caller asks for one."
+    },
+    "backend": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Backend"
+        }
+      ],
+      "description": "A program that runs as long as the dialog is open and feeds it: from and call reach it by name."
     },
     "footer": {
       "description": "A line of text under the items.",

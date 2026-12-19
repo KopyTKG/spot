@@ -38,6 +38,7 @@ type Config struct {
 	Submit       Submit
 	Opacity      *Opacity
 	Back         *Back
+	Backend      *Backend            // [backend]
 	Menu         *MenuConfig         // [menu]
 	Pages        map[string]*Page    `toml:"page"` // [page.<name>]: the config is a menu
 	Include      []string            // files with more pages and actions
@@ -67,6 +68,13 @@ type Config struct {
 type Back struct {
 	Label string // default "‹ Back"
 	Show  string // auto (default: when asked for) | never
+}
+
+// Backend is a program that runs as long as the dialog is open: it publishes
+// values (from) and answers requests (call) under its name, as a mod does.
+type Backend struct {
+	Name string // what comes before the dot in from and call
+	Run  string `spot:"command"`
 }
 
 // Opacity fades the dialog itself depending on where the pointer is.
@@ -329,6 +337,14 @@ func (c *Config) validate() error {
 	case "", "show", "exit":
 	default:
 		return fmt.Errorf("submit.on_error: unknown mode %q (want \"show\" or \"exit\")", c.Submit.OnError)
+	}
+	if c.Backend != nil {
+		switch {
+		case !modName.MatchString(c.Backend.Name):
+			return fmt.Errorf("backend.name: %q: lowercase letters, digits, - and _, starting with a letter", c.Backend.Name)
+		case strings.TrimSpace(c.Backend.Run) == "":
+			return errors.New("backend.run: say the command that starts it")
+		}
 	}
 	if c.Back != nil {
 		switch c.Back.Show {

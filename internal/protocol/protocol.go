@@ -66,7 +66,9 @@ type Request struct {
 	// Window: shown as a normal window by the process that asks, never sent
 	// to the daemon.
 	Window bool `json:"-"`
-	Back   bool `json:"back,omitempty"` // show the Back control (SPOT_BACK in Env asks for it too)
+	// Own: the process that asks shows the dialog itself.
+	Own  bool `json:"-"`
+	Back bool `json:"back,omitempty"` // show the Back control (SPOT_BACK in Env asks for it too)
 	// Accept: the client reads a Response with Accepted before the
 	// dialog's own. Only then is one sent: a client that does not ask would
 	// take it for the dialog's answer (two builds of one version string).

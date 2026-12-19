@@ -35,9 +35,13 @@ func windowID(name string) string { return "dev.kopy.spot.c_" + config.SanitizeI
 // With req.Window that is a normal window.
 func RunOneshot(req protocol.Request) protocol.Response {
 	knowWhatModsWrite()
+	req.Own = true
 	j, err := scheduler.BuildJob(req, client.Mods{})
 	if err != nil {
 		return protocol.Response{Code: protocol.ExitError, Stderr: fmt.Sprintf("spot: %v\n", err), Fault: true}
+	}
+	if j.Backend != nil {
+		defer j.Backend.Stop()
 	}
 	var prompt *ui.Prompt
 	if j.Cfg.HasPassword() {
@@ -88,6 +92,9 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	endBySignal := endOnSignal(sh, app)
 	app.Run(nil)
 	ui.WaitCommands() // one that was cut short is being stopped
+	if j.Backend != nil {
+		j.Backend.Stop()
+	}
 	endBySignal()
 
 	select {

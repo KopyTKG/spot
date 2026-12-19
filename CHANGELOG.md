@@ -7,6 +7,8 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 - `window = true` in a config, or `spot --window`: a normal window that can be moved, tiled and left open, beside the
   overlay ([#27](https://github.com/KopyTKG/spot/issues/27)).
+- `[backend]`: a program of yours that runs as long as the dialog is open, publishes values for `from` and answers `call`, in JSON
+  lines. When it ends the dialog stays open and says why, and F5 starts it again. The example is a small control centre ([#27](https://github.com/KopyTKG/spot/issues/27)).
 - A dialog in a process of its own (`--oneshot`, a window) follows a mod's value as it changes, as the daemon's do.
 
 ## 0.18.0 — 2026-12-19

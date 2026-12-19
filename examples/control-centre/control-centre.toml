@@ -1,0 +1,68 @@
+# A small control centre: a window to leave open, and the program behind it.
+# spot draws it; control-centre.py knows the sound, the screen and the power,
+# and tells spot whenever something changes, here or elsewhere.
+#
+#   spot examples/control-centre/control-centre.toml
+#
+# These are your real settings: a slider moved here is moved. Needs python3, and
+# for each part its program: wpctl, brightnessctl, powerprofilesctl. A part whose
+# program is missing says so, and the others work.
+
+window = true
+toggle = true
+title  = "Control centre"
+width  = 420
+style  = "../components/style.css"
+
+[backend]
+name = "centre"
+run  = "\"$SPOT_CONFIG_DIR/control-centre.py\""
+
+[[items]]
+type  = "row"
+items = ["muted", "volume"]
+
+[[items]]
+type  = "switch"
+id    = "muted"
+label = "Mute"
+look  = "button"
+from  = "centre.muted"
+call  = "centre.set_muted"
+
+[[items]]
+type  = "scale"
+id    = "volume"
+label = "Volume"
+step  = 5
+from  = "centre.volume"
+call  = "centre.set_volume"
+
+[[items]]
+type  = "scale"
+id    = "brightness"
+label = "Brightness"
+min   = 1
+from  = "centre.brightness"
+call  = "centre.set_brightness"
+
+[[items]]
+type    = "segmented"
+id      = "profile"
+label   = "Power"
+options = ["power-saver", "balanced", "performance"]
+labels  = ["Saver", "Balanced", "Performance"]
+from    = "centre.profile"
+call    = "centre.set_profile"
+
+[[items]]
+type  = "info"
+id    = "battery"
+label = "Battery"
+from  = "centre.battery"
+
+[[items]]
+type  = "info"
+id    = "uptime"
+label = "Running for"
+from  = "centre.uptime"

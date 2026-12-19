@@ -1508,7 +1508,7 @@ write 64 MB within an hour.
 
 ### Broken messages between daemon and host
 
-The other side is not trusted, all the less once any program can be a backend (0.19).
+The other side is not trusted.
 
 | Case | What the daemon does |
 |------|----------------------|
@@ -1583,19 +1583,19 @@ outside spot's mods.
 
 ### One model for mods and backends
 
-A mod host and a long-running **external backend** (0.19) are the same thing to the daemon: a
-process that publishes values and answers requests in JSON lines. A mod host is simply a backend
-that runs Lua.
+To a dialog, a mod and a [backend](toml.md#backend) are the same: something with a name that publishes values and answers
+requests. `from` and `call` do not know which of the two is behind the name. One owner per name: a dialog whose backend has the name of
+an installed mod does not open.
 
-```json
-{"publish": "table", "data": [{"label": "tcp LISTEN", "key": "0.0.0.0:22"}]}
-{"request": 7, "name": "set", "args": ["false"]}
-{"reply": 7, "ok": true, "data": false}
-```
+They differ in whose they are, and so in what they say to spot:
 
-`from`, `call` and the command line do not know which of the two is behind a name. Names are reserved
-from the start: one owner per name, and a backend cannot take the name of an installed mod. How
-backends are approved is decided before 0.14.
+| | Mod | Backend |
+|---|---|---|
+| Belongs to | the daemon: every dialog, `spot get`, the bar | one dialog, and ends with it |
+| Runs | Lua in a sandbox, with the permissions you approved | any program, as you, like every other command of the config |
+| Speaks | only when asked, as its host is not trusted | whenever it likes |
+| Ends | is started again, with growing pauses | stays ended until F5; the dialog stays open and says why |
+| Protocol | internal: host and daemon ship together, and only equal versions talk | public, with a [version of its own](toml.md#versions) |
 
 ### What was tested
 

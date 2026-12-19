@@ -68,6 +68,13 @@ func (b *builder) watch(item config.Item, got func(config.ModUpdate) func()) {
 	}()
 }
 
+// startAgain starts a backend that ended, before what it publishes is read.
+// It reports whether one was started.
+func startAgain(mods config.ModSource) bool {
+	r, ok := mods.(config.Restarter)
+	return ok && r.Again()
+}
+
 // keepRead reads a control's value when every state is read, each refresh ms,
 // and, for a mod's value, as the mod gives a new one.
 func (b *builder) keepRead(c *control) {

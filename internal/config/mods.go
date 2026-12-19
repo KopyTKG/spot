@@ -33,6 +33,10 @@ type ModWatcher interface {
 	Watch(full string) (updates <-chan ModUpdate, stop func(), err error)
 }
 
+// Restarter is a ModSource that can start again what ended, as F5 does.
+// Again reports whether there was something to start.
+type Restarter interface{ Again() bool }
+
 // ModUpdate is one reading of a watched value: Warning says it is an old one,
 // Err that there is none.
 type ModUpdate struct {

@@ -198,6 +198,9 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 		// F5 or Ctrl+R reads every state and every fed list again, as a menu does.
 		if keyval == gdk.KEY_F5 && state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 ||
 			(keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&(gdk.ControlMask|gdk.AltMask) == gdk.ControlMask {
+			if startAgain(b.mods) {
+				b.report("", 0) // what was said of its end
+			}
 			if len(b.refreshers) > 0 {
 				b.refreshAll()
 				return true

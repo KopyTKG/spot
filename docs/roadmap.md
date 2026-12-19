@@ -49,7 +49,7 @@ What mid and big tools need, and widgets alone do not give:
 | [0.12](https://github.com/KopyTKG/spot/milestone/6) | **Actions:** built-in actions for mods, root commands confirmed each time, unsandboxed mods as an alpha ([draft](framework.md)) | real shell scripts replaced |
 | [0.17](https://github.com/KopyTKG/spot/milestone/3) | Live lists and tables; row actions | [firewall](../examples/mods/firewall) and ["Open With"](../examples/open-with.toml) tools |
 | 0.18 | What was left of 0.17: controls, meters and tiles that follow their values, `info`, `graph`, cards, containers, moving things onto tiles; `replace` and `layer` | the firewall tool, a pretend [workspace overview](../examples/components/workspaces.toml) |
-| [0.19](https://github.com/KopyTKG/spot/milestone/4) | Window mode; a long-running backend exchanging JSON lines with the window | a small control centre |
+| [0.19](https://github.com/KopyTKG/spot/milestone/4) | Window mode; a long-running backend exchanging JSON lines with the window | a small [control centre](../examples/control-centre/) |
 
 **What removes shell scripts.** From a real setup of 63: [0.10.x](https://github.com/KopyTKG/spot/milestone/8)
 takes away wrappers around dialogs, root commands ([#37](https://github.com/KopyTKG/spot/issues/37)) most of a firewall tool, built-in
@@ -67,8 +67,8 @@ Open design questions, to settle before the release that needs them:
 - 0.11: what the root-owned helper reads and shows by itself; checking files without slowing menus.
 - ~~0.17: how containers nest in TOML without becoming unreadable~~: they name their items by id, and the list of items
   stays flat (0.18).
-- 0.19: how a mod host and a backend share one model; the backend protocol, its versioning, and what
-  happens when the backend dies.
+- ~~0.19: how a mod host and a backend share one model; the backend protocol, its versioning, and what
+  happens when the backend dies~~: [`[backend]`](toml.md#backend), one per dialog; the dialog stays open and says why.
 
 ## Where 0.9 stands
 
