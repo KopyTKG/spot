@@ -28,6 +28,7 @@ For a single commented file with every key and its default, see
 - [Window](#window)
 - [`[opacity]`](#opacity)
 - [`[back]`](#back)
+- [`[backend]`](#backend)
 - [Actions](#actions)
 - [The config's folder](#the-configs-folder)
 - [Setups: approving what your configs run](#setups-approving-what-your-configs-run)
@@ -158,6 +159,7 @@ page; launchers, menus and questions are better as the overlay.
   `[submit]` of its own, and a click elsewhere never does.
 - `width` and `height` are the size it starts with. The items take the width they are given, a list the height that
   is left, and what does not fit scrolls.
+- What goes wrong is said under the title, where it shows whatever the window's size.
 - It has no title bar. Drag it by any free spot, or with your compositor's keys.
 - With `toggle = true`, asking for it again closes it; without, another window opens.
 - What a menu entry, a tile or a button opens with `dialog = "..."` shows in the same window, with Back.
@@ -235,6 +237,73 @@ Backspace only goes back when it could not be deleting text: on tiles, a list,
 or a search box that is already empty. In a field, password or text area it
 stays an ordinary edit key. Esc is unchanged and still closes the dialog (exit
 status 1, and no command is run).
+
+## `[backend]`
+
+A program of your own that runs as long as the dialog is open. It **publishes values**, which items show with
+`from`, and **answers requests**, which items make with `call`, as a [mod](modding.md#in-a-dialog) does. It suits a window
+whose parts belong together: one program knows the state, and says so the moment something changes, where `state` and
+`on_change` start a command for each reading. Any language will do, and there is nothing to approve beyond the config.
+
+```toml
+window = true
+
+[backend]
+name = "centre"
+run  = "\"$SPOT_CONFIG_DIR/control-centre.py\""
+
+[[items]]
+type = "scale"
+id   = "volume"
+from = "centre.volume"
+call = "centre.set_volume"
+```
+
+| Key | |
+|-----|---|
+| `name` | What comes before the dot in `from`, `call`, `submit.call` and a menu page's `from`: lowercase letters, digits, `-` and `_`. A name belongs to one thing: with the name of an installed mod the dialog does not open |
+| `run` | The command that starts it, in the caller's environment and directory, as you and in no sandbox |
+
+Such a dialog is shown by a process of its own, so `--sub`, `replace` and `--dismiss` do not apply. Dialogs it opens in the same
+window may use the backend's values and requests too. The values are the dialog's: `spot get` does not know them.
+
+### What they say
+
+One JSON object a line, over the program's stdin and stdout. **Nothing else may go to stdout**; stderr is free, and is passed on.
+
+| From the program | Meaning |
+|---|---|
+| `{"protocol": 1}` | Needed, as the first line: which version it speaks |
+| `{"publish": "volume", "data": 40}` | A value, now and whenever it is another: what the item takes, such as a number, a text, `true`, or [rows](modding.md#in-a-dialog) for a list |
+| `{"publish": "volume", "error": "no sound card"}` | It cannot be known now, and why: the item says so |
+| `{"reply": 7, "data": null}` | Request 7 is done; `data` only where rows are asked for |
+| `{"reply": 7, "error": "no such device"}` | Request 7 failed: the control goes back to where it was |
+
+| To the program | Meaning |
+|---|---|
+| `{"request": 7, "name": "set_volume", "args": ["45"]}` | What an item's `call` asks. `args` are texts: the value of a control, the key and value of a row, or `submit.args` |
+
+- Publish the new value, then reply: the control goes by the value.
+- Requests may be answered in any order, each within 30 seconds. Before the first value of an item has come, the dialog waits for it up to 5 seconds.
+- Names of values are lowercase letters, digits and `_`. A line may be up to 16 MB.
+- **Flush after each line.** Many languages hold back what goes to a pipe (Python: `print(..., flush=True)`).
+- **End when stdin ends**: the dialog was closed. A program that does not is told with SIGTERM after half a second, and killed
+  half a second later, together with what it started. Something meant to outlive it needs a session of its own (`setsid`).
+
+### When it ends or goes wrong
+
+**The dialog stays open.** It says what happened and the last line the program wrote to stderr, and the values it had are marked as
+unknown. Lists keep their rows. **F5** (or Ctrl+R) starts it again. It is never started again by itself.
+
+Spot stops it, with the same result, when it writes a line that is not a JSON object, one over 16 MB, or no `protocol` first, when it closes its
+output, and when it does not read what it is asked. Passing over a bad line would let a half broken program look as if it works.
+
+### Versions
+
+The number is raised only when something that exists changes its meaning. New messages and fields are added without it, so **pass over
+messages and fields you do not know**; spot does the same. `$SPOT_BACKEND` holds the newest version the running spot speaks.
+
+Example: [control-centre](../examples/control-centre/), sound, screen and power in one window.
 
 ## Actions
 
@@ -1017,7 +1086,7 @@ staying open. `toggle` is different: it only changes what is submitted.
 - A control keeps its value for `[submit]`, if there is one. Enter on a focused switch, segment or
   button activates it rather than submitting; Up and Down move between controls (not off a slider).
 - A change made elsewhere while the dialog is open shows with `refresh`, and for a mod's value
-  (`from`) as soon as the mod has it, in a dialog the daemon shows. Else it waits for the next
+  (`from`) as soon as the mod has it, in any dialog. Else it waits for the next
   change made in the dialog, or F5.
 - `refresh` skips a turn while the last reading still runs, the control is being changed or the
   dialog is busy. A control that only goes into `[submit]` (no `on_change` or `call`) is not read

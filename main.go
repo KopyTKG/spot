@@ -283,8 +283,9 @@ func main() {
 	var resp protocol.Response
 	// A password never goes through the daemon, and root gets no daemon: one
 	// running with its rights would take requests for as long as it lives.
-	// A window that stays open would keep the daemon's other dialogs waiting.
-	if req.Window || oneshot || cfg.HasPassword() || daemon.IsRoot() || os.Getenv("SPOT_NO_DAEMON") != "" || os.Getenv("WAYLAND_DISPLAY") == "" {
+	// A window that stays open would keep the daemon's other dialogs waiting,
+	// and a backend ends with the process that shows its dialog.
+	if req.Window || oneshot || cfg.Backend != nil || cfg.HasPassword() || daemon.IsRoot() || os.Getenv("SPOT_NO_DAEMON") != "" || os.Getenv("WAYLAND_DISPLAY") == "" {
 		resp = daemon.RunOneshot(req)
 	} else if r, ok := client.ViaDaemon(req); ok {
 		resp = r

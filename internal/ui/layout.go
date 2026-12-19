@@ -35,3 +35,14 @@ func editingLine(root *gtk.Box, cfg *config.Config) {
 	l.SetWrap(true)
 	root.Append(l)
 }
+
+// placeError puts the line that says what went wrong last in root. In a window
+// it goes under the head instead: the window keeps its size, so that a line
+// more at the end would be where nobody sees it.
+func placeError(root *gtk.Box, line *gtk.Label, head gtk.Widgetter, cfg *config.Config) {
+	if cfg.Window {
+		root.InsertChildAfter(line, head)
+		return
+	}
+	root.Append(line)
+}

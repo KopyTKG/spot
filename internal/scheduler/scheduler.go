@@ -5,6 +5,7 @@ package scheduler
 import (
 	"slices"
 
+	"gitlab.com/KopyTKG/spot/internal/backend"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
@@ -22,7 +23,9 @@ type Job struct {
 	Back   *config.BackSpec
 	Mods   config.ModSource       // for from, call and parse
 	Reply  chan protocol.Response // buffered: the scheduler never blocks on a slow client
-	View   any                    // the presenter\'s widgets, set while the dialog exists
+	// Backend is the dialog's own (nil: none); whoever built the job stops it.
+	Backend *backend.Backend
+	View    any // the presenter\'s widgets, set while the dialog exists
 
 	finished bool
 	parent   *Job // what it was opened from (see Nest)

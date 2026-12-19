@@ -20,3 +20,15 @@ func TestWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestBackend(t *testing.T) {
+	item := "\n[[items]]\ntype='info'\nid='a'\nfrom='b.x'\n"
+	if cfg, err := ParseConfig([]byte("[backend]\nname='b'\nrun='x'"+item), noEnv); err != nil || cfg.Backend.Name != "b" {
+		t.Error(err)
+	}
+	for _, bad := range []string{"name='B'\nrun='x'", "name='a.b'\nrun='x'", "run='x'", "name='b'", "name='b'\nrun=' '"} {
+		if _, err := ParseConfig([]byte("[backend]\n"+bad+item), noEnv); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+}

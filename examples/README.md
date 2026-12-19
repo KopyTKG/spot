@@ -10,6 +10,11 @@ be run as they are: `spot examples/<name>.toml`. They share one stylesheet,
 [`components/`](components/) is one menu that opens a demo of each component, with pretend settings:
 `cd components && spot demo.toml`.
 
+## A window with a program behind it
+
+[`control-centre/`](control-centre/) is sound, screen brightness and power in a window to leave open, fed by one Python program
+([`[backend]`](../docs/toml.md#backend)). Unlike the demos it changes your **real** settings. `spot control-centre/control-centre.toml`
+
 ## Forms and prompts
 
 | File | Shows |

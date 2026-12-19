@@ -199,7 +199,8 @@ your socket, say) is refused for the same reason.
 ### What does not go through the daemon
 
 A dialog with a `password` item is shown by the calling `spot` itself, above the
-daemon's dialog if one is up. Run as root, `spot` uses no daemon, and a daemon
+daemon's dialog if one is up. So are one in a [normal window](toml.md#a-normal-window)
+and one with a [backend](toml.md#backend). Run as root, `spot` uses no daemon, and a daemon
 refuses to start as root.
 The daemon refuses such a dialog from any caller. At most 32 dialogs may wait their
 turn.

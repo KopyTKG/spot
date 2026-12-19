@@ -126,12 +126,12 @@ func screenless(t *testing.T) (run, number string) {
 }
 
 // A window stays when its tile is picked and there is nothing to submit, and
-// ends as cancelled when it is asked for again (toggle).
+// ends as cancelled when it is asked for again (toggle), and its backend with it.
 func TestAWindowOfItsOwnProcess(t *testing.T) {
 	run, number := screenless(t)
 	dir := t.TempDir()
-	path := filepath.Join(dir, "a.toml")
-	if err := os.WriteFile(path, []byte("window=true\ntoggle=true\n[[items]]\ntype='tiles'\nid='a'\n[[items.tiles]]\nlabel='x'\nvalue='x'\n"), 0o600); err != nil {
+	path, pidf := filepath.Join(dir, "a.toml"), filepath.Join(dir, "pid")
+	if err := os.WriteFile(path, []byte("window=true\ntoggle=true\n[[items]]\ntype='tiles'\nid='a'\n[[items.tiles]]\nlabel='x'\nvalue='x'\n[backend]\nname='b'\nrun='''echo $$ > "+pidf+"; echo '{\"protocol\": 1}'; cat >/dev/null'''\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	c := exec.Command(os.Args[0], "-test.run=^TestOneshotHelper$")
@@ -161,5 +161,14 @@ func TestAWindowOfItsOwnProcess(t *testing.T) {
 	}
 	if code := c.ProcessState.ExitCode(); code != protocol.ExitCancelled {
 		t.Errorf("status %d: %s", code, out.String())
+	}
+	b, _ := os.ReadFile(pidf)
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatalf("the backend did not run: %s", out.String())
+	}
+	if !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
+		t.Error("the backend goes on")
+		syscall.Kill(pid, syscall.SIGKILL)
 	}
 }

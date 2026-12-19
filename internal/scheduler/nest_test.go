@@ -127,6 +127,19 @@ func TestChild(t *testing.T) {
 	if _, err := Child(inWindow, nil); !errors.Is(err, ErrOwnProcess) {
 		t.Errorf("a password from a window: %v", err)
 	}
+	// A backend ends with the process of its dialog, so it has one of its own.
+	ran := filepath.Join(filepath.Dir(parent.Config), "ran")
+	if err := os.WriteFile(filepath.Join(filepath.Dir(parent.Config), "backend.toml"), []byte("[backend]\nname='b'\nrun='touch "+ran+"'\n[[items]]\ntype='info'\nid='a'\nfrom='b.x'\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	withBackend := ChildRequest(parent, "backend.toml")
+	withBackend.Window = true
+	if _, err := Child(withBackend, nil); !errors.Is(err, ErrOwnProcess) {
+		t.Errorf("a backend inside another dialog: %v", err)
+	}
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("the backend was started all the same")
+	}
 	if _, err := Child(ChildRequest(parent, "gone.toml"), nil); err == nil {
 		t.Error("a missing file")
 	}

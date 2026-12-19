@@ -16,10 +16,12 @@ import (
 	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
+	"gitlab.com/KopyTKG/spot/internal/backend"
 	"gitlab.com/KopyTKG/spot/internal/capture"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/launcher"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"gitlab.com/KopyTKG/spot/internal/setupcheck"
 	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
@@ -35,6 +37,9 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		return nil, fmt.Errorf("%s: %w", req.Config, err)
 	}
 
+	if cfg.Backend != nil && !req.Own {
+		return nil, fmt.Errorf("%s has a backend: %w", req.Config, ErrOwnProcess)
+	}
 	if req.Window {
 		if cfg.HasPassword() {
 			return nil, config.ErrPasswordWindow
@@ -77,6 +82,16 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 
 	if req.Page != "" && cfg.Pages[req.Page] == nil {
 		return nil, fmt.Errorf("%s has no page %q", req.Config, req.Page)
+	}
+
+	// Nothing after this fails: a backend that was started has a job that ends it.
+	var own *backend.Backend
+	if cfg.Backend != nil {
+		if err := nameFree(cfg.Backend.Name); err != nil {
+			return nil, fmt.Errorf("%s: %w", req.Config, err)
+		}
+		own = backend.Start(*cfg.Backend, cfg.Check, req.Env, req.Dir)
+		mods = backend.Source{Backend: own, Mods: mods}
 	}
 
 	for i := range cfg.Items {
@@ -127,7 +142,24 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		}
 	}
 
-	return &Job{req: req, Config: req.Config, Page: req.Page, Mods: mods, Cfg: cfg, CSS: css, Style: style, Env: req.Env, Dir: req.Dir, Back: cfg.BackSpec(req.Back), Reply: make(chan protocol.Response, 1)}, nil
+	return &Job{req: req, Config: req.Config, Page: req.Page, Mods: mods, Backend: own, Cfg: cfg, CSS: css, Style: style, Env: req.Env, Dir: req.Dir, Back: cfg.BackSpec(req.Back), Reply: make(chan protocol.Response, 1)}, nil
+}
+
+// nameFree refuses a backend the name of an installed mod: one name is one
+// thing, whatever is enabled or approved now.
+func nameFree(name string) error {
+	store := setupcheck.Store()
+	dir := store.Mods
+	if conf, err := config.ModsConfig(store.Config); err == nil && conf.Dir != "" {
+		dir = conf.Dir
+	}
+	if dir == "" {
+		return nil
+	}
+	if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
+		return fmt.Errorf("backend.name: %s is an installed mod (%s): take another name", name, filepath.Join(dir, name))
+	}
+	return nil
 }
 
 // stdinLines splits newline-delimited list options.

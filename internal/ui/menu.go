@@ -267,7 +267,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		f.SetXAlign(0)
 		root.Append(f)
 	}
-	root.Append(problem)
+	placeError(root, problem, header, cfg)
 	d.root = root
 	d.firstFocus = search
 	// search = false: the box only while something is typed. The keys reach
@@ -1024,6 +1024,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		case keyval == gdk.KEY_Escape:
 			end(result{})
 		case keyval == gdk.KEY_F5 || (keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&gdk.ControlMask != 0:
+			startAgain(mods)
 			fetchAgain()
 		case keyval == gdk.KEY_Left && state&gdk.AltMask != 0:
 			goBack()
