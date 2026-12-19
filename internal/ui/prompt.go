@@ -2,8 +2,8 @@ package ui
 
 import (
 	"errors"
+	"log"
 	"os"
-	"path/filepath"
 	"strconv"
 	"syscall"
 
@@ -17,30 +17,56 @@ import (
 // the rest of it. A prompt holds this lock while it is up; the others look at
 // it before they take the keyboard.
 //
-// The lock lies in the runtime folder, beside the daemon's usual socket, which
-// no mod may be granted (S36), whatever socket this spot uses: a dev build's
-// daemon and the installed one share the screen.
+// The lock is on the runtime folder itself, not on a file in it: a file could
+// be made by root, be a folder or be moved away, and the lock would be off
+// without a word. No mod may be granted that folder (S36). It is the same
+// whatever socket this spot uses: a dev build's daemon and the installed one
+// share the screen.
 func promptLockPath() string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/run/user/" + strconv.Itoa(os.Getuid())
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		return dir
 	}
-	return filepath.Join(dir, "spot-prompt.lock")
+	return "/run/user/" + strconv.Itoa(os.Getuid())
 }
 
-// HoldPrompt waits until no other password prompt is up, then holds the lock
-// until release is called. Without a lock file (no runtime folder) it holds
-// nothing: the prompt is still shown.
-func HoldPrompt() (release func()) {
-	f, err := os.OpenFile(promptLockPath(), os.O_RDONLY|os.O_CREATE, 0o600)
+// Prompt is the lock a password prompt holds while it can be typed into.
+type Prompt struct{ f *os.File }
+
+// HoldPrompt waits until no other password prompt is up, then holds the lock.
+// Without a runtime folder it holds nothing, and says so: the prompt is still
+// shown.
+func HoldPrompt() *Prompt {
+	f, err := os.Open(promptLockPath())
+	if err == nil {
+		if err = flock(f, syscall.LOCK_EX); err != nil {
+			f.Close()
+		}
+	}
 	if err != nil {
-		return func() {}
+		log.Printf("other dialogs may take the keyboard from this password prompt: %v", err)
+		return &Prompt{}
 	}
-	if flock(f, syscall.LOCK_EX) != nil {
-		f.Close()
-		return func() {}
+	return &Prompt{f}
+}
+
+// Release lets other dialogs show: the prompt is gone, or runs its command,
+// which may itself open one.
+func (p *Prompt) Release() {
+	if p.f != nil {
+		flock(p.f, syscall.LOCK_UN)
 	}
-	return func() { f.Close() }
+}
+
+// tryHold takes the lock again if no other prompt has it.
+func (p *Prompt) tryHold() bool {
+	return p.f == nil || flock(p.f, syscall.LOCK_EX|syscall.LOCK_NB) == nil
+}
+
+// wait takes the lock again once no other prompt has it.
+func (p *Prompt) wait() {
+	if p.f != nil {
+		flock(p.f, syscall.LOCK_EX)
+	}
 }
 
 // promptUp reports whether a password prompt holds the lock.

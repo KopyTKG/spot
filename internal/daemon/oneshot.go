@@ -34,11 +34,13 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	if err != nil {
 		return protocol.Response{Code: protocol.ExitError, Stderr: fmt.Sprintf("spot: %v\n", err), Fault: true}
 	}
+	var prompt *ui.Prompt
 	if j.Cfg.HasPassword() {
 		noCoreDump()
 		// One prompt at a time, and no other spot window takes the keyboard
-		// while it is up: what is typed is the password (ui.HoldPrompt).
-		defer ui.HoldPrompt()()
+		// while it can be typed into: what is typed is the password.
+		prompt = ui.HoldPrompt()
+		defer prompt.Release()
 	}
 	// Without a display GTK would end the process itself, with the status that
 	// means "cancelled" and no word to anyone.
@@ -54,7 +56,7 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	app.ConnectActivate(func() {
 		sh.Init()
 		if j.Cfg.HasPassword() {
-			sh.Raise() // it may be asked for while a dialog of the daemon is up
+			sh.Raise(prompt) // it may be asked for while a dialog of the daemon is up
 		}
 		sh.Sched.Enqueue(j)
 	})

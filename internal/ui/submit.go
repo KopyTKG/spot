@@ -20,6 +20,9 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 	setBusy := func(b bool) {
 		d.busy = b
 		root.SetSensitive(!b)
+		if b && d.running != nil {
+			d.running()
+		}
 	}
 	// stays tells the shell that what ran is over and the dialog is still up
 	// (it failed, or was refused): a replace that waited for it may go now.

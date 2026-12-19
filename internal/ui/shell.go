@@ -30,7 +30,8 @@ type Shell struct {
 	// held: a password prompt is up, so the window is off the screen and away
 	// from the keyboard until it is gone (see prompt.go).
 	held     bool
-	keyboard string // the keyboard mode of the dialog shown
+	keyboard string  // the keyboard mode of the dialog shown
+	prompt   *Prompt // the lock of the password prompt this process shows; nil without one
 
 	style *gtk.CSSProvider // the current dialog's stylesheet
 	shown *dialog          // whose widgets are in the window
@@ -132,9 +133,10 @@ func view(j *scheduler.Job) *dialog {
 }
 
 // Raise puts the window above ordinary dialogs. For a dialog shown by its own
-// process, which cannot be stacked inside the daemon's window.
-func (s *Shell) Raise() {
-	s.raised = true
+// process, which cannot be stacked inside the daemon's window. prompt is the
+// lock it holds.
+func (s *Shell) Raise(prompt *Prompt) {
+	s.raised, s.prompt = true, prompt
 	gtk4layershell.SetLayer(&s.win.Window, gtk4layershell.LayerShellLayerOverlay)
 }
 
@@ -201,7 +203,17 @@ func (s *Shell) Present(j *scheduler.Job) {
 		}
 		s.Sched.Complete(j, s.answer(d, r))
 	}
-	d.idle = s.Sched.Ready
+	d.running = func() {
+		if s.prompt != nil {
+			s.prompt.Release() // nothing is typed now, and the command may open a dialog
+		}
+	}
+	d.idle = func() {
+		if s.prompt != nil {
+			s.retake()
+		}
+		s.Sched.Ready()
+	}
 	d.path = j.Config
 	j.View = d
 	s.show(j)
@@ -249,6 +261,29 @@ func (s *Shell) unhold() {
 	s.win.Present()
 }
 
+// retake makes the window the password prompt again after its command failed:
+// the password may be typed anew. Another prompt that came up meanwhile goes
+// first; and a dialog that did has the keyboard, which only a window that
+// comes up takes from it.
+func (s *Shell) retake() {
+	if s.prompt.tryHold() {
+		if !s.win.IsActive() {
+			s.win.SetVisible(false)
+			s.win.Present()
+		}
+		return
+	}
+	s.win.SetVisible(false)
+	go func() {
+		s.prompt.wait()
+		coreglib.IdleAdd(func() {
+			if s.mapped {
+				s.win.Present()
+			}
+		})
+	}()
+}
+
 func (s *Shell) Suspend(j *scheduler.Job) {
 	view(j).saved = s.win.Focus()
 }
@@ -263,8 +298,9 @@ func (s *Shell) Resume(j *scheduler.Job) {
 	}
 }
 
-// Busy reports whether j's dialog runs a command or a mod call that would go
-// on, unheard, if it were cancelled now; a built-in action is given up instead.
+// Busy reports whether j's dialog runs its submit.exec, which cancelling it now
+// would stop halfway, or a mod call, which would go on unheard. A built-in
+// action does not count: it is given up.
 func (s *Shell) Busy(j *scheduler.Job) bool {
 	d := view(j)
 	return d != nil && d.busy && !d.acting
