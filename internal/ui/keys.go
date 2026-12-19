@@ -9,6 +9,19 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/launcher"
 )
 
+// usesRows is whether a key press acts on a list's rows, not on the text of its
+// search: the rows must then be those of what is typed, or a quick Enter would
+// take the row that was first before.
+func usesRows(keyval uint, state gdk.ModifierType) bool {
+	switch keyval {
+	case gdk.KEY_Return, gdk.KEY_KP_Enter, gdk.KEY_Tab, gdk.KEY_ISO_Left_Tab,
+		gdk.KEY_Up, gdk.KEY_KP_Up, gdk.KEY_Down, gdk.KEY_KP_Down,
+		gdk.KEY_Page_Up, gdk.KEY_KP_Page_Up, gdk.KEY_Page_Down, gdk.KEY_KP_Page_Down:
+		return true
+	}
+	return state&shortcut != 0 || keyval >= gdk.KEY_F1 && keyval <= gdk.KEY_F12
+}
+
 // keys is the dialog's key handler: it gets every press before the widgets do
 // and reports whether it used it.
 func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) func(uint, gdk.ModifierType, gtk.Widgetter) bool {
@@ -25,6 +38,11 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 		}
 		if inPopup(focus) && keyval != gdk.KEY_Escape {
 			return false
+		}
+		if usesRows(keyval, state) {
+			for _, apply := range b.applySearch {
+				apply()
+			}
 		}
 		if b.acts.key(keyval, state, focus) {
 			return true
