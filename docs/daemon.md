@@ -244,7 +244,7 @@ starts a new one. See [modding](modding.md).
 |---------|-|
 | `spot daemon` | Run the daemon in the foreground (what the service and on-demand start do) |
 | `spot --status` | `spot daemon: running (0.4.0), client 0.4.0`, or `not running` (status 1) |
-| `spot --dismiss` | Cancel every dialog shown, covered or waiting (their callers exit 1), and release the window. A `submit.exec` still running is stopped. A password prompt is not the daemon's and stays. Exits 0 if there was one, 1 if not (or no daemon runs), 3 if the daemon could not say within 2 s (it is quitting): `spot --dismiss \|\| hyprctl dispatch 'hl.dsp.window.close()'` closes a dialog if one is open, else the window |
+| `spot --dismiss` | Cancel every dialog shown, covered or waiting (their callers exit 1), and release the window. A `submit.exec` still running is stopped. A password prompt is not the daemon's and stays, unless such a command opened it. Exits 0 if there was one, 1 if not (or no daemon runs), 3 if the daemon could not say within 2 s (it is quitting): `spot --dismiss \|\| hyprctl dispatch 'hl.dsp.window.close()'` closes a dialog if one is open, else the window |
 | `spot --quit` | Stop the daemon once the current dialogs are done |
 | `SIGTERM` / `SIGINT` | Cancel everything and stop at once (`systemctl --user stop spot`) |
 
@@ -267,6 +267,9 @@ version mismatches after an upgrade need no action.
   `submit.exec` or a mod call is not replaced; the request waits for it.
   Dialogs shown by their own process (`--oneshot`, password dialogs) are not
   the daemon's and are never replaced.
+- **Password prompts** go first: while one can be typed into, the window is off
+  the screen, whatever it shows, and comes back when the prompt is gone or runs
+  its command. See [password](toml.md#password).
 - **Grace.** When a dialog closes and nothing is waiting, the window stays
   mapped with the dialog hidden for [`grace`](#daemontoml) ms. A request in
   that time takes over the same surface; otherwise the surface is released.
