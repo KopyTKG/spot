@@ -60,7 +60,8 @@
 
 .spot-meter trough { min-height: 8px; border-radius: 4px; background: rgba(245, 245, 244, 0.08); }
 .spot-meter progress { min-height: 8px; border-radius: 4px; background: #a6c8ff; }
-.spot-meter-text { font-size: 9pt; min-width: 52px; }
+.spot-meter-text, .spot-graph-text { font-size: 9pt; min-width: 52px; }
+.spot-graph { color: #a6c8ff; border-radius: 6px; background: rgba(245, 245, 244, 0.05); }
 
 /* The menu of actions (right click, Menu key, Shift+F10). */
 .spot-actions-popup > contents, .spot-actions-popup > arrow {

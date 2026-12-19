@@ -1,0 +1,38 @@
+# Graphs of your own machine, read while the dialog is open. Amber and red are
+# past a limit; hover for the lowest and highest.
+#
+#   spot examples/components/graphs.toml
+
+width  = 460
+style  = "style.css"
+toggle = true
+title  = "Graphs"
+
+[[items]]
+type       = "graph"
+label      = "Processor"
+state      = "\"$SPOT_CONFIG_DIR/demo.sh\" cpu"
+refresh    = 1000
+max        = 100
+format     = "{value} %"
+warn_above = 70
+crit_above = 90
+
+[[items]]
+type       = "graph"
+label      = "Memory"
+state      = "\"$SPOT_CONFIG_DIR/demo.sh\" memory"
+refresh    = 2000
+max        = 100
+format     = "{value} %"
+warn_above = 80
+crit_above = 95
+
+# No max: the top is the fastest reading shown.
+[[items]]
+type    = "graph"
+label   = "Network, coming in"
+state   = "\"$SPOT_CONFIG_DIR/demo.sh\" network"
+refresh = 1000
+height  = 72
+format  = "{value} KB/s"

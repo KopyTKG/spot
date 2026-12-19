@@ -17,6 +17,7 @@ folder to start your own.
 | `layout.toml` | items side by side: a row with a column in it, and a grid of meters |
 | `workspaces.toml` | tiles from a command, read again while open: pretend workspaces as cards with a picture and their windows, the active one lit |
 | `toggles.toml` | tiles that switch, a plain tile, an unreadable state, per-tile classes, meters, a button |
+| `graphs.toml` | graphs of the processor, the memory and the network: real readings of your machine |
 | `controls.toml` | `switch` in its three looks, `segmented`, live `scale`, `separator` |
 | `lists.toml` | switch rows in a list, groups that fold, rows from a command with tick boxes and actions on a right click |
 | `form.toml` | `field` with validation, `select`, multi `list`, `toggle`, `scale`, `text` |

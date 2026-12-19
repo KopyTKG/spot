@@ -161,3 +161,21 @@ func TestFedTiles(t *testing.T) {
 		t.Errorf("%+v", rows)
 	}
 }
+
+// A graph is a meter with a past: it must know how often to read.
+func TestGraph(t *testing.T) {
+	for _, ok := range []string{"state='x'", "from='m.v'\npoints=2\nheight=90\nmin=-5\nformat='{value} W'\nwarn_above=3\ncrit_above=4"} {
+		if _, err := ParseConfig([]byte("[[items]]\ntype='graph'\nrefresh=500\n"+ok), noEnv); err != nil {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		"type='graph'\nstate='x'", "type='graph'\nrefresh=500", "type='graph'\nstate='x'\nrefresh=100", "type='graph'\nstate='x'\nrefresh=500\npoints=1",
+		"type='graph'\nstate='x'\nrefresh=500\npoints=2001", "type='graph'\nstate='x'\nrefresh=500\npoints=-3", "type='graph'\nstate='x'\nrefresh=500\non_change='y'",
+		"type='graph'\nstate='x'\nrefresh=500\nmin=5\nmax=5", "type='meter'\nstate='x'\npoints=9",
+	} {
+		if _, err := ParseConfig([]byte("[[items]]\n"+bad), noEnv); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+}

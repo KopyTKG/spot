@@ -20,6 +20,8 @@ Dialogs that stay current, and layout.
   ([#77](https://github.com/KopyTKG/spot/issues/77)).
 - `type = "row"`, `"column"` and `"grid"` place other items, named by their ids; the arrow keys go by where items are
   ([#26](https://github.com/KopyTKG/spot/issues/26)).
+- `type = "graph"`: the last readings of a number as a line, with `points`, `height` and the limits of a meter
+  ([#81](https://github.com/KopyTKG/spot/issues/81)).
 - The message of a reading that failed goes away once one works.
 - A new [example](examples/mods): a firewall dialog for ufw, from a parser, a mod and no script.
 

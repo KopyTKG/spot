@@ -56,11 +56,11 @@
           "type": "boolean"
         },
         "crit_above": {
-          "description": "meter: above this number the row has the class spot-meter-crit, instead of spot-meter-warn.",
+          "description": "meter, graph: above this number the row has the class spot-meter-crit (spot-graph-crit), instead of spot-meter-warn.",
           "type": "number"
         },
         "crit_below": {
-          "description": "meter: below this number the row has the class spot-meter-crit, instead of spot-meter-warn.",
+          "description": "meter, graph: below this number the row has the class spot-meter-crit (spot-graph-crit), instead of spot-meter-warn.",
           "type": "number"
         },
         "current": {
@@ -91,7 +91,7 @@
           "type": "string"
         },
         "format": {
-          "description": "meter: text beside the bar, with {value}.",
+          "description": "meter, graph: text beside it, with {value}.",
           "type": "string"
         },
         "from": {
@@ -110,7 +110,7 @@
           "type": "array"
         },
         "height": {
-          "description": "list, text: minimum height in pixels.",
+          "description": "list, text: minimum height in pixels. graph: its height, default 48.",
           "type": "integer"
         },
         "hide_empty": {
@@ -161,11 +161,11 @@
           "type": "string"
         },
         "max": {
-          "description": "scale, meter: highest value. Default 100.",
+          "description": "scale, meter: highest value. Default 100. graph: the number at the top. Default: the highest reading shown.",
           "type": "number"
         },
         "min": {
-          "description": "scale, meter: lowest value. Default 0.",
+          "description": "scale, meter, graph: lowest value. Default 0; graph: or the lowest reading, if under it.",
           "type": "number"
         },
         "multi": {
@@ -207,6 +207,10 @@
           "description": "Grey text in an empty field or search box.",
           "type": "string"
         },
+        "points": {
+          "description": "graph: how many readings it shows. Default 60.",
+          "type": "integer"
+        },
         "preview": {
           "description": "list, apps: a command run for the selected row ($SPOT_VALUE); its output is shown beside.",
           "type": "string"
@@ -228,7 +232,7 @@
           "type": "string"
         },
         "refresh": {
-          "description": "list or tiles with run, from or parse; switch, segmented, scale, meter, image or info with state or from: read it again every so many ms while the dialog is open (at least 500). A list keeps the selected row, ticks and the search.",
+          "description": "list or tiles with run, from or parse; switch, segmented, scale, meter, graph, image or info with state or from: read it again every so many ms while the dialog is open (at least 500). A list keeps the selected row, ticks and the search.",
           "type": "integer"
         },
         "required": {
@@ -287,6 +291,7 @@
             "segmented",
             "separator",
             "meter",
+            "graph",
             "image",
             "info",
             "row",
@@ -300,11 +305,11 @@
           "type": "string"
         },
         "warn_above": {
-          "description": "meter: above this number the row has the class spot-meter-warn.",
+          "description": "meter, graph: above this number the row has the class spot-meter-warn (spot-graph-warn).",
           "type": "number"
         },
         "warn_below": {
-          "description": "meter: below this number the row has the class spot-meter-warn.",
+          "description": "meter, graph: below this number the row has the class spot-meter-warn (spot-graph-warn).",
           "type": "number"
         }
       },

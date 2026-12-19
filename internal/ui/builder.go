@@ -121,6 +121,8 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		b.scale(item, row)
 	case "meter":
 		b.meter(item, row)
+	case "graph":
+		b.graph(item, row)
 	case "info":
 		b.info(item, row)
 	case "image":
@@ -143,7 +145,7 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		of = b.wholeItem(item, row)
 		b.acts.right(row, of)
 	}
-	if item.Type != "meter" && item.Type != "image" && item.Type != "separator" && (item.Type != "info" || item.Copy) {
+	if item.Type != "meter" && item.Type != "graph" && item.Type != "image" && item.Type != "separator" && (item.Type != "info" || item.Copy) {
 		s := stop{row: row, kind: item.Type, target: of}
 		if len(b.nav.groups) > groups {
 			s.tiles = b.nav.groups[groups]

@@ -79,7 +79,7 @@ type Opacity struct {
 
 type Item struct {
 	Include      string // a file whose items stand here; the entry has no other key
-	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter | image | info
+	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter | graph | image | info
 	ID           string
 	Label        string
 	Placeholder  string
@@ -87,7 +87,8 @@ type Item struct {
 	DefaultRun   string   `toml:"default_run" spot:"command"` // a command printing the value to start with
 	Options      []string // select, list
 	Stdin        bool     // list: read newline-delimited options from stdin
-	Height       int      // list, text: min content height in px; image, tiles with picture: of the picture
+	Height       int      // list, text: min content height in px; image, tiles with picture: of the picture; graph: of the graph (default 48)
+	Points       int      // graph: how many readings it shows (default 60)
 	Columns      int      // tiles: max children per row (default 3); grid: how many items side by side (default 2)
 	Picture      string   `spot:"command"` // tiles with run or from: a command printing the file of a tile's picture
 	Items        []string // row, column, grid: the ids of the items in it
@@ -129,7 +130,7 @@ type Item struct {
 	Action   ActionCall `spot:"action"`  // button: a built-in action it does instead: { do = "...", <its arguments> }
 	Close    bool       // button: start the command and close the dialog
 	Timeout  int        // ms a control's command may take (default 10000)
-	// meter: past these the row is marked, for a stylesheet (see MeterLevel).
+	// meter, graph: past these the row is marked, for a stylesheet (see MeterLevel).
 	WarnBelow *float64 `toml:"warn_below"`
 	WarnAbove *float64 `toml:"warn_above"`
 	CritBelow *float64 `toml:"crit_below"`
