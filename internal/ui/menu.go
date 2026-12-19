@@ -766,6 +766,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 						if err != nil {
 							say(err.Error())
 							focusSearch()
+							if d.idle != nil {
+								d.idle() // a replace that waited for the call goes now
+							}
 							return
 						}
 						end(result{submitted: true, then: thenNothing})

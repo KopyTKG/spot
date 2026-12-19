@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -204,10 +205,15 @@ func TestMenuCallAndFailures(t *testing.T) {
 	mods := hostile()
 	mods.fail = errors.New("the mod said no")
 	m := openDyn(t, mods, "do")
+	idle := 0
+	m.d.idle = func() { idle++ }
 	m.waitRows("nas | evil | opt")
 	m.press(gdk.KEY_Return)
 	if !pump(func() bool { return m.problem() == "the mod said no" }) || len(m.ended) != 0 {
 		t.Fatalf("%q %v", m.problem(), m.ended)
+	}
+	if idle != 1 { // a replace that waited for the call goes now
+		t.Errorf("the shell was told %d times that the call is over", idle)
 	}
 	mods.Lock()
 	mods.fail = nil
@@ -246,7 +252,7 @@ func TestMenuTerminalGetsTheRowInside(t *testing.T) {
 	cfg := &config.Config{Menu: &config.MenuConfig{Terminal: "env -i PATH=/usr/bin"}} // passes nothing on
 	cmd, env := menuCommand(cfg, "/c", menuRow{entry: config.Entry{Terminal: `printf %s "$SPOT_VALUE" > ` + out}}, []string{"PATH=/usr/bin"},
 		[]string{"SPOT_VALUE=a'b $(id) `x`"})
-	if _, se, status, _ := runCommand(nil, cmd, env, "/"); status != 0 {
+	if _, se, status, _, _ := runCommand(context.Background(), nil, cmd, env, "/"); status != 0 {
 		t.Fatal(se)
 	}
 	if b, _ := os.ReadFile(out); string(b) != "a'b $(id) `x`" {

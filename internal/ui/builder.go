@@ -52,6 +52,10 @@ type builder struct {
 
 	stops []stop // the items the keyboard can walk between, top to bottom
 
+	// applySearch puts what is typed in each list's search box to its rows now;
+	// GTK tells of it only a moment after the last key.
+	applySearch []func()
+
 	acts       *actionMenu
 	itemTarget func() (target, bool) // of the item being built: what its actions act on
 	meterValue func() string

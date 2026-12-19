@@ -213,7 +213,7 @@ The code lives under [`internal/`](internal/), with `main.go` only reading flags
 | `mod…`, `sandbox`, `parser`, `provider`, `scan`, `approval`, `luaenv` | mods: reading, approving and running them ([`docs/modding.md`](docs/modding.md)) |
 | `ui` | GTK: the window, and one `item_*.go` per widget type |
 
-Only `daemon` and `ui` use GTK. Display tests: `go test -tags gui ./internal/ui`.
+Only `daemon` and `ui` use GTK. Display tests: `go test -tags gui ./internal/ui ./internal/daemon`.
 `just test-mods` runs the mod tests and fails if any is skipped: run it before releasing anything
 that touches mods, on a kernel with Landlock ABI 11.
 

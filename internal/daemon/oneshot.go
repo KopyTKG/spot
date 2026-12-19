@@ -3,9 +3,12 @@ package daemon
 import (
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
@@ -31,8 +34,13 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	if err != nil {
 		return protocol.Response{Code: protocol.ExitError, Stderr: fmt.Sprintf("spot: %v\n", err), Fault: true}
 	}
+	var prompt *ui.Prompt
 	if j.Cfg.HasPassword() {
 		noCoreDump()
+		// One prompt at a time, and no other spot window takes the keyboard
+		// while it can be typed into: what is typed is the password.
+		prompt = ui.HoldPrompt()
+		defer prompt.Release()
 	}
 	// Without a display GTK would end the process itself, with the status that
 	// means "cancelled" and no word to anyone.
@@ -48,17 +56,50 @@ func RunOneshot(req protocol.Request) protocol.Response {
 	app.ConnectActivate(func() {
 		sh.Init()
 		if j.Cfg.HasPassword() {
-			sh.Raise() // it may be asked for while a dialog of the daemon is up
+			sh.Raise(prompt) // it may be asked for while a dialog of the daemon is up
 		}
 		sh.Sched.Enqueue(j)
 	})
+	endBySignal := endOnSignal(sh, app)
 	app.Run(nil)
+	ui.WaitCommands() // one that was cut short is being stopped
+	endBySignal()
 
 	select {
 	case r := <-j.Reply:
 		return r
 	default:
 		return protocol.Response{Code: protocol.ExitError, Stderr: "spot: the dialog could not be shown\n", Fault: true}
+	}
+}
+
+// endOnSignal ends the dialog, and with it the command it runs, when the process
+// is told to end: the command has a process group of its own, so neither the
+// signal nor a terminal's Ctrl-C reaches it. The function it returns then lets
+// the signal end the process as it would have, for a calling shell to see; it
+// does nothing if none came. A signal that is ignored (nohup) stays so.
+func endOnSignal(sh *ui.Shell, app *gtk.Application) func() {
+	sig := make(chan os.Signal, 1)
+	for _, s := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
+		if !signal.Ignored(s) {
+			signal.Notify(sig, s)
+		}
+	}
+	var got atomic.Value
+	go func() {
+		s := <-sig
+		got.Store(s)
+		onMain(func() {
+			sh.Sched.DismissAll()
+			app.Quit()
+		})
+	}()
+	return func() {
+		if s, ok := got.Load().(syscall.Signal); ok {
+			signal.Reset(s)
+			syscall.Kill(os.Getpid(), s)
+			time.Sleep(time.Second) // it ends us here
+		}
 	}
 }
 

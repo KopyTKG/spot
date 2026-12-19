@@ -480,7 +480,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			pendingSource = 0
 		}
 	})
-	d.hook(search, search.ConnectSearchChanged(func() {
+	searched := func() {
 		query = search.Text()
 		switch {
 		case gs != nil:
@@ -534,7 +534,22 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				moveSelection(selection, lv, 0) // past a heading
 			}
 		}
+	}
+	applied := false // what is typed, by a key, before GTK told of it
+	d.hook(search, search.ConnectSearchChanged(func() {
+		if applied && search.Text() == query {
+			applied = false
+			return // the row chosen since stays
+		}
+		applied = false
+		searched()
 	}))
+	b.applySearch = append(b.applySearch, func() {
+		if search.Text() != query {
+			applied = true
+			searched()
+		}
+	})
 
 	// Ordered for a target, the default may change while open ("set as default"):
 	// it is asked again whenever states are.
