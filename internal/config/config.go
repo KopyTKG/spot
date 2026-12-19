@@ -87,8 +87,9 @@ type Item struct {
 	DefaultRun   string   `toml:"default_run" spot:"command"` // a command printing the value to start with
 	Options      []string // select, list
 	Stdin        bool     // list: read newline-delimited options from stdin
-	Height       int      // list, text: min content height in px
+	Height       int      // list, text: min content height in px; image, tiles with picture: of the picture
 	Columns      int      // tiles: max children per row (default 3); grid: how many items side by side (default 2)
+	Picture      string   `spot:"command"` // tiles with run or from: a command printing the file of a tile's picture
 	Items        []string // row, column, grid: the ids of the items in it
 	Tiles        []Tile   // tiles: per-tile icon/label/value
 	Current      string   // tiles: value of the tile marked as the live setting (.spot-active); "default": the starting one

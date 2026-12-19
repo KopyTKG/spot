@@ -20,7 +20,9 @@ type rowPlace struct {
 	child                    *gtk.FlowBoxChild
 	icon                     *gtk.Image
 	label, pick, badge, text *gtk.Label
-	class                    string // spot-value-<key> of the row shown
+	lines                    *gtk.Label   // a card's list
+	picture                  *cardPicture // nil without picture
+	class                    string       // spot-value-<key> of the row shown
 }
 
 type rowTiles struct {
@@ -35,6 +37,9 @@ type rowTiles struct {
 	stale   func()
 	filling bool // the grid is being changed, not by the user
 	lost    bool // the keyboard was here when the last tile went
+
+	pictures                map[string]pictured // by key
+	picturing, pictureAgain bool                // see readPictures
 }
 
 func (r *rowTiles) keys() []string {
@@ -52,6 +57,12 @@ func (r *rowTiles) place() *rowPlace {
 	box.AddCSSClass("spot-tile-body")
 	box.SetHAlign(gtk.AlignCenter)
 	box.SetVAlign(gtk.AlignCenter)
+	if r.item.Picture != "" {
+		box.SetHAlign(gtk.AlignFill)
+		var frame gtk.Widgetter
+		p.picture, frame = newCardPicture(r.item.Height)
+		box.Append(frame)
+	}
 	p.icon.AddCSSClass("spot-tile-icon")
 	p.icon.SetPixelSize(32)
 	box.Append(p.icon)
@@ -65,6 +76,8 @@ func (r *rowTiles) place() *rowPlace {
 	p.label = text("", "spot-tile-label")
 	p.label.SetEllipsize(pango.EllipsizeEnd) // its length is not the config's to choose
 	p.label.SetMaxWidthChars(24)
+	p.lines = newCardList()
+	box.Append(p.lines)
 	p.pick = text("●", "spot-tile-pick")
 	p.badge = text("● active", "spot-tile-badge")
 	p.text = text("", "spot-tile-state")
@@ -95,6 +108,11 @@ func (r *rowTiles) draw(i int) {
 	}
 	p.label.SetText(row.Label)
 	p.label.SetVisible(row.Label != "")
+	p.lines.SetText(cardText(row.Cells))
+	p.lines.SetVisible(len(row.Cells) > 0)
+	if p.picture != nil {
+		p.picture.show(r.pictures[row.Key])
+	}
 	class := ""
 	if v := config.CSSValue(row.Key); v != "" {
 		class = "spot-value-" + v
@@ -149,6 +167,12 @@ func (r *rowTiles) fill(rows []config.Row, unsure bool) {
 			row.State = s
 		}
 		r.rows = append(r.rows, row)
+	}
+
+	for key := range r.pictures {
+		if !slices.ContainsFunc(r.rows, func(row config.Row) bool { return row.Key == key }) {
+			delete(r.pictures, key)
+		}
 	}
 
 	r.filling = true
@@ -217,6 +241,7 @@ func (r *rowTiles) fill(rows []config.Row, unsure bool) {
 	}
 	r.filling = false
 	g.mark()
+	r.readPictures()
 }
 
 // noTiles reports whether the keyboard is where tiles would be chosen from, and
@@ -294,7 +319,7 @@ func (r *rowTiles) set(key string, on bool) {
 // each later reading. When one fails the tiles stay, but not their states: an
 // old one could mislead.
 func (b *builder) fedTiles(item config.Item, g *tileGroup, current string) *rowTiles {
-	r := &rowTiles{b: b, item: item, group: g, busy: map[string]bool{}, current: current}
+	r := &rowTiles{b: b, item: item, group: g, busy: map[string]bool{}, pictures: map[string]pictured{}, current: current}
 	g.fed = true
 	r.fill(item.Rows, item.Note != "")
 	r.lost = len(r.rows) == 0

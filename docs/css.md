@@ -119,6 +119,7 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-tile-body` | Box inside a tile holding icon and caption |
 | `.spot-tile-icon` | A tile's `icon` |
 | `.spot-tile-label` | A tile's `label` |
+| `.spot-tile-picture`, `.spot-tile-lines` | The picture and the list in a [card](toml.md#cards) |
 | `.spot-value-<value>` | The tile with that `value`; plus the tile's own `class` |
 | `.spot-check`, `.spot-check-row`, `.spot-checked` | A tick box, its row, and the line listing what is ticked (`check`) |
 | `.spot-tile-state` | "On" / "Off" on a tile that switches; the tile has `.spot-on`, `.spot-unknown`, `.spot-busy` |

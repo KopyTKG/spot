@@ -860,7 +860,7 @@ on_change = "hyprctl dispatch workspace {key}"     # the dialog stays; without i
 refresh   = 1000
 ```
 
-- A line of `run` is `LABEL<TAB>KEY<TAB>on|off<TAB>ICON`; all but the label can be left out. The key
+- A line of `run` is `LABEL<TAB>KEY<TAB>on|off<TAB>ICON`, then the lines of a [card](#cards); all but the label can be left out. The key
   is the tile's value (the label when there is none) and the icon a name from the icon theme. Rows of
   `from` and `parse` have the same `label`, `key`, `state` and `icon`.
 - A tile with a state shows it. With `on_change` (for `run`) or `call` (for `from`) picking it
@@ -872,6 +872,30 @@ refresh   = 1000
 - When a reading fails, why is said and the tiles stay, but their states show `…` until one works.
 - With no tiles to choose from, Enter does nothing. A key starting with `-` is not given to
   `on_change`, `call` or an action unless `allow_leading_dash = true`.
+
+#### Cards
+
+Tiles from a command or a mod can hold a picture and a short list, for workspaces with their windows:
+
+```toml
+[[items]]
+type    = "tiles"
+id      = "workspace"
+columns = 3
+run     = "my-workspaces"                 # Web<TAB>1<TAB>on<TAB><TAB>Firefox<TAB>Signal
+picture = "my-thumbnail {key}"            # prints a file
+height  = 120
+```
+
+- What follows the icon on a line of `run`, divided by tabs, is the list; in rows of `from` and
+  `parse` it is `cells`. Up to 8 lines are shown, then how many more there are.
+- `picture` runs for each tile, one after the other, with the tile's `{key}` (also in `$SPOT_VALUE`),
+  and prints the file to show (absolute, `~/`, or relative to where the dialog was called from).
+  Which files are taken is as for an [`image`](#image). It runs again whenever the tiles are read
+  again, so let it be quick; a file that has not changed is not loaded again.
+- Only the config names that command: a mod's rows give text, never a picture. A key starting with
+  `-` is not given to it unless `allow_leading_dash = true`.
+- `height` is the picture's, in px (default 120).
 
 ### `toggle`
 

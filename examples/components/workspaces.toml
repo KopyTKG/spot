@@ -1,15 +1,18 @@
 # Tiles whose rows a command prints, read again while the dialog is open: five
-# pretend workspaces. Picking one goes there; the active one is lit.
+# pretend workspaces as cards, with a picture and their windows. Picking one goes
+# there; the active one is lit.
 
 title  = "Workspaces"
-width  = 560
+width  = 640
 style  = "style.css"
 toggle = true
 
 [[items]]
 type      = "tiles"
 id        = "space"
-columns   = 5
+columns   = 3
+picture   = "echo \"$SPOT_CONFIG_DIR/picture.png\""   # a real one: a thumbnail of {key}
+height    = 70
 run       = "\"$SPOT_CONFIG_DIR/demo.sh\" spaces"
 on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set space {key}"
 refresh   = 1000     # another program may have gone elsewhere

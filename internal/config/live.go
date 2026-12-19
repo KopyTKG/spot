@@ -196,6 +196,8 @@ func (it *Item) validateLive() error {
 		switch {
 		case it.Fed() && len(it.Tiles) > 0:
 			return fail("tiles come from run or from, or are written as [[items.tiles]], not both")
+		case it.Picture != "" && !it.Fed():
+			return fail("picture goes with tiles whose rows come from run or from")
 		case it.State != "":
 			return fail("state goes with each of [[items.tiles]]; rows from run or from say theirs")
 		}
@@ -204,6 +206,9 @@ func (it *Item) validateLive() error {
 				return fail("tile %d: %v", i+1, err)
 			}
 		}
+	}
+	if it.Picture != "" && it.Type != "tiles" {
+		return fail("picture only applies to tiles")
 	}
 	if it.Look != "" && it.Type != "switch" {
 		return fail("look only applies to a switch")
