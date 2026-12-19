@@ -34,7 +34,7 @@ func groupGone(pid int) bool {
 
 // Esc while submit.exec runs stops it, all of it, and cancels the dialog: the
 // caller is told "cancelled" of a command that was stopped, not of one that
-// goes on. Ending the dialog otherwise (--dismiss, a replace, the caller gone)
+// goes on. Ending the dialog otherwise (--dismiss, the caller gone)
 // stops it as well.
 func TestARunningCommandIsStopped(t *testing.T) {
 	for _, how := range []string{"Esc", "the dialog ending"} {
@@ -76,19 +76,56 @@ func TestTheShellHearsACommandIsOver(t *testing.T) {
 	}
 }
 
-// What a command leaves running with its output open does not hold the dialog
-// for as long as it lives.
-func TestABackgroundProgramDoesNotHoldTheDialog(t *testing.T) {
-	old := commandWaitDelay
-	commandWaitDelay = 200 * time.Millisecond
-	defer func() { commandWaitDelay = old }()
+// A child that ignores SIGTERM is killed: "cancelled" is told once nothing of
+// the command's group is left.
+func TestAStubbornCommandIsKilled(t *testing.T) {
+	old := commandStopDelay
+	commandStopDelay = 300 * time.Millisecond
+	defer func() { commandStopDelay = old }()
 	pidf := filepath.Join(t.TempDir(), "pid")
-	d, ended := checkedDialog(t, "[[items]]\ntype='field'\nid='f'\n[submit]\nexec='''sleep 31.4 & echo $! > "+pidf+"; echo started'''\n", nil)
+	d, ended := checkedDialog(t, "[[items]]\ntype='field'\nid='f'\n[submit]\nexec='''(trap \"\" TERM; while :; do sleep 0.05; done) & echo $$ > "+pidf+"; wait'''\n", nil)
 	d.onKey(gdk.KEY_Return, 0, nil)
 	pid := groupOf(t, pidf)
-	defer syscall.Kill(pid, syscall.SIGKILL)
+	defer syscall.Kill(-pid, syscall.SIGKILL)
+	time.Sleep(50 * time.Millisecond) // the trap is set
+	d.onKey(gdk.KEY_Escape, 0, nil)
+	waitFor(t, "the end", func() bool { return len(*ended) != 0 })
+	if r := (*ended)[0]; r.submitted || r.code != 0 {
+		t.Errorf("ended %+v", r)
+	}
+	waitFor(t, "the child gone", func() bool { return groupGone(pid) })
+}
+
+// A program the command leaves running with its output open is waited for: let
+// go of, it would die of its next write. What it prints is the caller's too.
+func TestABackgroundProgramWritesToItsEnd(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "log")
+	d, ended := checkedDialog(t, "[[items]]\ntype='field'\nid='f'\n[submit]\nexec='''(for i in 1 2 3; do sleep 0.8; echo tick; echo $i >> "+log+"; done) & echo main'''\n", nil)
+	d.onKey(gdk.KEY_Return, 0, nil)
 	waitFor(t, "the answer", func() bool { return len(*ended) != 0 })
-	if d.out.String() != "started\n" {
-		t.Errorf("out %q", d.out.String())
+	if out := d.out.String(); out != "main\ntick\ntick\ntick\n" || read(log) != "1\n2\n3" {
+		t.Errorf("out %q, log %q", out, read(log))
+	}
+}
+
+// Esc when the command is over and only what it left running holds the dialog
+// stops that; the command's own result stands, as it is what happened. A
+// program that left the group (setsid) is let go of.
+func TestEscAfterTheCommandKeepsItsResult(t *testing.T) {
+	for _, left := range []string{"sleep 31.4", "setsid sleep 3.4"} {
+		pidf := filepath.Join(t.TempDir(), "pid")
+		d, ended := checkedDialog(t, "[[items]]\ntype='field'\nid='f'\n[submit]\nexec='''"+left+" & echo done; echo $$ > "+pidf+"'''\n", nil)
+		d.onKey(gdk.KEY_Return, 0, nil)
+		pid := groupOf(t, pidf)
+		time.Sleep(200 * time.Millisecond) // the shell exits
+		if len(*ended) != 0 || !d.busy {
+			t.Fatalf("%s: ended %v busy %v", left, *ended, d.busy)
+		}
+		d.onKey(gdk.KEY_Escape, 0, nil)
+		waitFor(t, left+": the end", func() bool { return len(*ended) != 0 })
+		if r := (*ended)[0]; !r.submitted || d.out.String() != "done\n" {
+			t.Errorf("%s: ended %+v, out %q", left, r, d.out.String())
+		}
+		waitFor(t, left+": the group gone", func() bool { return groupGone(pid) })
 	}
 }

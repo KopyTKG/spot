@@ -88,7 +88,9 @@ func RunDaemon() int {
 	}()
 
 	defer closeMods()
-	if code := app.Run(nil); code > 0 {
+	code := app.Run(nil)
+	ui.WaitCommands() // those of the dialogs just dismissed are being stopped
+	if code > 0 {
 		return protocol.ExitError
 	}
 	return protocol.ExitSubmitted

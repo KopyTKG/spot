@@ -171,13 +171,15 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 		// wait on a loop that is waiting on it.
 		// Esc stops it, and the dialog ends with it (the dialog ending
 		// otherwise stops it too, through actionContext): what the caller is
-		// told, "cancelled", is then what happened.
+		// told, "cancelled", is then what happened. A command that was over,
+		// with only what it left running stopped, keeps its result.
 		ctx, stop := context.WithCancel(d.actionContext())
-		stopped := false
-		d.stopRun = func() { stopped = true; stop() }
+		d.stopRun = stop
 		setBusy(true)
+		commands.Add(1)
 		go func() {
-			stdout, stderr, status, refused := runCommand(ctx, b.cfg.Check, cmd, env, b.dir)
+			stdout, stderr, status, stopped, refused := runCommand(ctx, b.cfg.Check, cmd, env, b.dir)
+			commands.Done()
 			coreglib.IdleAdd(func() {
 				stop()
 				d.stopRun = nil
