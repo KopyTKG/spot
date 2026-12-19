@@ -109,6 +109,9 @@ type control struct {
 	changing bool
 	pending  *string     // picked while a change was still running
 	reads    int         // only the newest state read counts
+	reading  int         // state reads under way
+	picked   bool        // the user chose what is submitted: no timer changes it
+	said     string      // why the last reading failed, as it was reported
 	holding  func() bool // the user is still moving it (a slider); nil = never
 	strict   bool        // a state that cannot be read is shown as unknown, not kept
 }
@@ -127,6 +130,7 @@ func (c *control) set(v string) {
 	c.value = v
 	c.show(v)
 	if c.item.OnChange == "" && c.item.Call == "" {
+		c.picked = true
 		return
 	}
 	c.changing = true
@@ -191,47 +195,71 @@ func (b *builder) call(request string, args []string, done func(stdout, stderr s
 
 var errNoMods = errors.New("mods are not available here")
 
-// follow reads a control's position from a mod. When the mod cannot say what it
-// is now, the control shows no position: an old one could mislead, a lock or a
-// firewall shown on when it is off.
+// follow reads a control's position from a mod.
 func (c *control) follow() {
 	c.reads++
+	c.reading++
 	n := c.reads
 	go func() {
-		var value, warning string
+		var raw []byte
+		var warning, failed string
 		err := errNoMods
 		if c.b.mods != nil {
-			var raw []byte
 			raw, warning, err = c.b.mods.Get(c.item.From)
-			if err == nil && warning == "" {
-				value, err = config.Scalar(raw)
-			}
+		}
+		if err != nil {
+			failed = err.Error()
 		}
 		coreglib.IdleAdd(func() {
+			c.reading--
 			if c.b.d.done || n != c.reads || c.changing {
 				return
 			}
-			v, ok := "", false
-			if err == nil && warning == "" {
-				v, ok = c.read(value)
-			}
-			if !ok {
-				why := warning
-				if err != nil {
-					why = err.Error()
-				} else if why == "" {
-					why = fmt.Sprintf("%s gave %q, which is no position of this control", c.item.From, value)
-				}
-				c.value = ""
-				c.unsure(true)
-				c.b.report("unknown: "+why, 1)
-				return
-			}
-			c.unsure(false)
-			c.value = v
-			c.show(v)
+			c.took(raw, warning, failed)
 		})
 	}()
+}
+
+// took shows what a mod gave. When the mod cannot say what it is now, the
+// control shows no position: an old one could mislead, a lock or a firewall
+// shown on when it is off.
+func (c *control) took(raw []byte, warning, failed string) {
+	v, ok, why := "", false, failed
+	if why == "" {
+		why = warning
+	}
+	if why == "" {
+		value, err := config.Scalar(raw)
+		if err != nil {
+			why = err.Error()
+		} else if v, ok = c.read(value); !ok {
+			why = fmt.Sprintf("%s gave %q, which is no position of this control", c.item.From, value)
+		}
+	}
+	if !ok {
+		c.value = ""
+		c.unsure(true)
+		c.say("unknown: "+why, 1)
+		return
+	}
+	c.unsure(false)
+	c.value = v
+	c.show(v)
+	c.say("", 0)
+}
+
+// say reports a reading: why it failed, and once one works again, nothing. Only
+// its own words are taken away, not another item's.
+func (c *control) say(stderr string, status int) {
+	if status != 0 {
+		c.b.report(stderr, status)
+		c.said = c.b.errLabel.Text()
+		return
+	}
+	if c.said != "" && c.b.errLabel.Text() == c.said {
+		c.b.report("", 0)
+	}
+	c.said = ""
 }
 
 // refresh reads the state command or the mod's value, if there is one.
@@ -244,14 +272,16 @@ func (c *control) refresh() {
 		return
 	}
 	c.reads++
+	c.reading++
 	n := c.reads
 	cmd := fill(c.item.State, c.item.ID, c.item.ID, c.value)
 	c.b.command(cmd, c.value, c.item.CommandTimeout(), func(stdout, stderr string, status int) {
+		c.reading--
 		if n != c.reads || c.changing {
 			return
 		}
 		if status != 0 {
-			c.b.report(stderr, status)
+			c.say(stderr, status)
 			c.forget()
 			return
 		}
@@ -261,8 +291,9 @@ func (c *control) refresh() {
 			}
 			c.value = v
 			c.show(v)
+			c.say("", 0)
 		} else if c.strict {
-			c.b.report(fmt.Sprintf("unknown: %q is no position of this", config.LastLine(stdout)), 1)
+			c.say(fmt.Sprintf("unknown: %q is no position of this", config.LastLine(stdout)), 1)
 			c.forget()
 		}
 	})

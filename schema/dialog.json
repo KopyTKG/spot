@@ -312,6 +312,14 @@
           "description": "tiles: most tiles in a row. Default 3.",
           "type": "integer"
         },
+        "crit_above": {
+          "description": "meter: above this number the row has the class spot-meter-crit, instead of spot-meter-warn.",
+          "type": "number"
+        },
+        "crit_below": {
+          "description": "meter: below this number the row has the class spot-meter-crit, instead of spot-meter-warn.",
+          "type": "number"
+        },
         "current": {
           "description": "tiles: value of the tile that is the live setting, badged as active; \"default\" badges the starting one (see default_run).",
           "type": "string"
@@ -466,7 +474,7 @@
           "type": "string"
         },
         "refresh": {
-          "description": "list with run, from or parse: read the rows again every so many ms while the dialog is open (at least 500). The selected row, ticks and the search are kept.",
+          "description": "list with run, from or parse; switch, segmented, scale, meter or image with state or from: read it again every so many ms while the dialog is open (at least 500). A list keeps the selected row, ticks and the search.",
           "type": "integer"
         },
         "required": {
@@ -528,6 +536,14 @@
             "image"
           ],
           "type": "string"
+        },
+        "warn_above": {
+          "description": "meter: above this number the row has the class spot-meter-warn.",
+          "type": "number"
+        },
+        "warn_below": {
+          "description": "meter: below this number the row has the class spot-meter-warn.",
+          "type": "number"
         }
       },
       "type": "object"

@@ -107,5 +107,5 @@ func (b *builder) image(item config.Item, row *gtk.Box) {
 		}
 	}
 	c.unsure(true)
-	b.refreshers = append(b.refreshers, c.refresh)
+	b.keepRead(c)
 }

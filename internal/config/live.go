@@ -9,14 +9,50 @@ import (
 	"time"
 )
 
-// validateLive checks the keys of the controls that apply at once.
-// MinRefresh is the shortest refresh of a list, in ms: a command run more
+// MinRefresh is the shortest refresh, in ms: a command run more
 // often than this would be the dialog's whole work.
 const MinRefresh = 500
 
 // MaxRefresh is the longest: a day.
 const MaxRefresh = 24 * 60 * 60 * 1000
 
+// readsState reports whether the item is one value read while the dialog is open.
+func (it *Item) readsState() bool {
+	switch it.Type {
+	case "switch", "segmented", "scale", "meter", "image":
+		return true
+	}
+	return false
+}
+
+// checkLevels wants the limits of a meter in an order that can all be seen.
+func (it *Item) checkLevels() error {
+	past := func(a, b *float64) bool { return a != nil && b != nil && *a > *b }
+	switch {
+	case past(it.CritBelow, it.WarnBelow):
+		return errors.New("crit_below must not be above warn_below")
+	case past(it.WarnAbove, it.CritAbove):
+		return errors.New("crit_above must not be below warn_above")
+	case past(it.WarnBelow, it.WarnAbove), past(it.CritBelow, it.CritAbove), past(it.CritBelow, it.WarnAbove), past(it.WarnBelow, it.CritAbove):
+		return errors.New("a limit below must not be higher than one above: every number would be past one")
+	}
+	return nil
+}
+
+// MeterLevel is "crit", "warn" or "" for a meter's number: past a limit, and
+// not on it.
+func (it *Item) MeterLevel(n float64) string {
+	past := func(below, above *float64) bool { return below != nil && n < *below || above != nil && n > *above }
+	switch {
+	case past(it.CritBelow, it.CritAbove):
+		return "crit"
+	case past(it.WarnBelow, it.WarnAbove):
+		return "warn"
+	}
+	return ""
+}
+
+// validateLive checks the keys of the controls that apply at once.
 func (it *Item) validateLive() error {
 	fail := func(format string, args ...any) error {
 		return fmt.Errorf("item %q: "+format, append([]any{it.ID}, args...)...)
@@ -97,8 +133,13 @@ func (it *Item) validateLive() error {
 	}
 	switch {
 	case it.Refresh == 0:
-	case it.Type != "list" || it.Run == "" && it.From == "":
-		return fail("refresh applies to a list whose rows come from run or from")
+	case it.Type == "list" && (it.Run != "" || it.From != ""):
+	case it.readsState() && (it.State != "" || it.From != ""):
+	default:
+		return fail("refresh applies to a list whose rows come from run or from, and to a switch, segmented, scale, meter or image with state or from")
+	}
+	switch {
+	case it.Refresh == 0:
 	case it.Refresh < MinRefresh || it.Refresh > MaxRefresh:
 		return fail("refresh is in ms, from %d to %d", MinRefresh, MaxRefresh)
 	}
@@ -125,8 +166,13 @@ func (it *Item) validateLive() error {
 		case it.Min != nil && it.Max != nil && *it.Max <= *it.Min:
 			return fail("max must be greater than min")
 		}
+		if err := it.checkLevels(); err != nil {
+			return fail("%v", err)
+		}
 	} else if it.Format != "" {
 		return fail("format only applies to a meter")
+	} else if it.WarnBelow != nil || it.WarnAbove != nil || it.CritBelow != nil || it.CritAbove != nil {
+		return fail("warn_below, warn_above, crit_below and crit_above only apply to a meter")
 	}
 	if it.Type == "tiles" {
 		for i := range it.Tiles {

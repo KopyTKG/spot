@@ -9,7 +9,8 @@ import (
 )
 
 // meter shows a number as a bar, without changing it: a battery, a full disk.
-// It is read when the dialog opens and after every change made in it.
+// It is read when the dialog opens, after every change made in it and every
+// refresh ms. The row has a class while the number is past a limit.
 func (b *builder) meter(item config.Item, row *gtk.Box) {
 	low, high := 0.0, 100.0
 	if item.Min != nil {
@@ -38,6 +39,11 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 	box.Append(text)
 	row.Append(box)
 
+	level := func(l string) {
+		classOn(box, "spot-meter-warn", l == "warn")
+		classOn(box, "spot-meter-crit", l == "crit")
+	}
+
 	c := &control{b: b, item: item, strict: true}
 	b.meterValue = func() string { return c.value }
 	c.read = func(out string) (string, bool) {
@@ -51,6 +57,7 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 			return
 		}
 		bar.SetFraction(max(0, min(1, (n-low)/(high-low))))
+		level(item.MeterLevel(n))
 		said := strings.ReplaceAll(format, "{value}", v)
 		text.SetText(said)
 		box.SetTooltipText(meterTip(said, v))
@@ -60,12 +67,13 @@ func (b *builder) meter(item config.Item, row *gtk.Box) {
 		classOn(box, "spot-unknown", unsure)
 		if unsure {
 			bar.SetFraction(0)
+			level("")
 			text.SetText("…")
 			box.SetTooltipText("") // an old number is not shown here either
 		}
 	}
 	c.unsure(true)
-	b.refreshers = append(b.refreshers, c.refresh)
+	b.keepRead(c)
 }
 
 // meterTip is what hovering a meter says: its text, and under it the number

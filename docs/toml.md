@@ -859,6 +859,7 @@ staying open. `toggle` is different: it only changes what is submitted.
 | `state` | Command that prints the current value. Run when the dialog opens and again after every change made in it (of any control: one setting may change another) |
 | `on_change` | Command that applies a new value. `{value}`, `{id}` and `{key}` are shell-quoted; the value is also in `$SPOT_VALUE` |
 | `timeout` | ms a command may take before it is killed and reported (default `10000`) |
+| `refresh` | Read `state` (or `from`) again every so many ms while the dialog is open, at least `500`. Not set: only when the dialog opens, after a change, and on F5 or Ctrl+R |
 
 - Commands run with `sh -c` in the caller's environment and directory, off the UI thread.
 - The value is the **last line** printed. For a switch, `on` / `off`, `true` / `false`, `1` / `0`,
@@ -868,7 +869,12 @@ staying open. `toggle` is different: it only changes what is submitted.
 - Without `state`, `on_change` may print the value it settled on.
 - A control keeps its value for `[submit]`, if there is one. Enter on a focused switch, segment or
   button activates it rather than submitting; Up and Down move between controls (not off a slider).
-- A change made elsewhere while the dialog is open is not noticed until the next change in it.
+- A change made elsewhere while the dialog is open shows with `refresh`, and for a mod's value
+  (`from`) as soon as the mod has it, in a dialog the daemon shows. Else it waits for the next
+  change made in the dialog, or F5.
+- `refresh` skips a turn while the last reading still runs, the control is being changed or the
+  dialog is busy. A control that only goes into `[submit]` (no `on_change` or `call`) is not read
+  again by it once you have picked something.
 
 Complete examples: [`settings.toml`](../examples/settings.toml), [`switches.toml`](../examples/switches.toml).
 
@@ -915,8 +921,8 @@ A line between groups of items, under its `label` if it has one.
 
 ### `image`
 
-A picture in the dialog: a file, or the file a command names, asked again after changes like a
-meter.
+A picture in the dialog: a file, or the file a command names, asked again after changes and every
+`refresh` ms, like a meter.
 
 ```toml
 [[items]]
@@ -966,9 +972,25 @@ format = "{value} %"
 | `state`, or `from` | one is needed | A command printing the number (a trailing `%` is fine), or a mod's value |
 | `min`, `max` | `0`, `100` | The ends of the bar; a number outside is shown as it is, with the bar full or empty |
 | `format` | `{value}` | The text beside the bar |
+| `refresh` | none | Read it again every so many ms while the dialog is open, at least `500` |
+| `warn_below`, `warn_above` | none | Below or above this number the row has the class `.spot-meter-warn`, and the bar is amber |
+| `crit_below`, `crit_above` | none | The same with `.spot-meter-crit` and red; it takes the place of the warning |
 
-It is read when the dialog opens and after every change made in it, not on a timer. A value that
-cannot be read shows `…`. Hovering shows the formatted text, with the number under it when the text does not hold it. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
+```toml
+[[items]]
+type       = "meter"
+label      = "Disk"
+state      = "df --output=pcent / | tail -1"
+format     = "{value} %"
+refresh    = 5000
+warn_above = 80
+crit_above = 95
+```
+
+It is read when the dialog opens, after every change made in it, every `refresh` ms, and a mod's
+value as the mod gives a new one. The limits are in the meter's own numbers, and a number equal to
+one is not past it. A value that cannot be read shows `…`, not an old number, and no limit is
+marked. Hovering shows the formatted text, with the number under it when the text does not hold it. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
 `.spot-meter-text`, `.spot-unknown`.
 
 ### Lists with switches

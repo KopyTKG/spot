@@ -53,3 +53,6 @@ on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set volume {value}"
 type  = "meter"
 label = "The same volume, as a meter"
 state = "\"$SPOT_CONFIG_DIR/demo.sh\" get volume 40"
+refresh = 2000     # read again while the dialog is open
+warn_above = 80    # amber, then red
+crit_above = 95
