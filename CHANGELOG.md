@@ -3,6 +3,23 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+Dialogs that stay current, and layout.
+
+- `refresh` on `switch`, `segmented`, `scale`, `meter` and `image` reads their value again every so many ms while the
+  dialog is open; one fed by a mod (`from`) follows its value. A slider being dragged and a value picked for the submit
+  are left alone ([#79](https://github.com/KopyTKG/spot/issues/79)).
+- `warn_below`, `warn_above`, `crit_below` and `crit_above` on a `meter`: past one the bar is amber or red, with the
+  classes `.spot-meter-warn` and `.spot-meter-crit`.
+- `type = "info"`: a label and one value, from `value`, `state` or `from`; `copy = true` makes picking the row copy it
+  ([#80](https://github.com/KopyTKG/spot/issues/80)).
+- `tiles` from `run`, `run` + `parse` or `from`, read again while open; with `on_change` or `call` a pick switches and the
+  dialog stays. Enough for a grid of workspaces ([#76](https://github.com/KopyTKG/spot/issues/76)).
+- `type = "row"`, `"column"` and `"grid"` place other items, named by their ids; the arrow keys go by where items are
+  ([#26](https://github.com/KopyTKG/spot/issues/26)).
+- The message of a reading that failed goes away once one works.
+
 ## 0.17.0 — 2026-12-09
 
 Lists that update while open, and tables ([#26](https://github.com/KopyTKG/spot/issues/26)).
