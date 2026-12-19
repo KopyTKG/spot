@@ -192,6 +192,9 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 	root.Append(execErr)
 	d.root = root
 	d.firstFocus = b.firstFocus
+	if d.firstFocus == nil {
+		d.firstFocus = b.fallbackFocus
+	}
 	d.hook(root, root.ConnectMap(func() {
 		if d.saved == nil {
 			d.focusFirst()

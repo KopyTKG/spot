@@ -79,7 +79,7 @@ type Opacity struct {
 
 type Item struct {
 	Include      string // a file whose items stand here; the entry has no other key
-	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter
+	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter | image | info
 	ID           string
 	Label        string
 	Placeholder  string
@@ -96,6 +96,8 @@ type Item struct {
 	Match        string   // list: "contains" (default) | "smart" (see smartScore)
 	Details      bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
 	Headers      []string // list: rows are "A<TAB>B<TAB>…", shown as cells under these headers; the value is the first
+	Value        string   // info: what it shows (or state, or from)
+	Copy         bool     // info: picking the row copies the value
 	File         string   // image: the picture to show (or state: a command naming it)
 	Preview      string   `spot:"command"`       // list, apps: a command run for the selected row, shown beside
 	PreviewType  string   `toml:"preview_type"`  // "text" (default) | "image"

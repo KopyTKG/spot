@@ -119,3 +119,21 @@ func TestMeterLimits(t *testing.T) {
 		t.Error("a scale took a limit")
 	}
 }
+
+// An info row shows one thing, and only it takes value and copy.
+func TestInfo(t *testing.T) {
+	for _, ok := range []string{"value='x'", "state='uname -r'\nrefresh=500\ncopy=true", "from='m.v'"} {
+		if _, err := ParseConfig([]byte("[[items]]\ntype='info'\nlabel='l'\n"+ok), noEnv); err != nil {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{
+		"type='info'", "type='info'\nvalue='x'\nstate='y'", "type='info'\nstate='x'\nfrom='m.v'", "type='info'\nvalue='x'\nrefresh=500",
+		"type='info'\nstate='x'\non_change='y'", "type='info'\nvalue=\"a\\nb\"", "type='meter'\nstate='x'\ncopy=true", "type='field'\nid='f'\nvalue='x'",
+		"type='info'\nfrom='m.v'\ncall='m.r'",
+	} {
+		if _, err := ParseConfig([]byte("[[items]]\n"+bad), noEnv); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+}

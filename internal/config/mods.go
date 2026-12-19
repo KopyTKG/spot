@@ -100,9 +100,9 @@ func (it *Item) validateMods() error {
 			if len(it.Options) > 0 || it.Stdin || it.Multi || it.Collapsible || it.Run != "" || it.Parse != "" {
 				return fail("a list with from takes no options, stdin, multi, collapsible, run or parse")
 			}
-		case "switch", "segmented", "scale", "meter":
+		case "switch", "segmented", "scale", "meter", "info":
 		default:
-			return fail("from only applies to lists, switch, segmented, scale and meter")
+			return fail("from only applies to lists, switch, segmented, scale, meter and info")
 		}
 		if !modItem.MatchString(it.From) {
 			return fail("from: say <mod>.<value>")

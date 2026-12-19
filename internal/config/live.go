@@ -19,7 +19,7 @@ const MaxRefresh = 24 * 60 * 60 * 1000
 // readsState reports whether the item is one value read while the dialog is open.
 func (it *Item) readsState() bool {
 	switch it.Type {
-	case "switch", "segmented", "scale", "meter", "image":
+	case "switch", "segmented", "scale", "meter", "image", "info":
 		return true
 	}
 	return false
@@ -136,7 +136,7 @@ func (it *Item) validateLive() error {
 	case it.Type == "list" && (it.Run != "" || it.From != ""):
 	case it.readsState() && (it.State != "" || it.From != ""):
 	default:
-		return fail("refresh applies to a list whose rows come from run or from, and to a switch, segmented, scale, meter or image with state or from")
+		return fail("refresh applies to a list whose rows come from run or from, and to a switch, segmented, scale, meter, image or info with state or from")
 	}
 	switch {
 	case it.Refresh == 0:
@@ -154,8 +154,8 @@ func (it *Item) validateLive() error {
 		return fail("preview_width must not be negative")
 	}
 	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Switches
-	if !live && it.Type != "meter" && it.Type != "image" && (it.State != "" || it.OnChange != "") {
-		return fail("state and on_change only apply to switch, segmented, scale, meter, lists with switches and tiles")
+	if !live && it.Type != "meter" && it.Type != "image" && it.Type != "info" && (it.State != "" || it.OnChange != "") {
+		return fail("state and on_change only apply to switch, segmented, scale, meter, image, info, lists with switches and tiles")
 	}
 	if it.Type == "meter" {
 		switch {
@@ -173,6 +173,24 @@ func (it *Item) validateLive() error {
 		return fail("format only applies to a meter")
 	} else if it.WarnBelow != nil || it.WarnAbove != nil || it.CritBelow != nil || it.CritAbove != nil {
 		return fail("warn_below, warn_above, crit_below and crit_above only apply to a meter")
+	}
+	if it.Type == "info" {
+		n := 0
+		for _, from := range []string{it.Value, it.State, it.From} {
+			if from != "" {
+				n++
+			}
+		}
+		switch {
+		case n != 1:
+			return fail("an info row shows exactly one of value, state and from")
+		case strings.ContainsAny(it.Value, "\r\n"):
+			return fail("value is one line")
+		case it.OnChange != "" || it.Default != nil:
+			return fail("an info row only shows: it takes no on_change or default")
+		}
+	} else if it.Value != "" || it.Copy {
+		return fail("value and copy only apply to an info row")
 	}
 	if it.Type == "tiles" {
 		for i := range it.Tiles {

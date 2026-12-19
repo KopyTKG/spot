@@ -466,9 +466,9 @@ outside it are refused), and a file cannot include itself. Menus take more pages
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`. An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`, `info`. An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
-| `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading |
+| `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading; for `info` it stands beside the value |
 | `placeholder` | field, password, text, list | Greyed-out hint text |
 | `query` | list, apps | Text the search box starts with (`SPOT_QUERY` overrides it) |
 | `hide_empty` | list, apps | Hide the results list while it has no rows: just a search bar until you type something that matches (a Spotlight / run-dialog look) |
@@ -992,6 +992,30 @@ value as the mod gives a new one. The limits are in the meter's own numbers, and
 one is not past it. A value that cannot be read shows `…`, not an old number, and no limit is
 marked. Hovering shows the formatted text, with the number under it when the text does not hold it. Classes: `.spot-meter-row`, `.spot-meter` (a `progressbar`),
 `.spot-meter-text`, `.spot-unknown`.
+
+### `info`
+
+A value beside its label, which nobody can change here: an address, a kernel, whether something runs.
+
+```toml
+[[items]]
+type    = "info"
+label   = "Address"
+state   = "hostname -i"
+refresh = 5000
+copy    = true
+```
+
+| Key | Default | |
+|-----|---------|---|
+| `value`, `state` or `from` | exactly one is needed | The text itself, a command printing it (its last line), or a mod's value |
+| `copy` | `false` | A click, or Enter on the row, copies the value to the clipboard (`wl-copy`), and the row says so for a moment. Without it the keyboard does not stop on the row |
+| `refresh` | none | Read it again every so many ms while the dialog is open, at least `500` |
+
+It is read as a [meter](#meter) is. A value that cannot be read shows `…`, and why is said under the
+dialog; an empty one shows `–`. A long value is cut with an ellipsis, and hovering shows all of it.
+The value is not part of what the dialog submits. Actions get it as `$SPOT_VALUE`. Classes:
+`.spot-info-row`, `.spot-info-label`, `.spot-info-value`, `.spot-unknown`, `.spot-copied`.
 
 ### Lists with switches
 

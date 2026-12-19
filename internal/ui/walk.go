@@ -119,7 +119,7 @@ func (b *builder) walks(focus gtk.Widgetter) bool {
 		return false
 	}
 	switch b.stops[i].kind {
-	case "switch", "segmented", "button", "scale", "toggle", "select":
+	case "switch", "segmented", "button", "info", "scale", "toggle", "select":
 		return true
 	case "field", "password":
 		return b.listFor(focus).listSelection == nil // beside a list they move its selection

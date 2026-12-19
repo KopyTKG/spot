@@ -56,3 +56,9 @@ state = "\"$SPOT_CONFIG_DIR/demo.sh\" get volume 40"
 refresh = 2000     # read again while the dialog is open
 warn_above = 80    # amber, then red
 crit_above = 95
+
+[[items]]
+type    = "info"
+label   = "Kernel (pick to copy)"
+state   = "uname -r"
+copy    = true

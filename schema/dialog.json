@@ -312,6 +312,10 @@
           "description": "tiles: most tiles in a row. Default 3.",
           "type": "integer"
         },
+        "copy": {
+          "description": "info: picking the row (click, Enter) copies the value to the clipboard.",
+          "type": "boolean"
+        },
         "crit_above": {
           "description": "meter: above this number the row has the class spot-meter-crit, instead of spot-meter-warn.",
           "type": "number"
@@ -474,7 +478,7 @@
           "type": "string"
         },
         "refresh": {
-          "description": "list with run, from or parse; switch, segmented, scale, meter or image with state or from: read it again every so many ms while the dialog is open (at least 500). A list keeps the selected row, ticks and the search.",
+          "description": "list with run, from or parse; switch, segmented, scale, meter, image or info with state or from: read it again every so many ms while the dialog is open (at least 500). A list keeps the selected row, ticks and the search.",
           "type": "integer"
         },
         "required": {
@@ -533,8 +537,13 @@
             "segmented",
             "separator",
             "meter",
-            "image"
+            "image",
+            "info"
           ],
+          "type": "string"
+        },
+        "value": {
+          "description": "info: the text to show, when neither state nor from gives it.",
           "type": "string"
         },
         "warn_above": {
