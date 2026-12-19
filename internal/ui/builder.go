@@ -62,6 +62,7 @@ type builder struct {
 	// fallbackFocus is where the keyboard starts in a dialog with nothing else
 	// to be on: a row that can only be copied.
 	fallbackFocus gtk.Widgetter
+	beside        bool // some items stand side by side: Up and Down go by place (toward)
 
 	// live controls (see live.go)
 	refreshers []func()   // re-read each state
@@ -78,6 +79,9 @@ func (b *builder) focus(w gtk.Widgetter) {
 // item builds one [[items]] entry as a row: its label, widget and error text.
 // An unknown type gives nil.
 func (b *builder) item(item config.Item) *gtk.Box {
+	if item.Container() {
+		return b.container(item)
+	}
 	row := gtk.NewBox(gtk.OrientationVertical, 4)
 	row.AddCSSClass("spot-item")
 	if item.Label != "" && item.Type != "toggle" && item.Type != "switch" && item.Type != "button" && item.Type != "info" {

@@ -462,11 +462,47 @@ outside it are refused), and a file cannot include itself. Menus take more pages
 
 ## Items
 
+### Layout
+
+Items stand one below the other, in the order they are written. `row`, `column` and `grid` place some
+of them otherwise. A container names its items by `id`, and may name other containers, so `[[items]]`
+stays one flat list:
+
+```toml
+[[items]]
+type  = "row"
+items = ["power", "levels"]      # side by side, equally wide
+
+[[items]]
+type  = "column"
+id    = "levels"
+label = "Levels"
+items = ["cpu", "mem"]           # one below the other
+
+[[items]]
+type = "switch"
+id   = "power"
+# ...and the meters cpu and mem
+```
+
+| Key | Default | |
+|-----|---------|---|
+| `items` | needed | The ids of the items in it, in order |
+| `columns` | `2` | `grid`: how many side by side, up to 12 |
+| `label`, `id` | none | A heading over it; the name another container uses |
+
+- The container decides where its items are; where they are written does not matter. Each is in one
+  container at most, and an item without an `id` (a `separator`) can be given one to be placed.
+- Everything else of an item is as without a container: its value, `{id}`, its checks.
+- Up and Down go to the nearest item above or below, Left and Right to one beside it, where the item
+  has no use for these keys itself (a slider, segments and text have). Tab goes through all of them.
+- Set the dialog's `width` so that there is room. Not in menus.
+
 ### Common keys
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`, `info`. An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `image`, `info`, and the containers `row`, `column`, `grid` ([layout](#layout)). An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
 | `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading; for `info` it stands beside the value |
 | `placeholder` | field, password, text, list | Greyed-out hint text |

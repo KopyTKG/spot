@@ -176,7 +176,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 	b.acts = newActionMenu(d, root, runner.run)
 	b.acts.current = b.current
 
-	for _, item := range cfg.Items {
+	for _, item := range cfg.TopItems() {
 		if row := b.item(item); row != nil {
 			root.Append(row)
 		}
