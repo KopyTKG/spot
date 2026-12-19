@@ -2,6 +2,9 @@
 
 - [`ss`](ss/): a **parser**. Turns the output of `ss -H -tuna` into records.
 - [`sockets`](sockets/): a **provider**. Keeps the machine's sockets for a table and a bar.
+- [`ufw`](ufw/): a **parser**. The rules of ufw's files as records.
+- [`firewall`](firewall/): a **provider**. ufw's state and rules, and changes to them as root after your
+  password, with a dialog that follows them ([below](#the-firewall)).
 
 Mods are in development. The design is in [docs/modding.md](../../docs/modding.md).
 
@@ -39,6 +42,26 @@ For waybar:
   "on-click": "spot ~/.config/spot/mods/sockets/sockets.toml"
 }
 ```
+
+## The firewall
+
+```sh
+cp -r examples/mods/ufw examples/mods/firewall ~/.config/spot/mods/
+# mods = ["sockets", "firewall"] in ~/.config/spot/mods.toml, then:
+spot mods allow firewall
+spot ~/.config/spot/mods/firewall/firewall.toml
+```
+
+It shows what dialogs can do with a mod: a switch, a value and a [table](../../docs/toml.md#tables) that
+follow it while open, [items side by side](../../docs/toml.md#layout), and a key on a row. There is no
+shell script, and the mod never has root: it names six commands, which you approve in full, and each
+asks for your password ([root commands](../../docs/modding.md#root-commands), which need the escalator set up).
+
+- The switch goes back until you have answered the password popup, and flips when ufw has done it.
+- The mod must be able to read ufw's files. On Arch you can; where `/etc/ufw/user.rules` is for root only
+  (Debian, Ubuntu), the rules cannot be shown this way, and the dialog says so.
+- Rules for one interface, with a source port, without a port, for one address of this machine or for
+  forwarding are shown, but deleted only with `ufw` itself.
 
 ## Trying a build from a checkout
 

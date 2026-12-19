@@ -40,10 +40,13 @@ func write(t *testing.T, source string) string {
 	return dir
 }
 
-func TestTheExampleParserPasses(t *testing.T) {
-	var out bytes.Buffer
-	if !Check(host(t), "../../examples/mods/ss", nil, &out) {
-		t.Errorf("it fails:\n%s", &out)
+func TestTheExampleModsPass(t *testing.T) {
+	bin := host(t)
+	for _, name := range []string{"ss", "ufw", "sockets", "firewall"} {
+		var out bytes.Buffer
+		if !Check(bin, "../../examples/mods/"+name, nil, &out) {
+			t.Errorf("%s fails:\n%s", name, &out)
+		}
 	}
 }
 

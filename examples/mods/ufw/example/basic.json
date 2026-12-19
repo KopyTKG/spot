@@ -1,0 +1,6 @@
+[
+  {"label": "allow in tcp 192.0.2.0/24 any 22", "key": "allow in tcp 192.0.2.0/24 any 22", "action": "allow", "dir": "in", "proto": "tcp",
+   "from": "192.0.2.0/24", "to": "any", "port": "22", "sport": "any", "note": "ssh"},
+  {"label": "allow in udp any any 5353", "key": "allow in udp any any 5353", "action": "allow", "dir": "in", "proto": "udp",
+   "from": "any", "to": "any", "port": "5353", "sport": "any", "note": ""}
+]

@@ -1,0 +1,9 @@
+*filter
+### RULES ###
+### tuple ### allow tcp 22 0.0.0.0/0 any 192.0.2.0/24 in comment=737368
+-A ufw-user-input -p tcp --dport 22 -s 192.0.2.0/24 -j ACCEPT
+### tuple ### allow udp 5353 0.0.0.0/0 any 0.0.0.0/0 in
+COMMIT
+*filter
+### tuple ### allow udp 5353 ::/0 any ::/0 in
+COMMIT

@@ -1,0 +1,44 @@
+# The firewall mod as a dialog. Everything in it follows the mod: a change made
+# here, with the ufw command or by another program shows without reopening it.
+# The password popup comes over it, and nothing changes before that is answered.
+title    = "Firewall"
+width    = 720
+keyboard = "exclusive"
+footer   = "Ctrl+D or a right click deletes a rule · Esc closes"
+
+[actions]
+rule = [
+  { label = "Delete…", key = "ctrl+d", stay = true, exec = 'spot call firewall.delete "$SPOT_VALUE"' },
+]
+
+[[items]]
+type  = "row"
+items = ["on", "add"]
+
+[[items]]
+type  = "switch"
+id    = "on"
+label = "On"
+from  = "firewall.on"
+call  = "firewall.power"
+
+[[items]]
+type  = "button"
+id    = "add"
+label = "Allow a port…"
+exec  = 'spot "$SPOT_CONFIG_DIR/allow.toml"'
+close = true
+
+[[items]]
+type  = "info"
+label = "Without a rule"
+from  = "firewall.policy"
+
+[[items]]
+type        = "list"
+id          = "rule"
+from        = "firewall.rules"
+headers     = ["Action", "Dir", "Port", "Proto", "From", "Note"]
+actions     = "rule"
+placeholder = "Filter…"
+height      = 360
