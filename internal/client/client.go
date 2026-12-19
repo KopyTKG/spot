@@ -292,11 +292,25 @@ func IfRunning(req protocol.Request) (protocol.Response, bool) {
 // fails. It starts a daemon if none runs. It reports whether the daemon asked to
 // be replaced, having been built differently.
 func Watch(req protocol.Request, each func(protocol.Response) error) (stale bool, err error) {
-	conn, err := dialDaemon(true)
+	return watch(req, true, nil, each)
+}
+
+// watch is Watch until quit is closed; start says whether it may start a daemon.
+func watch(req protocol.Request, start bool, quit <-chan struct{}, each func(protocol.Response) error) (stale bool, err error) {
+	conn, err := dialDaemon(start)
 	if err != nil {
 		return false, err
 	}
 	defer conn.Close()
+	over := make(chan struct{})
+	defer close(over)
+	go func() {
+		select {
+		case <-quit:
+			conn.Close() // and with it the read below
+		case <-over:
+		}
+	}()
 	if err := json.NewEncoder(conn).Encode(req); err != nil {
 		return false, err
 	}

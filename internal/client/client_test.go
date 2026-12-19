@@ -224,3 +224,64 @@ func TestAnOutdatedClientLeavesTheDaemon(t *testing.T) {
 		}
 	}
 }
+
+// A window follows a mod's value through the daemon: each new one, why there is
+// none, the daemon ending, and it running again. Stopping ends the connection.
+func TestAWindowFollowsAMod(t *testing.T) {
+	old := watchAgain
+	watchAgain = 10 * time.Millisecond
+	t.Cleanup(func() { watchAgain = old })
+	conns, gone := make(chan net.Conn), make(chan bool, 1)
+	fakeDaemon(t, func(c net.Conn, req protocol.Request) {
+		if req.Op != protocol.OpWatch || req.Name != "bat.level" {
+			t.Errorf("asked %+v", req)
+		}
+		conns <- c
+		c.Read(make([]byte, 1)) // until either side ends it
+		gone <- true
+	})
+	updates, stop, err := Mods{}.Watch("bat.level")
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func() string {
+		t.Helper()
+		select {
+		case u := <-updates:
+			return string(u.Result) + "|" + u.Warning + "|" + u.Err
+		case <-time.After(5 * time.Second):
+			t.Fatal("nothing came")
+			return ""
+		}
+	}
+	daemon := <-conns
+	for _, c := range []struct {
+		r    protocol.Response
+		want string
+	}{
+		{protocol.Response{Result: json.RawMessage("80")}, "80||"},
+		{protocol.Response{Result: json.RawMessage("79"), Stderr: "spot: an old one\n"}, "79|an old one|"},
+		{protocol.Response{Code: protocol.ExitError, Stderr: "spot: no battery\n"}, "||no battery"},
+	} {
+		json.NewEncoder(daemon).Encode(c.r)
+		if got := next(); got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+	}
+	daemon.Close()
+	<-gone
+	if got := next(); !strings.Contains(got, "not running") {
+		t.Errorf("the daemon ended: %q", got)
+	}
+	json.NewEncoder(<-conns).Encode(protocol.Response{Result: json.RawMessage("78")})
+	if got := next(); got != "78||" {
+		t.Errorf("it runs again: %q", got)
+	}
+	stop()
+	stop()
+	select {
+	case <-gone:
+	case <-time.After(5 * time.Second):
+		t.Error("the connection stays")
+	}
+}
