@@ -1,0 +1,61 @@
+type        = "provider"
+api         = 1
+version     = "1.0.0"
+description = "ufw: whether it is on, its rules, and changes to them as root after your password"
+uses        = ["ufw"]
+
+[permissions.read]
+"/etc/ufw/ufw.conf"    = "whether the firewall is on"
+"/etc/default/ufw"     = "what happens to traffic no rule is about"
+"/etc/ufw/user.rules"  = "the IPv4 rules"
+"/etc/ufw/user6.rules" = "the IPv6 rules"
+
+[permissions.notify]
+send = "say how a change ended"
+
+# Each command as root, in full. ufw's word "any" is not an address, so a rule
+# from anywhere has an entry of its own.
+
+[[permissions.root]]
+name    = "enable"
+command = ["/usr/bin/ufw", "--force", "enable"]
+reason  = "turn the firewall on"
+
+[[permissions.root]]
+name    = "disable"
+command = ["/usr/bin/ufw", "disable"]
+reason  = "turn the firewall off"
+
+[[permissions.root]]
+name    = "allow"
+command = ["/usr/bin/ufw", "allow", "in", "proto", "{proto}", "from", "any", "to", "any", "port", "{port}"]
+proto   = ["tcp", "udp"]
+port    = "ports"
+reason  = "let others reach a port you named"
+
+[[permissions.root]]
+name    = "allow-from"
+command = ["/usr/bin/ufw", "allow", "in", "proto", "{proto}", "from", "{from}", "to", "any", "port", "{port}"]
+proto   = ["tcp", "udp"]
+from    = "ip"
+port    = "ports"
+reason  = "let one address or network reach a port you named"
+
+[[permissions.root]]
+name    = "delete"
+command = ["/usr/bin/ufw", "delete", "{action}", "{dir}", "proto", "{proto}", "from", "any", "to", "any", "port", "{port}"]
+action  = ["allow", "deny", "limit", "reject"]
+dir     = ["in", "out"]
+proto   = ["tcp", "udp", "any"]
+port    = "ports"
+reason  = "delete a rule you picked"
+
+[[permissions.root]]
+name    = "delete-from"
+command = ["/usr/bin/ufw", "delete", "{action}", "{dir}", "proto", "{proto}", "from", "{from}", "to", "any", "port", "{port}"]
+action  = ["allow", "deny", "limit", "reject"]
+dir     = ["in", "out"]
+proto   = ["tcp", "udp", "any"]
+from    = "ip"
+port    = "ports"
+reason  = "delete a rule you picked"

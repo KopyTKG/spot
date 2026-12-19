@@ -47,7 +47,7 @@ What mid and big tools need, and widgets alone do not give:
 | [0.10.x](https://github.com/KopyTKG/spot/milestone/8) | **Fewer wrapper scripts:** list rows ([#46](https://github.com/KopyTKG/spot/issues/46)) and initial values ([#48](https://github.com/KopyTKG/spot/issues/48)) from commands, a config finding its folder ([#50](https://github.com/KopyTKG/spot/issues/50)), opening dialogs in one process ([#49](https://github.com/KopyTKG/spot/issues/49)), list previews ([#47](https://github.com/KopyTKG/spot/issues/47)), an image item ([#45](https://github.com/KopyTKG/spot/issues/45)) | wrapper scripts of a real setup removed |
 | [0.11](https://github.com/KopyTKG/spot/milestone/5) | **Trust:** approvals only root can write, fingerprints for configs, CSS and scripts, a built-in manager ([draft](framework.md)) | a cloned setup reviewed and approved in one window |
 | [0.12](https://github.com/KopyTKG/spot/milestone/6) | **Actions:** built-in actions for mods, root commands confirmed each time, unsandboxed mods as an alpha ([draft](framework.md)) | real shell scripts replaced |
-| [0.17](https://github.com/KopyTKG/spot/milestone/3) | Layout containers; live lists and tables; row actions | firewall and "Open With" tools |
+| [0.17](https://github.com/KopyTKG/spot/milestone/3) | Layout containers; live lists and tables; row actions | [firewall](../examples/mods/firewall) and ["Open With"](../examples/open-with.toml) tools |
 | [0.18](https://github.com/KopyTKG/spot/milestone/4) | Window mode; a long-running backend exchanging JSON lines with the window | a small control centre |
 
 **What removes shell scripts.** From a real setup of 63: [0.10.x](https://github.com/KopyTKG/spot/milestone/8)

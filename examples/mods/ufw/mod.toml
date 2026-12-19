@@ -1,0 +1,17 @@
+type        = "parser"
+api         = 1
+version     = "1.0.0"
+description = "The rules of ufw"
+input       = "/etc/ufw/user.rules and user6.rules, one after the other"
+
+[returns]
+label  = "string" # one line for a list
+key    = "string" # the rule in words: action dir proto from to port
+action = "string" # allow, deny, limit, reject; route:... for a forwarding rule
+dir    = "string" # in, out, in_<interface>, ...
+proto  = "string" # tcp, udp, any
+from   = "string" # an address, a network or any
+to     = "string"
+port   = "string" # a port, a range 8000:8100, a list 80,443 or any
+sport  = "string" # the source port, nearly always any
+note   = "string" # the rule's comment

@@ -21,6 +21,7 @@ Dialogs that stay current, and layout.
 - `type = "row"`, `"column"` and `"grid"` place other items, named by their ids; the arrow keys go by where items are
   ([#26](https://github.com/KopyTKG/spot/issues/26)).
 - The message of a reading that failed goes away once one works.
+- A new [example](examples/mods): a firewall dialog for ufw, from a parser, a mod and no script.
 
 ## 0.17.0 — 2026-12-09
 
