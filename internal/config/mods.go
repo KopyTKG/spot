@@ -68,15 +68,23 @@ func (it *Item) foreign() bool { return it.From != "" || it.Parse != "" || it.Ru
 func (it *Item) Fed() bool { return it.Run != "" || it.From != "" }
 
 // LineRows are the tiles a command's lines stand for:
-// "LABEL<TAB>KEY<TAB>on|off<TAB>ICON", all but the label optional.
+// "LABEL<TAB>KEY<TAB>on|off<TAB>ICON", all but the label optional. Further fields
+// are the list in the tile, as a mod's cells are.
 func (it *Item) LineRows(lines []string) []Row {
 	rows := []Row{}
 	for _, line := range lines {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		f := append(strings.SplitN(line, "\t", 4), "", "", "")
-		r := Row{Label: shown(f[0]), Key: f[1]}
+		f := strings.Split(line, "\t")
+		var cells []string
+		for _, c := range f[min(4, len(f)):min(4+maxCells, len(f))] {
+			if c = strings.TrimSpace(shown(c)); c != "" {
+				cells = append(cells, c)
+			}
+		}
+		f = append(f, "", "", "")
+		r := Row{Label: shown(f[0]), Key: f[1], Cells: cells}
 		if r.Key == "" {
 			r.Key = f[0]
 		}

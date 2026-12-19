@@ -20,7 +20,7 @@ case ${1:-} in
   set)    printf '%s\n' "${3:-}" > "$dir/$name" ;;
   add)    now=$(get "${4:-50}"); now=$(( now + ${3:-10} )); (( now > 100 )) && now=0; (( now < 0 )) && now=100
           echo "$now" > "$dir/$name" ;;
-  spaces) name=space; now=$(get 1); for i in 1 2 3 4 5; do [[ $i == "$now" ]] && s=on || s=off; printf 'Space %s\t%s\t%s\n' "$i" "$i" "$s"; done ;;
+  spaces) name=space; now=$(get 1); for i in 1 2 3 4 5; do [[ $i == "$now" ]] && s=on || s=off; printf 'Space %s\t%s\t%s\t\tTerminal %s\tNotes\n' "$i" "$i" "$s" "$i"; done ;;
   broken) echo "demo.sh: this one cannot be read, on purpose" >&2; exit 1 ;;
   *)      echo "usage: demo.sh get|set|add|spaces|broken" >&2; exit 2 ;;
 esac

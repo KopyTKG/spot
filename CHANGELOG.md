@@ -16,6 +16,8 @@ Dialogs that stay current, and layout.
   ([#80](https://github.com/KopyTKG/spot/issues/80)).
 - `tiles` from `run`, `run` + `parse` or `from`, read again while open; with `on_change` or `call` a pick switches and the
   dialog stays. Enough for a grid of workspaces ([#76](https://github.com/KopyTKG/spot/issues/76)).
+- Such tiles can be cards: a short list in each, and a `picture` that a command of the config names; a mod still cannot
+  ([#77](https://github.com/KopyTKG/spot/issues/77)).
 - `type = "row"`, `"column"` and `"grid"` place other items, named by their ids; the arrow keys go by where items are
   ([#26](https://github.com/KopyTKG/spot/issues/26)).
 - The message of a reading that failed goes away once one works.

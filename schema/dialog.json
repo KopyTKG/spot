@@ -460,6 +460,10 @@
           "description": "A regular expression the value must match.",
           "type": "string"
         },
+        "picture": {
+          "description": "tiles with run or from: a command printing the file of the picture in a tile ({key}).",
+          "type": "string"
+        },
         "placeholder": {
           "description": "Grey text in an empty field or search box.",
           "type": "string"
@@ -493,7 +497,7 @@
           "type": "boolean"
         },
         "run": {
-          "description": "list, tiles: a command whose output lines are the rows. Tiles take \"LABEL<tab>KEY<tab>on|off<tab>ICON\".",
+          "description": "list, tiles: a command whose output lines are the rows. Tiles take \"LABEL<tab>KEY<tab>on|off<tab>ICON\", and more fields for a list in the tile.",
           "type": "string"
         },
         "separator": {
