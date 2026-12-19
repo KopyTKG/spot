@@ -41,6 +41,7 @@ type dialog struct {
 
 	out, errOut bytes.Buffer // what `spot` prints to stdout / stderr when this ends
 
+	moves *drops                                                              // what is being moved onto a tile
 	onKey func(keyval uint, state gdk.ModifierType, focus gtk.Widgetter) bool // window key press, capture phase
 	// forward gives the key press onKey is handling to another widget, as it
 	// came (a dead key, an input method's): nil outside a press, and in tests.
@@ -175,6 +176,8 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 	}
 	b.acts = newActionMenu(d, root, runner.run)
 	b.acts.current = b.current
+	b.drops = &drops{b: b}
+	d.moves = b.drops
 
 	for _, item := range cfg.TopItems() {
 		if row := b.item(item); row != nil {
@@ -229,6 +232,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 
 	b.end = end
 	b.submit = b.submitter(root, execErr, end)
+	b.drops.follow(root)
 	d.onKey = b.keys(back, goBack, end)
 	d.resumed = b.refreshAll
 	b.refreshAll()

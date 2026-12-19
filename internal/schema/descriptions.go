@@ -74,6 +74,8 @@ var descriptions = map[string]string{
 	"Item.height":                   "list, text: minimum height in pixels. graph: its height, default 48.",
 	"Item.picture":                  "tiles with run or from: a command printing the file of the picture in a tile ({key}).",
 	"Item.items":                    "row, column, grid: the ids of the items in it, in order.",
+	"Item.accepts":                  "tiles: the ids of the lists and tiles whose rows can be moved onto a tile of this one, with the mouse or Ctrl+X and Enter.",
+	"Item.on_drop":                  "tiles: the command that moves {value}, what was dropped, to the tile {key}.",
 	"Item.points":                   "graph: how many readings it shows. Default 60.",
 	"Item.columns":                  "tiles: most tiles in a row. Default 3. grid: how many items side by side. Default 2.",
 	"Item.tiles":                    "The tiles of a tiles item.",

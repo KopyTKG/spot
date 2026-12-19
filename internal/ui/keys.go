@@ -44,7 +44,7 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 				apply()
 			}
 		}
-		if b.acts.key(keyval, state, focus) {
+		if b.acts.key(keyval, state, focus) || b.drops.key(keyval, state, focus) {
 			return true
 		}
 		if back != nil {

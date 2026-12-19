@@ -897,6 +897,40 @@ height  = 120
   `-` is not given to it unless `allow_leading_dash = true`.
 - `height` is the picture's, in px (default 120).
 
+#### Moving things onto tiles
+
+A row of a list, or a tile, can be moved onto a tile: a window to a workspace, a file to a folder.
+
+```toml
+[[items]]
+type    = "tiles"
+id      = "space"
+run     = "my-workspaces"
+accepts = ["window"]                  # what may be put on these tiles, by id
+on_drop = "my-move {value} {key}"     # {value} to the tile {key}
+
+[[items]]
+type    = "list"
+id      = "window"
+run     = "my-windows"
+headers = ["Window", "Space"]
+```
+
+- **With the mouse:** drag the row onto a tile. Let go anywhere else and nothing happens.
+- **With the keyboard:** Ctrl+X picks up the selected row or the tile under the cursor, and the keyboard goes to the
+  tiles. The arrow keys choose one, Enter or Ctrl+V puts it there, and Esc puts it back. Ctrl+X still cuts marked
+  text, and an [action](#actions) with the key `ctrl+x` goes first.
+- `accepts` names `list` (not `multi`) and `tiles` items of the dialog. It may name the tiles themselves, to move one
+  onto another.
+- `on_drop` gets what the row or tile is worth when picked as `{value}` (also in `$SPOT_VALUE`), the tile's value as
+  `{key}` and the item's id as `{id}`, each quoted for the shell. A mod can do it: `spot call my.move {value} {key}`.
+  The dialog stays open, a failure is said under it, and everything shown is read again.
+- A value that starts with a dash, from a command or a mod, is not moved without `allow_leading_dash` on its item.
+- It works inside one dialog only: nothing can be dragged to or from another program. The lines in a
+  [card](#cards) cannot be dragged by themselves; put a list beside the cards.
+- Classes: `.spot-takes`, `.spot-drop`, `.spot-moving` ([css.md](css.md)). Example:
+  [workspaces.toml](../examples/components/workspaces.toml).
+
 ### `toggle`
 
 A checkbox labelled with `label`.

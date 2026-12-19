@@ -19,6 +19,7 @@ import (
 
 // target is the thing acted on.
 type target struct {
+	item         string // the id of the list or tiles it is in
 	label, value string
 	set          []config.Action
 	outside      bool // the value is from a command, a mod or stdin

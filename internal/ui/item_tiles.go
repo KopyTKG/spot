@@ -99,10 +99,12 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 		if set == "" {
 			set = item.Actions
 		}
-		if set != "" {
+		if set != "" || b.cfg.Carries(item.ID) || item.OnDrop != "" {
 			targets[i] = func() (target, bool) {
-				return target{label: tl.Label, value: tl.Value, set: b.cfg.Actions[set], at: child}, true
+				return target{item: item.ID, label: tl.Label, value: tl.Value, set: b.cfg.Actions[set], at: child}, true
 			}
+		}
+		if set != "" {
 			b.acts.right(child, targets[i])
 		}
 		flow.Append(child)
@@ -134,6 +136,7 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 	if item.Fed() {
 		fed = b.fedTiles(item, group, current)
 	}
+	b.tilesMove(item, group)
 	group.mark()
 	d.hook(flow, flow.ConnectSelectedChildrenChanged(func() {
 		if fed != nil && fed.filling { // a new reading, nobody's pick

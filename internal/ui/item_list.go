@@ -146,14 +146,17 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	var tbl *table                      // columns: made with the list view, below
 	var rowTarget func() (target, bool) // the selected row, for its actions
 	var rowItems []*gtk.ListItem
+	moves := b.cfg.Carries(item.ID) // its rows can be put on tiles
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		li, ok := obj.Cast().(*gtk.ListItem)
 		if !ok {
 			return
 		}
-		if item.Actions != "" {
+		if moves || item.Actions != "" {
 			rowItems = append(rowItems, li)
+		}
+		if item.Actions != "" {
 			defer func() { // once the row has its widget
 				b.acts.right(li.Child(), func() (target, bool) {
 					if rowTarget == nil || selection == nil {
@@ -711,14 +714,14 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			side.Append(pv.view)
 			update()
 		}
-		if item.Actions != "" {
+		if moves || item.Actions != "" {
 			value := b.values[item.ID] // of the one row, ticked or not
 			rowTarget = func() (target, bool) {
 				obj := selection.SelectedItem()
 				if obj == nil {
 					return target{}, false
 				}
-				t := target{label: nameOf(selectedOf(obj)), value: value(), set: b.cfg.Actions[item.Actions],
+				t := target{item: item.ID, label: nameOf(selectedOf(obj)), value: value(), set: b.cfg.Actions[item.Actions],
 					outside: item.Stdin || item.Run != "" || item.From != "" || apps != nil, allowDash: item.AllowLeadingDash}
 				if apps != nil {
 					if row := apps.PickedRow(); apps.Src != nil && row != nil {
@@ -738,6 +741,20 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				return t, true
 			}
 			b.itemTarget = rowTarget
+			if moves {
+				b.drops.carriers = append(b.drops.carriers, carrier{item.ID, func(x, y float64) (target, bool) {
+					if !b.on(scrolled, x, y) { // a row scrolled away has a place too
+						return target{}, false
+					}
+					for _, li := range rowItems {
+						if c := li.Child(); c != nil && b.on(c, x, y) {
+							selection.SetSelected(li.Position())
+							return rowTarget()
+						}
+					}
+					return target{}, false
+				}})
+			}
 		}
 		if ck != nil {
 			b.check = ck.key(selection)
