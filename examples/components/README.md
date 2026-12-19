@@ -14,6 +14,7 @@ folder to start your own.
 
 | File | Shows |
 |------|-------|
+| `workspaces.toml` | tiles from a command, read again while open: pretend workspaces, the active one lit |
 | `toggles.toml` | tiles that switch, a plain tile, an unreadable state, per-tile classes, meters, a button |
 | `controls.toml` | `switch` in its three looks, `segmented`, live `scale`, `separator` |
 | `lists.toml` | switch rows in a list, groups that fold, rows from a command with tick boxes and actions on a right click |

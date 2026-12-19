@@ -809,6 +809,34 @@ on_change = "my-settings set waybar {value}"     # {value} is on or off
   to the request as its argument.
 - `timeout` on the item bounds the commands (ms, default 10000).
 
+#### Tiles from a command or a mod
+
+Instead of `[[items.tiles]]`, the tiles can come from `run`, `run` with `parse`, or `from`, as the
+rows of a list do. A grid of workspaces that shows which one is active and goes to the one picked:
+
+```toml
+[[items]]
+type      = "tiles"
+id        = "workspace"
+columns   = 5
+run       = "my-workspaces"                        # 1<TAB>1<TAB>on, 2<TAB>2<TAB>off ...
+on_change = "hyprctl dispatch workspace {key}"     # the dialog stays; without it a pick submits {id}
+refresh   = 1000
+```
+
+- A line of `run` is `LABEL<TAB>KEY<TAB>on|off<TAB>ICON`; all but the label can be left out. The key
+  is the tile's value (the label when there is none) and the icon a name from the icon theme. Rows of
+  `from` and `parse` have the same `label`, `key`, `state` and `icon`.
+- A tile with a state shows it. With `on_change` (for `run`) or `call` (for `from`) picking it
+  switches it and the dialog stays open: the command gets `{key}` and the new `{value}`
+  (`on` or `off`), the request the two as its arguments. A tile without a state is an ordinary choice.
+- The tiles are read again on F5 or Ctrl+R, after a switch and an action with `stay`, every `refresh`
+  ms (at least `500`), and as a mod's value changes. The tile the keyboard is on and the picked one
+  stay, by their key.
+- When a reading fails, why is said and the tiles stay, but their states show `…` until one works.
+- With no tiles to choose from, Enter does nothing. A key starting with `-` is not given to
+  `on_change`, `call` or an action unless `allow_leading_dash = true`.
+
 ### `toggle`
 
 A checkbox labelled with `label`.

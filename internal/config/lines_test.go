@@ -137,3 +137,23 @@ func TestInfo(t *testing.T) {
 		}
 	}
 }
+
+// Tiles come from a command or a mod, or are written out; not both.
+func TestFedTiles(t *testing.T) {
+	for _, ok := range []string{"run='x'", "run='x'\non_change='y {key}'\nrefresh=500", "run='x'\nparse='p'", "from='m.v'\ncall='m.r'\nrefresh=1000"} {
+		if _, err := ParseConfig([]byte("[[items]]\ntype='tiles'\nid='t'\n"+ok), noEnv); err != nil {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"run='x'\nfrom='m.v'", "run='x'\nstate='y'", "on_change='y'", "run='x'\n[[items.tiles]]\nvalue='a'", "refresh=500", "parse='p'", "from='m.v'\non_change='y'", "call='m.r'"} {
+		if _, err := ParseConfig([]byte("[[items]]\ntype='tiles'\nid='t'\n"+bad), noEnv); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+	it := &Item{}
+	rows := it.LineRows([]string{"Web\t1\ton\tfirefox", "", "Plain", "Off\t\toff\t/etc/x.png"})
+	if len(rows) != 3 || rows[0].Key != "1" || rows[0].State == nil || !*rows[0].State || rows[0].Icon != "firefox" ||
+		rows[1].Key != "Plain" || rows[1].State != nil || rows[2].Key != "Off" || *rows[2].State || rows[2].Icon != "" {
+		t.Errorf("%+v", rows)
+	}
+}

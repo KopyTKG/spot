@@ -133,10 +133,10 @@ func (it *Item) validateLive() error {
 	}
 	switch {
 	case it.Refresh == 0:
-	case it.Type == "list" && (it.Run != "" || it.From != ""):
+	case (it.Type == "list" || it.Type == "tiles") && it.Fed():
 	case it.readsState() && (it.State != "" || it.From != ""):
 	default:
-		return fail("refresh applies to a list whose rows come from run or from, and to a switch, segmented, scale, meter, image or info with state or from")
+		return fail("refresh applies to a list or tiles whose rows come from run or from, and to a switch, segmented, scale, meter, image or info with state or from")
 	}
 	switch {
 	case it.Refresh == 0:
@@ -153,9 +153,9 @@ func (it *Item) validateLive() error {
 	case it.PreviewWidth < 0:
 		return fail("preview_width must not be negative")
 	}
-	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Switches
+	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Switches || it.Type == "tiles" && it.Run != ""
 	if !live && it.Type != "meter" && it.Type != "image" && it.Type != "info" && (it.State != "" || it.OnChange != "") {
-		return fail("state and on_change only apply to switch, segmented, scale, meter, image, info, lists with switches and tiles")
+		return fail("state and on_change only apply to switch, segmented, scale, meter, image, info, lists with switches, tiles with run and each of [[items.tiles]]")
 	}
 	if it.Type == "meter" {
 		switch {
@@ -193,6 +193,12 @@ func (it *Item) validateLive() error {
 		return fail("value and copy only apply to an info row")
 	}
 	if it.Type == "tiles" {
+		switch {
+		case it.Fed() && len(it.Tiles) > 0:
+			return fail("tiles come from run or from, or are written as [[items.tiles]], not both")
+		case it.State != "":
+			return fail("state goes with each of [[items.tiles]]; rows from run or from say theirs")
+		}
 		for i := range it.Tiles {
 			if err := it.Tiles[i].validate(); err != nil {
 				return fail("tile %d: %v", i+1, err)

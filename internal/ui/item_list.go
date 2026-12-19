@@ -781,19 +781,11 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		}
 	}
 	if rowsFollowed(item) && apps == nil {
-		said := item.Note // the failed reading this list put under the dialog
+		said := b.noteOf(item)
 		stale := b.followList(item, func(lines []string, rows []config.Row, note string) {
-			if note != "" { // the rows shown stay
-				said = note
-				b.report(note, 1)
-				if rows == nil {
-					return
-				}
-			} else if said != "" {
-				if b.errLabel.Text() == said {
-					b.report("", 0)
-				}
-				said = ""
+			said(note)
+			if note != "" && rows == nil { // the rows shown stay
+				return
 			}
 			b.newRows(ls, lines, rows)
 		})

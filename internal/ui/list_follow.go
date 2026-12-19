@@ -13,10 +13,24 @@ import (
 // rowsFollowed reports whether a list's rows come from somewhere they can be
 // read from again while the dialog is open: a command, a mod or a parser.
 func rowsFollowed(item config.Item) bool {
-	return item.Type == "list" && (item.Run != "" || item.From != "")
+	return item.Type == "list" && item.Fed()
 }
 
-// followList reads the rows of a list again while the dialog is open: when
+// noteOf says why a reading of the item's rows failed, and takes that away once
+// one works again, unless something else is said by then.
+func (b *builder) noteOf(item config.Item) func(note string) {
+	said := item.Note // of the reading made before the dialog opened
+	return func(note string) {
+		if note != "" {
+			b.report(note, 1)
+		} else if said != "" && b.errLabel.Text() == said {
+			b.report("", 0)
+		}
+		said = note
+	}
+}
+
+// followList reads the rows of a list, or of tiles, again while the dialog is open: when
 // every state is (F5, an action that stays, a switch), every refresh ms, and,
 // for a mod's value, as the mod gives a new one. apply gets each reading; a
 // reading that a later one has overtaken is dropped. stale drops the reading

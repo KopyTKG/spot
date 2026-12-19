@@ -64,6 +64,33 @@ var (
 // or a parser's input.
 func (it *Item) foreign() bool { return it.From != "" || it.Parse != "" || it.Run != "" }
 
+// Fed reports whether a list's rows, or tiles, come from a command or a mod.
+func (it *Item) Fed() bool { return it.Run != "" || it.From != "" }
+
+// LineRows are the tiles a command's lines stand for:
+// "LABEL<TAB>KEY<TAB>on|off<TAB>ICON", all but the label optional.
+func (it *Item) LineRows(lines []string) []Row {
+	rows := []Row{}
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		f := append(strings.SplitN(line, "\t", 4), "", "", "")
+		r := Row{Label: shown(f[0]), Key: f[1]}
+		if r.Key == "" {
+			r.Key = f[0]
+		}
+		if on, ok := it.ParseSwitch(f[2]); ok {
+			r.State = &on
+		}
+		if icon := strings.TrimSpace(f[3]); themeIcon.MatchString(icon) {
+			r.Icon = icon
+		}
+		rows = append(rows, r)
+	}
+	return rows
+}
+
 // Lines reports whether a list's rows are the lines a command prints, as they are.
 func (it *Item) Lines() bool { return it.Run != "" && it.Parse == "" }
 
@@ -100,9 +127,9 @@ func (it *Item) validateMods() error {
 			if len(it.Options) > 0 || it.Stdin || it.Multi || it.Collapsible || it.Run != "" || it.Parse != "" {
 				return fail("a list with from takes no options, stdin, multi, collapsible, run or parse")
 			}
-		case "switch", "segmented", "scale", "meter", "info":
+		case "switch", "segmented", "scale", "meter", "info", "tiles":
 		default:
-			return fail("from only applies to lists, switch, segmented, scale, meter and info")
+			return fail("from only applies to lists, tiles, switch, segmented, scale, meter and info")
 		}
 		if !modItem.MatchString(it.From) {
 			return fail("from: say <mod>.<value>")
@@ -113,9 +140,9 @@ func (it *Item) validateMods() error {
 	}
 	if it.Call != "" {
 		switch {
-		case it.Type == "list" && it.From != "", it.Type == "switch", it.Type == "segmented", it.Type == "scale", it.Type == "button":
+		case (it.Type == "list" || it.Type == "tiles") && it.From != "", it.Type == "switch", it.Type == "segmented", it.Type == "scale", it.Type == "button":
 		default:
-			return fail("call only applies to lists with from, switch, segmented, scale and button")
+			return fail("call only applies to lists and tiles with from, switch, segmented, scale and button")
 		}
 		if !modItem.MatchString(it.Call) {
 			return fail("call: say <mod>.<request>")
@@ -126,8 +153,8 @@ func (it *Item) validateMods() error {
 	}
 	if it.Run != "" || it.Parse != "" {
 		switch {
-		case it.Type != "list":
-			return fail("run and parse only apply to lists")
+		case it.Type != "list" && it.Type != "tiles":
+			return fail("run and parse only apply to lists and tiles")
 		case it.Run == "":
 			return fail("parse reads what run prints: say run")
 		case it.From != "":
