@@ -20,7 +20,7 @@ folder to start your own.
 | `toggles.toml` | tiles that switch, a plain tile, an unreadable state, per-tile classes, meters, a button |
 | `graphs.toml` | graphs of the processor, the memory and the network: real readings of your machine |
 | `monitor.toml` | a normal window to leave open: graphs side by side and the busiest programs of your machine |
-| `controls.toml` | `switch` in its three looks, `segmented`, live `scale`, `separator` |
+| `controls.toml` | `switch` in its three looks, `segmented`, live `scale`, a `stepper` (0.20), `separator` |
 | `lists.toml` | switch rows in a list, groups that fold, rows from a command with tick boxes and actions on a right click |
 | `form.toml` | `field` with validation, `select`, multi `list`, `toggle`, `scale`, `text` |
 | `preview.toml` | a picture in a dialog, a preview beside a list (0.10.12) |

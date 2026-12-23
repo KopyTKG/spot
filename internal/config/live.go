@@ -19,7 +19,7 @@ const MaxRefresh = 24 * 60 * 60 * 1000
 // readsState reports whether the item is one value read while the dialog is open.
 func (it *Item) readsState() bool {
 	switch it.Type {
-	case "switch", "segmented", "scale", "meter", "graph", "image", "info":
+	case "switch", "segmented", "scale", "stepper", "meter", "graph", "image", "info":
 		return true
 	}
 	return false
@@ -106,8 +106,8 @@ func (it *Item) validateLive() error {
 	}
 	if it.DefaultRun != "" {
 		switch {
-		case it.Type != "field" && it.Type != "text" && it.Type != "select" && it.Type != "list" && it.Type != "tiles" && it.Type != "toggle" && it.Type != "scale" && it.Type != "segmented":
-			return fail("default_run applies to field, text, select, list, tiles, toggle, scale and segmented (not password; a switch has state)")
+		case it.Type != "field" && it.Type != "text" && it.Type != "select" && it.Type != "list" && it.Type != "tiles" && it.Type != "toggle" && it.Type != "scale" && it.Type != "stepper" && it.Type != "segmented":
+			return fail("default_run applies to field, text, select, list, tiles, toggle, scale, stepper and segmented (not password; a switch has state)")
 		case it.Default != nil:
 			return fail("default or default_run, not both")
 		}
@@ -164,9 +164,9 @@ func (it *Item) validateLive() error {
 	case it.PreviewWidth < 0:
 		return fail("preview_width must not be negative")
 	}
-	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Switches || it.Type == "tiles" && it.Run != ""
+	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Type == "stepper" || it.Switches || it.Type == "tiles" && it.Run != ""
 	if !live && it.Type != "meter" && it.Type != "graph" && it.Type != "image" && it.Type != "info" && (it.State != "" || it.OnChange != "") {
-		return fail("state and on_change only apply to switch, segmented, scale, meter, graph, image, info, lists with switches, tiles with run and each of [[items.tiles]]")
+		return fail("state and on_change only apply to switch, segmented, scale, stepper, meter, graph, image, info, lists with switches, tiles with run and each of [[items.tiles]]")
 	}
 	if it.Type == "meter" || it.Type == "graph" {
 		switch {
@@ -182,8 +182,18 @@ func (it *Item) validateLive() error {
 		if err := it.checkLevels(); err != nil {
 			return fail("%v", err)
 		}
+	} else if it.Type == "stepper" {
+		if it.Format != "" && strings.Count(it.Format, "{value}") != 1 {
+			return fail("format: say {value} once, where the number goes")
+		}
+		if it.Min != nil && it.Max != nil && *it.Max < *it.Min {
+			return fail("min is greater than max")
+		}
+		if it.Step != nil && *it.Step <= 0 {
+			return fail("step must be greater than 0")
+		}
 	} else if it.Format != "" {
-		return fail("format only applies to a meter or graph")
+		return fail("format only applies to a meter, graph or stepper")
 	} else if it.WarnBelow != nil || it.WarnAbove != nil || it.CritBelow != nil || it.CritAbove != nil {
 		return fail("warn_below, warn_above, crit_below and crit_above only apply to a meter or graph")
 	}

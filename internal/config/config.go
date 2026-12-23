@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -127,9 +128,9 @@ type Item struct {
 	GroupSep     *string  `toml:"group_separator"` // list (collapsible): what splits group from row (default tab)
 	On           *string  // toggle: value when checked (default "true")
 	Off          *string  // toggle: value when unchecked (default "false")
-	Min          *float64 // scale (default 0)
-	Max          *float64 // scale (default 100)
-	Step         *float64 // scale (default 1)
+	Min          *float64 // scale (default 0), stepper (default none)
+	Max          *float64 // scale (default 100), stepper (default none)
+	Step         *float64 // scale, stepper (default 1)
 	Required     bool     // field, password, text, select, list: must not be empty
 	Pattern      string   // field, password, text: regexp the value must match
 	Error        string   // message shown when the item is invalid
@@ -148,7 +149,7 @@ type Item struct {
 	WarnAbove *float64 `toml:"warn_above"`
 	CritBelow *float64 `toml:"crit_below"`
 	CritAbove *float64 `toml:"crit_above"`
-	Format    string   // meter: the text beside the bar, with {value} (default "{value}")
+	Format    string   // meter, graph: the text beside the bar; stepper: its text; with {value} (default "{value}")
 	Switches  bool     // list: rows are "LABEL<TAB>KEY<TAB>on|off"; rows with a state are switches
 
 	// Mods (see mods.go).
@@ -314,7 +315,7 @@ func applyEnv(cfg *Config, env func(string) (string, bool)) {
 // takesDefault reports whether an item type has a default value.
 func takesDefault(t string) bool {
 	switch t {
-	case "field", "text", "select", "list", "tiles", "toggle", "scale", "switch", "segmented":
+	case "field", "text", "select", "list", "tiles", "toggle", "scale", "stepper", "switch", "segmented":
 		return true
 	}
 	return false
@@ -524,6 +525,29 @@ func (it *Item) StepValue() float64 {
 		return *it.Step
 	}
 	return 1
+}
+
+// StepperBounds are a stepper's min and max: without them it has none.
+func (it *Item) StepperBounds() (lo, hi float64) {
+	lo, hi = math.Inf(-1), math.Inf(1)
+	if it.Min != nil {
+		lo = *it.Min
+	}
+	if it.Max != nil {
+		hi = *it.Max
+	}
+	return lo, hi
+}
+
+// StepperDefault is the number a stepper starts at: its default, else 0, kept
+// within its bounds.
+func (it *Item) StepperDefault() float64 {
+	v := 0.0
+	if f, err := strconv.ParseFloat(it.DefaultString(), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
+		v = f
+	}
+	lo, hi := it.StepperBounds()
+	return math.Min(math.Max(v, lo), hi)
 }
 
 // ScaleDefault is the slider's starting position, clamped into [min, max].

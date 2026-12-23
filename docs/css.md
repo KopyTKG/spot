@@ -84,6 +84,7 @@ The widget inside an `.spot-item`, by `type`:
 | `tiles` | `.spot-tiles` > `.spot-tile` > `.spot-tile-body` > `.spot-tile-icon` + `.spot-tile-label` |
 | `toggle` | `.spot-toggle` |
 | `scale` | `.spot-scale` |
+| `stepper` | `.spot-stepper` > `.spot-stepper-down` + `.spot-stepper-value` + `.spot-stepper-up` |
 | `switch` | `.spot-switch.spot-switch-<look>`: a box (label + `switch`), a toggle button, or a check button |
 | `segmented` | `.spot-segmented.linked` > `.spot-segment` buttons |
 | `button` | `.spot-button` |
@@ -140,6 +141,7 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-text-placeholder` | `text` placeholder label |
 | `.spot-toggle` | `toggle` check button |
 | `.spot-scale` | `scale` slider |
+| `.spot-stepper`, `.spot-stepper-value`, `.spot-stepper-down`, `.spot-stepper-up` | `stepper`: the row, its number (an entry; `.spot-invalid` on a wrong one, `.spot-busy` while applied) and its − and + buttons |
 | `.spot-switch` | A `switch` item (the sliding part is GTK's `switch` node with a `slider` inside; `switch:checked` when on); also `.spot-switch-switch`, `-button` or `-checkbox` for its `look` |
 | `.spot-segmented`, `.spot-segment` | A `segmented` control and each of its buttons |
 | `.spot-button` | A `button` item |

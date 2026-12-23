@@ -68,8 +68,9 @@ type builder struct {
 	tabGroups []*tabGroup // the tabs containers (layout_tabs.go)
 	building  *tabPage    // the page the item being built is on, nil when none
 
-	splits  []*splitView // the split containers (layout_split.go)
-	picking *splitView   // the split whose first part is being built: its lists tell it of their pick
+	steppers []*stepper   // the steppers (item_stepper.go)
+	splits   []*splitView // the split containers (layout_split.go)
+	picking  *splitView   // the split whose first part is being built: its lists tell it of their pick
 
 	// live controls (see live.go)
 	refreshers []func()   // re-read each state
@@ -132,6 +133,8 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		b.toggle(item, row)
 	case "scale":
 		b.scale(item, row)
+	case "stepper":
+		b.stepper(item, row)
 	case "meter":
 		b.meter(item, row)
 	case "graph":

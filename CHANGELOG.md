@@ -15,6 +15,10 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
   `examples/components/split.toml`.
 - Commands run while a dialog is open (`state`, `on_change`, a list's `run`) have every item's value as
   `$SPOT_VALUE_<ID>`, as a submit has.
+- **Number stepper:** `type = "stepper"` is an exact number with − and + beside it, with `min`, `max`, `step`,
+  `default` and `format` (`{value} min`). The number can be typed too and is checked against the bounds; + and −,
+  Page Up and Page Down step it. Live like the other controls (`state` / `on_change`, `from` / `call`, `refresh`),
+  a run of steps applying once ([#84](https://github.com/KopyTKG/spot/issues/84)). In the controls demo.
 
 ## 0.19.2 — 2026-12-23
 
