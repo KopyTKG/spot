@@ -10,6 +10,8 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 - A menu entry or a tile that opens a dialog in a process of its own (one with a `[backend]`, a password, or a window
   opened from an overlay) lets go of the screen at once; the menu stayed on screen behind it for 1.5 s
   ([#87](https://github.com/KopyTKG/spot/issues/87)).
+- A normal window stays open when a menu entry or a tile in it opens such a dialog, as a window closes only when you
+  close or submit it; it used to close. That dialog then has no Back, as the window is still there.
 
 ## 0.19.1 — 2026-12-23
 
