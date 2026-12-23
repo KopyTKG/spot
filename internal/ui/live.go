@@ -90,8 +90,10 @@ func (b *builder) report(stderr string, status int) {
 
 // refreshAll re-reads every control's state.
 func (b *builder) refreshAll() {
-	for _, f := range b.refreshers {
-		f()
+	for i, f := range b.refreshers {
+		if b.refreshes(i) { // a hidden tab's are read when it is shown
+			f()
+		}
 	}
 }
 

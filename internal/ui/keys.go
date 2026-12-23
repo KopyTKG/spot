@@ -47,6 +47,9 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 		if b.acts.key(keyval, state, focus) || b.drops.key(keyval, state, focus) {
 			return true
 		}
+		if g := b.tabsFor(focus); g != nil && g.key(keyval, state) {
+			return true
+		}
 		if back != nil {
 			switch {
 			case keyval == gdk.KEY_Left && state&gdk.AltMask != 0:

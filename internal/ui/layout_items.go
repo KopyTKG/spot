@@ -73,8 +73,11 @@ func (b *builder) toward(i, dx, dy, col int) bool {
 	for {
 		best, least := -1, math.Inf(1)
 		for j, s := range b.stops {
+			if tried[j] || b.hidden(j) {
+				continue
+			}
 			to, ok := at(s)
-			if tried[j] || !ok {
+			if !ok {
 				continue
 			}
 			var ahead, aside float64

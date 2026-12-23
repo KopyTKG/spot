@@ -7,21 +7,22 @@ import (
 )
 
 // Containers: an item of type row, column or grid shows other items side by
-// side, one below the other or in columns. It names them by id, so [[items]]
-// stays one flat list however deep a layout goes, and everything that goes
-// through the items (values, passwords, checks) sees all of them.
+// side, one below the other or in columns; tabs shows one of them at a time.
+// It names them by id, so [[items]] stays one flat list however deep a layout
+// goes, and everything that goes through the items (values, passwords, checks)
+// sees all of them.
 
 const maxLayoutDepth = 8
 
 // Container reports whether the item only places others.
 func (it *Item) Container() bool {
-	return it.Type == "row" || it.Type == "column" || it.Type == "grid"
+	return it.Type == "row" || it.Type == "column" || it.Type == "grid" || it.Type == "tabs"
 }
 
 func (it *Item) validateContainer() error {
 	if !it.Container() {
 		if len(it.Items) > 0 {
-			return fmt.Errorf("item %q: items only applies to row, column and grid", it.ID)
+			return fmt.Errorf("item %q: items only applies to row, column, grid and tabs", it.ID)
 		}
 		return nil
 	}
@@ -44,7 +45,7 @@ func (it *Item) validateContainer() error {
 }
 
 // checkLayout wants each item named by a container to be there once, in one
-// container, and no container to be inside itself.
+// container, no container to be inside itself, and no tabs inside tabs.
 func (c *Config) checkLayout() error {
 	ids, in := map[string][]*Item{}, map[string]*Item{}
 	for i := range c.Items {
@@ -68,12 +69,15 @@ func (c *Config) checkLayout() error {
 	}
 	for i := range c.Items {
 		depth := 0
-		for at := in[c.Items[i].ID]; at != nil && at.ID != ""; at = in[at.ID] {
+		for at := in[c.Items[i].ID]; at != nil; at = in[at.ID] { // in[""] is none: no id is named empty
 			if at == &c.Items[i] {
 				return fmt.Errorf("%s %q is inside itself", at.Type, at.ID)
 			}
 			if depth++; depth > maxLayoutDepth {
 				return errors.New("items: containers are nested too deep, or one is inside itself")
+			}
+			if at.Type == "tabs" && c.Items[i].Type == "tabs" {
+				return fmt.Errorf("tabs %q: is in the tabs %q; tabs cannot be inside tabs", c.Items[i].ID, at.ID)
 			}
 		}
 	}

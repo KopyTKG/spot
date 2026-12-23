@@ -12,8 +12,8 @@ be run as they are: `spot examples/<name>.toml`. They share one stylesheet,
 
 ## A window with a program behind it
 
-[`control-centre/`](control-centre/) is sound, screen brightness and power in a window to leave open, fed by one Python program
-([`[backend]`](../docs/toml.md#backend)). Unlike the demos it changes your **real** settings. Needs spot 0.19.1 and `python3`. `spot control-centre/control-centre.toml`
+[`control-centre/`](control-centre/) is sound, screen brightness and power on three tabs of a window to leave open, fed by one Python program
+([`[backend]`](../docs/toml.md#backend)). Unlike the demos it changes your **real** settings. Needs spot 0.20 and `python3`. `spot control-centre/control-centre.toml`
 
 ## Forms and prompts
 

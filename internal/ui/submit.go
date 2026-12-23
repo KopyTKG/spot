@@ -56,6 +56,7 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 			}
 		}
 		if firstBad != nil {
+			b.reveal(firstBad.widget)
 			firstBad.widget.GrabFocus()
 			return
 		}

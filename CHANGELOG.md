@@ -3,6 +3,13 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+- **Tabs:** `type = "tabs"` shows one of its items at a time, each a page named on its tab: for a window with
+  several groups of settings. Ctrl+Tab, Ctrl+Page Up/Down and Ctrl+1 to 9 go between them; a hidden page keeps its
+  values for the submit and is not read again until it is shown ([tabs](docs/toml.md#layout),
+  [#82](https://github.com/KopyTKG/spot/issues/82)). The control centre is on three tabs.
+
 ## 0.19.2 — 2026-12-23
 
 Two fixes for dialogs that open in a process of their own. Existing configs keep working.

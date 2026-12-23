@@ -18,8 +18,16 @@ style  = "../components/style.css"
 name = "centre"
 run  = "\"$SPOT_CONFIG_DIR/control-centre.py\""
 
+# Three tabs, each a page: Ctrl+Tab goes to the next, Ctrl+1 to Ctrl+3 to one.
+# What a hidden page shows still follows the program, so it is right when shown.
+[[items]]
+type  = "tabs"
+items = ["sound", "display", "power"]
+
 [[items]]
 type  = "row"
+id    = "sound"
+label = "Sound"
 items = ["muted", "volume"]
 
 [[items]]
@@ -39,6 +47,12 @@ from  = "centre.volume"
 call  = "centre.set_volume"
 
 [[items]]
+type  = "column"
+id    = "display"
+label = "Display"
+items = ["brightness"]
+
+[[items]]
 type  = "scale"
 id    = "brightness"
 label = "Brightness"
@@ -47,9 +61,15 @@ from  = "centre.brightness"
 call  = "centre.set_brightness"
 
 [[items]]
+type  = "column"
+id    = "power"
+label = "Power"
+items = ["profile", "battery", "uptime"]
+
+[[items]]
 type    = "segmented"
 id      = "profile"
-label   = "Power"
+label   = "Profile"
 options = ["power-saver", "balanced", "performance"]
 labels  = ["Saver", "Balanced", "Performance"]
 from    = "centre.profile"

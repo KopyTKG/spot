@@ -272,9 +272,10 @@ func (g *tileGroup) selected() int {
 // picked tile), which only changes when the cursor tile is chosen with Enter.
 type tileNav struct {
 	groups []*tileGroup
-	active *tileGroup // section holding keyboard focus, nil if none
-	cur    int        // cursor tile within active
-	beside bool       // items stand side by side: leaving a section goes by place (toward)
+	active *tileGroup          // section holding keyboard focus, nil if none
+	cur    int                 // cursor tile within active
+	beside bool                // items stand side by side: leaving a section goes by place (toward)
+	hidden func(stop int) bool // the item is on a tab not shown; nil is never
 }
 
 // flip switches the tile under the cursor, if it is one that does.
@@ -312,6 +313,9 @@ func (n *tileNav) show(g *tileGroup) {
 	}
 }
 
+// away reports whether section g is on a tab not shown.
+func (n *tileNav) away(g *tileGroup) bool { return n.hidden != nil && n.hidden(g.stop) }
+
 // move steps the cursor by (dx, dy) tiles, crossing into the neighbouring
 // section past the first or last row. It reports whether it moved; at the
 // outer edge it returns false so GTK can move focus on.
@@ -343,7 +347,7 @@ func (n *tileNav) move(dx, dy int) bool {
 		return false
 	case dy > 0:
 		// Only into the grid right below: what lies between must not be skipped.
-		if gi+1 >= len(n.groups) || len(n.groups[gi+1].children) == 0 || n.groups[gi+1].stop != g.stop+1 {
+		if gi+1 >= len(n.groups) || len(n.groups[gi+1].children) == 0 || n.groups[gi+1].stop != g.stop+1 || n.away(n.groups[gi+1]) {
 			return false
 		}
 		target = n.groups[gi+1]
@@ -351,7 +355,7 @@ func (n *tileNav) move(dx, dy int) bool {
 	case dy < 0 && idx-g.cols >= 0:
 		next = idx - g.cols
 	default:
-		if gi == 0 || len(n.groups[gi-1].children) == 0 || n.groups[gi-1].stop != g.stop-1 {
+		if gi == 0 || len(n.groups[gi-1].children) == 0 || n.groups[gi-1].stop != g.stop-1 || n.away(n.groups[gi-1]) {
 			return false
 		}
 		target = n.groups[gi-1]

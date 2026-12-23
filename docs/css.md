@@ -132,6 +132,7 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-graph-line`, `.spot-graph-fill` | The line and the space under it, each drawn in its `color`. The fill has `opacity: 0.2`; `0` leaves only the line |
 | `.spot-graph-warn`, `.spot-graph-crit` | Added to `.spot-graph-row`, as for a `meter`: the line and fill are amber or red |
 | `.spot-row`, `.spot-column`, `.spot-grid` | A container; the `grid` node inside holds its items |
+| `.spot-tabs`, `.spot-tab-bar`, `.spot-tab`, `.spot-tab-page` | `tabs`: the container, the bar of tabs, each tab (a `button`, `.spot-active` on the one shown) and each page |
 | `.spot-info-row`, `.spot-info-label`, `.spot-info-value` | An `info` row and its two texts; `.spot-unknown` while the value cannot be read, `.spot-copied` for a moment after it was copied. With `copy` the row is a `button` |
 | `.spot-text-scroll` | `text` scroller |
 | `.spot-text` | `text` view (`GtkTextView`) |
