@@ -24,6 +24,9 @@ func TestContainers(t *testing.T) {
 	if got := types(cfg.Inside(cfg.Items[0])); got != "meter field" {
 		t.Errorf("inside the row: %q", got)
 	}
+	if _, err := ParseConfig([]byte("[[items]]\ntype='tabs'\nlabel='T'\nitems=['r', 'b']\n[[items]]\ntype='row'\nid='r'\nitems=['a']\n"+ab), noEnv); err != nil {
+		t.Errorf("tabs: %v", err)
+	}
 	if w := UnknownKeys([]byte("[[items]]\ntype='grid'\ncolumns=2\nitems=['a']\n")); len(w) != 0 {
 		t.Error(w)
 	}
@@ -39,6 +42,10 @@ func TestContainers(t *testing.T) {
 		"[[items]]\ntype='grid'\nitems=['a']\ncolumns=99\n",
 		"[[items]]\ntype='row'\nitems=['a']\nrequired=true\n",
 		"[[items]]\ntype='list'\nid='l'\nitems=['a']\n",
+		"[[items]]\ntype='tabs'\nitems=['a']\ncolumns=2\n",
+		"[[items]]\ntype='tabs'\nid='x'\nitems=['y']\n[[items]]\ntype='tabs'\nid='y'\nitems=['a']\n",
+		"[[items]]\ntype='tabs'\nitems=['y']\n[[items]]\ntype='tabs'\nid='y'\nitems=['a']\n",
+		"[[items]]\ntype='tabs'\nitems=['c']\n[[items]]\ntype='column'\nid='c'\nitems=['y']\n[[items]]\ntype='tabs'\nid='y'\nitems=['a']\n",
 	} {
 		if _, err := ParseConfig([]byte(bad+ab), noEnv); err == nil {
 			t.Errorf("%q was taken", bad)

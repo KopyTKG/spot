@@ -561,7 +561,7 @@ outside it are refused), and a file cannot include itself. Menus take more pages
 ### Layout
 
 Items stand one below the other, in the order they are written. `row`, `column` and `grid` place some
-of them otherwise. A container names its items by `id`, and may name other containers, so `[[items]]`
+of them otherwise, and `tabs` shows one of them at a time. A container names its items by `id`, and may name other containers, so `[[items]]`
 stays one flat list:
 
 ```toml
@@ -583,7 +583,7 @@ id   = "power"
 
 | Key | Default | |
 |-----|---------|---|
-| `items` | needed | The ids of the items in it, in order |
+| `items` | needed | The ids of the items in it, in order. For `tabs`, the pages |
 | `columns` | `2` | `grid`: how many side by side, up to 12 |
 | `label`, `id` | none | A heading over it; the name another container uses |
 
@@ -594,11 +594,37 @@ id   = "power"
   has no use for these keys itself (a slider, segments and text have). Tab goes through all of them.
 - Set the dialog's `width` so that there is room. Not in menus.
 
+**Tabs** are for a window with several groups of settings ([a normal window](#a-normal-window)), though an
+overlay can have them too. Each item of a `tabs` is a page, usually a `column` or a `row`; its `label` is the
+name on its tab, and is not said again over the page.
+
+```toml
+[[items]]
+type  = "tabs"
+items = ["sound", "power"]
+
+[[items]]
+type  = "column"
+id    = "sound"
+label = "Sound"
+items = ["muted", "volume"]
+# ...and power, muted and volume
+```
+
+- The first page shows when the dialog opens. A click on a tab shows its page; so do **Ctrl+Tab** and
+  **Ctrl+Page Down** (the next, round), **Ctrl+Shift+Tab** and **Ctrl+Page Up** (the one before) and **Ctrl+1**
+  to **Ctrl+9**. The keyboard then goes to the page's first item. Tab, Up and Down stay on the page.
+- Every page is there from the start: what is on a hidden one keeps its value, and the submit has it. If it is
+  `required` and empty, its page comes forward.
+- A hidden page is read when the dialog opens, then not every `refresh` while it is hidden: its states are read
+  again when its tab is shown, and from then on. F5 reads those of the page shown. What follows a mod's or a backend's value keeps following it.
+- The window is as high as its highest page, so it does not jump. Tabs cannot be inside tabs.
+
 ### Common keys
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `graph`, `image`, `info`, and the containers `row`, `column`, `grid` ([layout](#layout)). An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `graph`, `image`, `info`, and the containers `row`, `column`, `grid`, `tabs` ([layout](#layout)). An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
 | `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading; for `info` it stands beside the value |
 | `placeholder` | field, password, text, list | Greyed-out hint text |

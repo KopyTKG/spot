@@ -65,6 +65,9 @@ type builder struct {
 	fallbackFocus gtk.Widgetter
 	beside        bool // some items stand side by side: Up and Down go by place (toward)
 
+	tabGroups []*tabGroup // the tabs containers (layout_tabs.go)
+	building  *tabPage    // the page the item being built is on, nil when none
+
 	// live controls (see live.go)
 	refreshers []func()   // re-read each state
 	errLabel   *gtk.Label // where a failed command is reported
@@ -80,6 +83,9 @@ func (b *builder) focus(w gtk.Widgetter) {
 // item builds one [[items]] entry as a row: its label, widget and error text.
 // An unknown type gives nil.
 func (b *builder) item(item config.Item) *gtk.Box {
+	if item.Type == "tabs" {
+		return b.tabs(item)
+	}
 	if item.Container() {
 		return b.container(item)
 	}

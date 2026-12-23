@@ -133,7 +133,7 @@
           "type": "string"
         },
         "items": {
-          "description": "row, column, grid: the ids of the items in it, in order.",
+          "description": "row, column, grid, tabs: the ids of the items in it, in order. For tabs each is a page, named by its label.",
           "items": {
             "type": "string"
           },
@@ -307,7 +307,8 @@
             "info",
             "row",
             "column",
-            "grid"
+            "grid",
+            "tabs"
           ],
           "type": "string"
         },

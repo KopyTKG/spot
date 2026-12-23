@@ -152,7 +152,7 @@ func (b *builder) walk(i, by, col int) bool {
 		return b.toward(i, 0, by, col)
 	}
 	for j := i + by; j >= 0 && j < len(b.stops); j += by {
-		if b.enter(b.stops[j], by, col) {
+		if !b.hidden(j) && b.enter(b.stops[j], by, col) {
 			return true
 		}
 	}

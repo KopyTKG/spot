@@ -164,6 +164,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 		multiValues: map[string]func() []string{},
 		nav:         &tileNav{},
 	}
+	b.nav.hidden = b.hidden
 	runner := &actionRunner{d: d, cfg: cfg, env: env, dir: dir,
 		say: func(why string) {
 			if why == "" {
@@ -237,6 +238,9 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 	b.drops.follow(root)
 	d.onKey = b.keys(back, goBack, end)
 	d.resumed = b.refreshAll
-	b.refreshAll()
+	// Once all, a hidden tab's too: what it holds has its value for the submit.
+	for _, f := range b.refreshers {
+		f()
+	}
 	return d
 }

@@ -9,18 +9,19 @@ import (
 )
 
 // every calls f each ms while the dialog is open, but not while a submit or a
-// call of it runs. 0 is never.
+// call of it runs, nor while the tab it is on is hidden. 0 is never.
 func (b *builder) every(ms int, f func()) {
 	if ms <= 0 {
 		return
 	}
+	page := b.building
 	var timer coreglib.SourceHandle
 	timer = coreglib.TimeoutAdd(uint(ms), func() bool {
 		if b.d.done {
 			timer = 0
 			return false
 		}
-		if !b.d.busy {
+		if !b.d.busy && (page == nil || page.shown) {
 			f()
 		}
 		return true
