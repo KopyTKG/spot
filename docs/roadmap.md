@@ -50,6 +50,8 @@ What mid and big tools need, and widgets alone do not give:
 | [0.17](https://github.com/KopyTKG/spot/milestone/3) | Live lists and tables; row actions | [firewall](../examples/mods/firewall) and ["Open With"](../examples/open-with.toml) tools |
 | 0.18 | What was left of 0.17: controls, meters and tiles that follow their values, `info`, `graph`, cards, containers, moving things onto tiles; `replace` and `layer` | the firewall tool, a pretend [workspace overview](../examples/components/workspaces.toml) |
 | [0.19](https://github.com/KopyTKG/spot/milestone/4) | Window mode; a long-running backend exchanging JSON lines with the window | a small [control centre](../examples/control-centre/) |
+| [0.20](https://github.com/KopyTKG/spot/milestone/9) | **Settings windows:** tabs ([#82](https://github.com/KopyTKG/spot/issues/82)), split views ([#83](https://github.com/KopyTKG/spot/issues/83)), a number stepper ([#84](https://github.com/KopyTKG/spot/issues/84)), a current value beside a menu row ([#85](https://github.com/KopyTKG/spot/issues/85)) | the control centre as a small settings window |
+| 0.20.x | Confirm and key shortcuts on tiles, icons on list rows, an apps grid ([#86](https://github.com/KopyTKG/spot/issues/86)) | a power menu that asks before Reboot |
 
 **What removes shell scripts.** From a real setup of 63: [0.10.x](https://github.com/KopyTKG/spot/milestone/8)
 takes away wrappers around dialogs, root commands ([#37](https://github.com/KopyTKG/spot/issues/37)) most of a firewall tool, built-in
@@ -122,8 +124,7 @@ Not tied to a release above:
 
 - **"Open With" by file type** ([#13](https://github.com/KopyTKG/spot/issues/13)); its extra keys
   should come from the general row actions.
-- **Components with no release** ([#40](https://github.com/KopyTKG/spot/issues/40)): tabs, a number stepper, split views
-  and more.
+- **Components with no release** ([#40](https://github.com/KopyTKG/spot/issues/40)): what is wanted and not planned yet.
 - **A filesystem watcher for the app index**, so an edited `.desktop` file shows at once.
 - **Desktop actions** ("New Window", "New Private Window") as secondary entries of an app.
 - **`spot --check`** to validate a config.
