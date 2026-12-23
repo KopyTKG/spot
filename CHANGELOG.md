@@ -3,7 +3,14 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## 0.19.0 — 2026-12-20
+## 0.19.1 — 2026-12-23
+
+0.19.0 was tagged but never built: a test failed where nobody reaps ended processes, as in the build's container. This is
+0.19.0 with that test fixed; spot itself is the same.
+
+- The test that a backend's programs end with its dialog counts only those still running, not ended ones nobody reaped.
+
+## 0.19.0 — 2026-12-20 (not released)
 
 Dialogs as normal windows, and programs behind them. Existing configs keep working.
 
