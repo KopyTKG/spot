@@ -91,7 +91,7 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 					if why != "" {
 						b.report(why, 1)
 					}
-				}, func() { b.end(result{submitted: true, then: thenDialog}) })
+				}, func() { b.end(result{submitted: true, then: thenNothing}) })
 			}
 		}
 		child.SetChild(tileBox)
