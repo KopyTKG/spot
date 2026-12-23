@@ -3,7 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## Unreleased
+## 0.20.0 — 2026-12-23
+
+Settings windows: tabs, split views, a number stepper, and menu rows that say what they are set to. Existing configs keep
+working.
+
+**New**
 
 - **Tabs:** `type = "tabs"` shows one of its items at a time, each a page named on its tab: for a window with
   several groups of settings. Ctrl+Tab, Ctrl+Page Up/Down and Ctrl+1 to 9 go between them; a hidden page keeps its
@@ -13,8 +18,6 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
   (`position`, `vertical`). The second follows the row chosen in a list of the first: it is read again when the
   choice changes. F6 goes between them ([#83](https://github.com/KopyTKG/spot/issues/83)). Demo:
   `examples/components/split.toml`.
-- Commands run while a dialog is open (`state`, `on_change`, a list's `run`) have every item's value as
-  `$SPOT_VALUE_<ID>`, as a submit has.
 - **Number stepper:** `type = "stepper"` is an exact number with − and + beside it, with `min`, `max`, `step`,
   `default` and `format` (`{value} min`). The number can be typed too and is checked against the bounds; + and −,
   Page Up and Page Down step it. Live like the other controls (`state` / `on_change`, `from` / `call`, `refresh`),
@@ -24,6 +27,11 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
   shown, on F5 and when the menu comes back from what the row opened; a mod's value is followed. One that cannot be
   read shows `…`, never an old one; a search finds the label, not the value
   ([#85](https://github.com/KopyTKG/spot/issues/85)). In the components demo menu.
+
+**Changed**
+
+- Commands run while a dialog is open (`state`, `on_change`, a list's `run`) have every item's value as
+  `$SPOT_VALUE_<ID>`, as a submit has.
 
 ## 0.19.2 — 2026-12-23
 
