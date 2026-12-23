@@ -87,7 +87,8 @@ func TestOpenInItsOwnProcessLetsGo(t *testing.T) {
 			t.Errorf("a tile ended %+v", ended)
 		}
 	}
-	if len(started) != 4 || !strings.Contains(started[0], "a.toml") || !strings.Contains(started[1], "c.toml") {
+	if len(started) != 4 || !strings.HasSuffix(started[0], "a.toml'") || !strings.HasSuffix(started[1], "c.toml'") ||
+		!strings.HasSuffix(started[2], "a.toml'") || !strings.HasSuffix(started[3], "c.toml'") {
 		t.Errorf("started %q", started)
 	}
 }
