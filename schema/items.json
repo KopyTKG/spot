@@ -133,7 +133,7 @@
           "type": "string"
         },
         "items": {
-          "description": "row, column, grid, tabs: the ids of the items in it, in order. For tabs each is a page, named by its label.",
+          "description": "row, column, grid, tabs, split: the ids of the items in it, in order. For tabs each is a page, named by its label; a split has two.",
           "items": {
             "type": "string"
           },
@@ -222,6 +222,10 @@
           "description": "graph: how many readings it shows. Default 60.",
           "type": "integer"
         },
+        "position": {
+          "description": "split: how much of it the first part has at first, in percent, 10 to 90. Default 50. The divider can be dragged.",
+          "type": "integer"
+        },
         "preview": {
           "description": "list, apps: a command run for the selected row ($SPOT_VALUE); its output is shown beside.",
           "type": "string"
@@ -308,13 +312,18 @@
             "row",
             "column",
             "grid",
-            "tabs"
+            "tabs",
+            "split"
           ],
           "type": "string"
         },
         "value": {
           "description": "info: the text to show, when neither state nor from gives it.",
           "type": "string"
+        },
+        "vertical": {
+          "description": "split: the second part below the first, not beside it.",
+          "type": "boolean"
         },
         "warn_above": {
           "description": "meter, graph: above this number the row has the class spot-meter-warn (spot-graph-warn).",

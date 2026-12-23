@@ -561,7 +561,7 @@ outside it are refused), and a file cannot include itself. Menus take more pages
 ### Layout
 
 Items stand one below the other, in the order they are written. `row`, `column` and `grid` place some
-of them otherwise, and `tabs` shows one of them at a time. A container names its items by `id`, and may name other containers, so `[[items]]`
+of them otherwise, `tabs` shows one of them at a time, and `split` two with a divider between them. A container names its items by `id`, and may name other containers, so `[[items]]`
 stays one flat list:
 
 ```toml
@@ -583,7 +583,7 @@ id   = "power"
 
 | Key | Default | |
 |-----|---------|---|
-| `items` | needed | The ids of the items in it, in order. For `tabs`, the pages |
+| `items` | needed | The ids of the items in it, in order. For `tabs`, the pages; a `split` has two |
 | `columns` | `2` | `grid`: how many side by side, up to 12 |
 | `label`, `id` | none | A heading over it; the name another container uses |
 
@@ -620,11 +620,49 @@ items = ["muted", "volume"]
   again when its tab is shown, and from then on. F5 reads those of the page shown. What follows a mod's or a backend's value keeps following it.
 - The window is as high as its highest page, so it does not jump. Tabs cannot be inside tabs.
 
+**A split** is two parts with a divider to drag: a list and the details of the row chosen in it.
+
+```toml
+[[items]]
+type     = "split"
+position = 40                        # the first part's share at first, in percent
+items    = ["devices", "device"]
+
+[[items]]
+type    = "list"
+id      = "devices"
+options = ["speakers", "headphones"]
+
+[[items]]
+type  = "column"
+id    = "device"
+items = ["volume"]
+
+[[items]]
+type      = "scale"
+id        = "volume"
+state     = 'my-sound get "$SPOT_VALUE_DEVICES"'
+on_change = 'my-sound set "$SPOT_VALUE_DEVICES" {value}'
+```
+
+| Key | Default | |
+|-----|---------|---|
+| `position` | `50` | How much the first part has at first, in percent, 10 to 90. Where you drag the divider stays while the dialog is open, not the next time |
+| `vertical` | `false` | The second part below the first, not beside it |
+
+- **The second part follows the first.** When the row chosen in a list of the first part changes, what the second
+  shows is read again, a moment later, once (going down a list, or typing in its search, reads it at the row that
+  stays). Its commands have that row as `$SPOT_VALUE_<ID>` of the list ([live controls](#live-controls)).
+- Neither part can be made smaller than it needs. **F6** and **Shift+F6** go to the other part; side by side, Up and
+  Down go by place, as in a `row`.
+- What shows a mod's or a backend's value (`from`) keeps following that value; a new choice does not change
+  which value it is. Following a choice is for commands (`state`, `run`).
+
 ### Common keys
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `graph`, `image`, `info`, and the containers `row`, `column`, `grid`, `tabs` ([layout](#layout)). An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `graph`, `image`, `info`, and the containers `row`, `column`, `grid`, `tabs`, `split` ([layout](#layout)). An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
 | `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading; for `info` it stands beside the value |
 | `placeholder` | field, password, text, list | Greyed-out hint text |
@@ -1104,7 +1142,9 @@ staying open. `toggle` is different: it only changes what is submitted.
 | `timeout` | ms a command may take before it is killed and reported (default `10000`) |
 | `refresh` | Read `state` (or `from`) again every so many ms while the dialog is open, at least `500`. Not set: only when the dialog opens, after a change, and on F5 or Ctrl+R |
 
-- Commands run with `sh -c` in the caller's environment and directory, off the UI thread.
+- Commands run with `sh -c` in the caller's environment and directory, off the UI thread. They have every
+  item's value as it is now as `$SPOT_VALUE_<ID>`, as a submit does (from 0.20), so one can be of what is chosen in
+  another, as in a [split](#layout). So do the commands of lists and tiles read while the dialog is open.
 - The value is the **last line** printed. For a switch, `on` / `off`, `true` / `false`, `1` / `0`,
   `yes` / `no` and the item's own `on` / `off` all count.
 - If `on_change` fails (non-zero exit), the control goes back to what it showed and the error

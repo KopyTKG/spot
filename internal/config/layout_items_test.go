@@ -27,6 +27,9 @@ func TestContainers(t *testing.T) {
 	if _, err := ParseConfig([]byte("[[items]]\ntype='tabs'\nlabel='T'\nitems=['r', 'b']\n[[items]]\ntype='row'\nid='r'\nitems=['a']\n"+ab), noEnv); err != nil {
 		t.Errorf("tabs: %v", err)
 	}
+	if _, err := ParseConfig([]byte("[[items]]\ntype='split'\nposition=30\nvertical=true\nitems=['a', 'b']\n"+ab), noEnv); err != nil {
+		t.Errorf("split: %v", err)
+	}
 	if w := UnknownKeys([]byte("[[items]]\ntype='grid'\ncolumns=2\nitems=['a']\n")); len(w) != 0 {
 		t.Error(w)
 	}
@@ -43,6 +46,11 @@ func TestContainers(t *testing.T) {
 		"[[items]]\ntype='row'\nitems=['a']\nrequired=true\n",
 		"[[items]]\ntype='list'\nid='l'\nitems=['a']\n",
 		"[[items]]\ntype='tabs'\nitems=['a']\ncolumns=2\n",
+		"[[items]]\ntype='split'\nitems=['a']\n",
+		"[[items]]\ntype='split'\nitems=['a','b']\nposition=5\n",
+		"[[items]]\ntype='split'\nitems=['a','b']\ncolumns=2\n",
+		"[[items]]\ntype='row'\nitems=['a','b']\nvertical=true\n",
+		"[[items]]\ntype='field'\nid='x'\nposition=40\n",
 		"[[items]]\ntype='tabs'\nid='x'\nitems=['y']\n[[items]]\ntype='tabs'\nid='y'\nitems=['a']\n",
 		"[[items]]\ntype='tabs'\nitems=['y']\n[[items]]\ntype='tabs'\nid='y'\nitems=['a']\n",
 		"[[items]]\ntype='tabs'\nitems=['c']\n[[items]]\ntype='column'\nid='c'\nitems=['y']\n[[items]]\ntype='tabs'\nid='y'\nitems=['a']\n",

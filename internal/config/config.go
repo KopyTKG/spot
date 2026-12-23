@@ -99,7 +99,9 @@ type Item struct {
 	Height       int      // list, text: min content height in px; image, tiles with picture: of the picture; graph: of the graph (default 48)
 	Points       int      // graph: how many readings it shows (default 60)
 	Columns      int      // tiles: max children per row (default 3); grid: how many items side by side (default 2)
-	Picture      string   `spot:"command"` // tiles with run or from: a command printing the file of a tile's picture
+	Position     int      `toml:"position"` // split: the first part's share in percent (default 50)
+	Vertical     bool     `toml:"vertical"` // split: the second part below the first, not beside it
+	Picture      string   `spot:"command"`  // tiles with run or from: a command printing the file of a tile's picture
 	Accepts      []string // tiles: the ids of the lists and tiles whose rows may be put on a tile
 	OnDrop       string   `toml:"on_drop" spot:"command"` // ... and the command that moves {value} to the tile {key}
 	Items        []string // row, column, grid: the ids of the items in it

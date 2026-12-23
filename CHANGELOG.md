@@ -9,6 +9,12 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
   several groups of settings. Ctrl+Tab, Ctrl+Page Up/Down and Ctrl+1 to 9 go between them; a hidden page keeps its
   values for the submit and is not read again until it is shown ([tabs](docs/toml.md#layout),
   [#82](https://github.com/KopyTKG/spot/issues/82)). The control centre is on three tabs.
+- **Split views:** `type = "split"` puts two parts side by side, or one above the other, with a divider to drag
+  (`position`, `vertical`). The second follows the row chosen in a list of the first: it is read again when the
+  choice changes. F6 goes between them ([#83](https://github.com/KopyTKG/spot/issues/83)). Demo:
+  `examples/components/split.toml`.
+- Commands run while a dialog is open (`state`, `on_change`, a list's `run`) have every item's value as
+  `$SPOT_VALUE_<ID>`, as a submit has.
 
 ## 0.19.2 — 2026-12-23
 

@@ -68,6 +68,9 @@ type builder struct {
 	tabGroups []*tabGroup // the tabs containers (layout_tabs.go)
 	building  *tabPage    // the page the item being built is on, nil when none
 
+	splits  []*splitView // the split containers (layout_split.go)
+	picking *splitView   // the split whose first part is being built: its lists tell it of their pick
+
 	// live controls (see live.go)
 	refreshers []func()   // re-read each state
 	errLabel   *gtk.Label // where a failed command is reported
@@ -83,8 +86,11 @@ func (b *builder) focus(w gtk.Widgetter) {
 // item builds one [[items]] entry as a row: its label, widget and error text.
 // An unknown type gives nil.
 func (b *builder) item(item config.Item) *gtk.Box {
-	if item.Type == "tabs" {
+	switch item.Type {
+	case "tabs":
 		return b.tabs(item)
+	case "split":
+		return b.split(item)
 	}
 	if item.Container() {
 		return b.container(item)

@@ -1,0 +1,46 @@
+# A split: pretend sound devices on the left, the one chosen on the right. The
+# right is read again a moment after the choice changes, and its commands have
+# the chosen row as $SPOT_VALUE_DEVICES. Drag the divider; F6 goes across.
+
+title  = "Split"
+width  = 620
+style  = "style.css"
+toggle = true
+
+[[items]]
+type     = "split"
+position = 40
+items    = ["devices", "device"]
+
+[[items]]
+type    = "list"
+id      = "devices"
+label   = "Devices"
+options = ["speakers", "headphones", "hdmi"]
+height  = 160
+
+[[items]]
+type  = "column"
+id    = "device"
+label = "Chosen"
+items = ["name", "volume", "muted"]
+
+[[items]]
+type  = "info"
+id    = "name"
+label = "Device"
+state = 'echo "$SPOT_VALUE_DEVICES"'
+
+[[items]]
+type      = "scale"
+id        = "volume"
+label     = "Volume"
+state     = '"$SPOT_CONFIG_DIR/demo.sh" get "vol-$SPOT_VALUE_DEVICES" 50'
+on_change = '"$SPOT_CONFIG_DIR/demo.sh" set "vol-$SPOT_VALUE_DEVICES" {value}'
+
+[[items]]
+type      = "switch"
+id        = "muted"
+label     = "Mute"
+state     = '"$SPOT_CONFIG_DIR/demo.sh" get "mute-$SPOT_VALUE_DEVICES"'
+on_change = '"$SPOT_CONFIG_DIR/demo.sh" set "mute-$SPOT_VALUE_DEVICES" {value}'

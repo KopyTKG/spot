@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -63,7 +62,7 @@ func runBounded(check shell.Check, cmd string, env []string, dir string, limit t
 // command runs a control's command off the main loop and hands the result back
 // on it, unless the dialog has ended meanwhile.
 func (b *builder) command(cmd, value string, limit time.Duration, done func(stdout, stderr string, status int)) {
-	env := append(slices.Clip(b.env), "SPOT_VALUE="+value)
+	env := append(b.liveEnv(), "SPOT_VALUE="+value)
 	go func() {
 		stdout, stderr, status := runBounded(b.cfg.Check, cmd, env, b.dir, limit)
 		coreglib.IdleAdd(func() {

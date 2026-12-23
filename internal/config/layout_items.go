@@ -7,7 +7,8 @@ import (
 )
 
 // Containers: an item of type row, column or grid shows other items side by
-// side, one below the other or in columns; tabs shows one of them at a time.
+// side, one below the other or in columns; tabs shows one of them at a time,
+// and split two with a divider between them.
 // It names them by id, so [[items]] stays one flat list however deep a layout
 // goes, and everything that goes through the items (values, passwords, checks)
 // sees all of them.
@@ -16,13 +17,16 @@ const maxLayoutDepth = 8
 
 // Container reports whether the item only places others.
 func (it *Item) Container() bool {
-	return it.Type == "row" || it.Type == "column" || it.Type == "grid" || it.Type == "tabs"
+	return it.Type == "row" || it.Type == "column" || it.Type == "grid" || it.Type == "tabs" || it.Type == "split"
 }
 
 func (it *Item) validateContainer() error {
 	if !it.Container() {
 		if len(it.Items) > 0 {
-			return fmt.Errorf("item %q: items only applies to row, column, grid and tabs", it.ID)
+			return fmt.Errorf("item %q: items only applies to row, column, grid, tabs and split", it.ID)
+		}
+		if it.Position != 0 || it.Vertical {
+			return fmt.Errorf("item %q: position and vertical only apply to a split", it.ID)
 		}
 		return nil
 	}
@@ -38,8 +42,18 @@ func (it *Item) validateContainer() error {
 	if it.Columns < 0 || it.Columns > maxColumns {
 		return fail("columns: 1 to %d", maxColumns)
 	}
-	if !reflect.DeepEqual(*it, Item{Type: it.Type, ID: it.ID, Label: it.Label, Items: it.Items, Columns: it.Columns}) {
-		return fail("a container takes only id, label, items and, for a grid, columns")
+	if it.Type == "split" {
+		if len(it.Items) != 2 {
+			return fail("items: a split has two parts")
+		}
+		if it.Position != 0 && (it.Position < 10 || it.Position > 90) {
+			return fail("position: 10 to 90 (percent)")
+		}
+	} else if it.Position != 0 || it.Vertical {
+		return fail("position and vertical only apply to a split")
+	}
+	if !reflect.DeepEqual(*it, Item{Type: it.Type, ID: it.ID, Label: it.Label, Items: it.Items, Columns: it.Columns, Position: it.Position, Vertical: it.Vertical}) {
+		return fail("a container takes only id, label, items and, for a grid, columns, for a split, position and vertical")
 	}
 	return nil
 }
