@@ -15,6 +15,7 @@ folder to start your own.
 | File | Shows |
 |------|-------|
 | `layout.toml` | items side by side: a row with a column in it, and a grid of meters |
+| `split.toml` | a split: pretend sound devices on the left, the chosen one's volume and mute on the right, read again as the choice changes |
 | `workspaces.toml` | tiles from a command, read again while open: pretend workspaces as cards with a picture and their windows, the active one lit; drag a window onto another space |
 | `toggles.toml` | tiles that switch, a plain tile, an unreadable state, per-tile classes, meters, a button |
 | `graphs.toml` | graphs of the processor, the memory and the network: real readings of your machine |
@@ -25,6 +26,6 @@ folder to start your own.
 | `preview.toml` | a picture in a dialog, a preview beside a list (0.10.12) |
 | `demo.toml`, `menu/` | menu pages, a page as a grid, Back, search into deeper pages, `include`; headings, switch rows, search words and confirm (0.10.5) |
 
-Needs spot 0.10.1 or newer; the grid page 0.10.2, the list from a command 0.10.3, its tick boxes 0.10.4, its actions 0.10.5; `layout.toml`, `workspaces.toml` and `graphs.toml` 0.18.0; `monitor.toml` 0.19.1. Not shown here: the app launcher
+Needs spot 0.10.1 or newer; the grid page 0.10.2, the list from a command 0.10.3, its tick boxes 0.10.4, its actions 0.10.5; `layout.toml`, `workspaces.toml` and `graphs.toml` 0.18.0; `monitor.toml` 0.19.1; `split.toml` 0.20. Not shown here: the app launcher
 ([`../launcher.toml`](../launcher.toml)), passwords ([`../password.toml`](../password.toml)) and
 [mods](../mods/).

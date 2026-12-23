@@ -117,6 +117,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	} else {
 		selection = gtk.NewSingleSelection(filterModel)
 		selModel = selection
+		if s := b.picking; s != nil { // in a split's first part: the second follows its pick
+			b.d.hook(selection, selection.NotifyProperty("selected-item", s.picked))
+		}
 	}
 
 	// Apps with icons get a richer row: icon, name and comment.

@@ -49,7 +49,7 @@ func (b *builder) followList(item config.Item, apply func(lines []string, rows [
 		reading = true
 		reads++
 		n := reads
-		check, env, dir, mods := b.cfg.Check, b.env, b.dir, b.mods
+		check, env, dir, mods := b.cfg.Check, b.liveEnv(), b.dir, b.mods
 		go func() {
 			lines, rows, note := scheduler.FetchRows(ctx, check, item, env, dir, mods)
 			coreglib.IdleAdd(func() {

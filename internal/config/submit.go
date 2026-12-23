@@ -48,6 +48,9 @@ func BuildJSON(items []Item, values map[string]string, multi map[string][]string
 // valueVar is the variable an item's value is handed to submit commands in.
 func valueVar(id string) string { return "SPOT_VALUE_" + strings.ToUpper(SanitizeID(id)) }
 
+// ValueVar is valueVar, for the commands a dialog runs while it is open.
+func ValueVar(id string) string { return valueVar(id) }
+
 // SubmitEnv is env for submit.exec and submit.spawn: each item's value as
 // SPOT_VALUE_<ID> and the active tiles section as SPOT_ACTIVE. A command that
 // reads these, quoted, is safe whatever a value contains, unlike {id}, which is
