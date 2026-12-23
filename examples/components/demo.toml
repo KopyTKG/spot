@@ -20,6 +20,8 @@ dialog = 'toggles.toml'
 [[page.main.entry]]
 label = "  Controls that apply at once"
 dialog = 'controls.toml'
+# What it is set to now, after the label: change the profile there and come back.
+value_run = '"$SPOT_CONFIG_DIR/demo.sh" get profile balanced'
 
 [[page.main.entry]]
 label = "  Graphs"

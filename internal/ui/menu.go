@@ -305,6 +305,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		end: func() { end(result{submitted: true, then: thenNothing}) }}
 	acts := newActionMenu(d, root, runner.run)
 	switches := &menuSwitches{d: d, cfg: cfg, env: env, dir: dir, mods: mods, states: map[switchKey]*menuSwitch{}}
+	values := newMenuValues(d, cfg, env, dir, mods)
 	// drawRow shows a row as what it is: a heading, a switch, or neither.
 	drawRow = func(li *gtk.ListItem) {
 		box, ok := li.Child().(*gtk.Box)
@@ -317,8 +318,11 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		classOn(lbl, "spot-heading", r.heading())
 		li.SetSelectable(!r.heading())
 		li.SetActivatable(!r.heading())
-		if old := lbl.NextSibling(); old != nil {
+		for old := lbl.NextSibling(); old != nil; old = lbl.NextSibling() {
 			box.Remove(old)
+		}
+		if values.is(r) {
+			box.Append(values.mark(r))
 		}
 		switches.classes(box, r)
 		if switches.is(r) {
@@ -426,6 +430,15 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			switches.classes(tile, m.rows[i])
 			grid.states[i] = state
 			grid.label(i, switches)
+		} else if i < len(m.rows) && values.is(m.rows[i]) {
+			state := gtk.NewLabel("")
+			state.AddCSSClass("spot-tile-state")
+			state.AddCSSClass("spot-menu-value")
+			tile.Child().(*gtk.Box).Append(state)
+			grid.states[i] = state
+			text, known := values.text(m.rows[i])
+			state.SetText(text)
+			classOn(state, "spot-unknown", !known)
 		}
 		acts.right(tile, func() (target, bool) {
 			grid.choose(i)
@@ -641,6 +654,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			}
 		}
 		switches.read(m.rows)
+		values.read(m.rows)
 		title := cfg.PageTitle(m.page)
 		deeper := len(m.history) > 0 || back != nil
 		plain.SetText(title)
@@ -663,6 +677,8 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			search.SetSearchDelay(150)
 		}
 		switches.forget()
+		values.forget()
+		values.follow(page)
 		search.SetText("")
 		want(sel)
 		show(sel)
@@ -873,12 +889,19 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}
 
 	switches.say = say
+	values.say = say
 	switches.redraw = func() {
 		if grid.on {
 			for i, tile := range grid.tiles {
-				if i < len(m.rows) && switches.is(m.rows[i]) {
+				switch {
+				case i >= len(m.rows):
+				case switches.is(m.rows[i]):
 					switches.classes(tile, m.rows[i])
 					grid.label(i, switches)
+				case values.is(m.rows[i]) && grid.states[i] != nil:
+					text, known := values.text(m.rows[i])
+					grid.states[i].SetText(text)
+					classOn(grid.states[i], "spot-unknown", !known)
 				}
 			}
 			return
@@ -969,9 +992,12 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		moveSelection(selection, lv, i-int(selection.Selected()))
 	}
 
+	values.redraw = func() { switches.redraw() }
 	d.resumed = func() {
 		switches.forget()
 		switches.read(m.rows)
+		values.forget()
+		values.read(m.rows)
 		switches.redraw()
 	}
 
@@ -1026,6 +1052,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		case keyval == gdk.KEY_F5 || (keyval == gdk.KEY_r || keyval == gdk.KEY_R) && state&gdk.ControlMask != 0:
 			startAgain(mods)
 			fetchAgain()
+			values.forget()
+			values.read(m.rows)
+			switches.redraw()
 		case keyval == gdk.KEY_Left && state&gdk.AltMask != 0:
 			goBack()
 		case keyval == gdk.KEY_BackSpace && state&(gdk.ShiftMask|gdk.ControlMask|gdk.AltMask) == 0 && search.Text() == "":
@@ -1073,6 +1102,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		}
 		return true
 	}
+	values.follow(m.page)
 	want(0)
 	show(0)
 	armRefresh()

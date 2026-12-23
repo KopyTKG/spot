@@ -133,6 +133,11 @@ type Entry struct {
 	Keywords string // words a search finds the entry by, not shown
 	Confirm  string // a question asked before exec, terminal or open
 
+	// What it is set to now, shown after the label: a command's last line, or
+	// a mod's or a backend's value.
+	ValueRun  string `toml:"value_run" spot:"command"`
+	ValueFrom string `toml:"value_from"`
+
 	// A switch: Enter flips it and the menu stays.
 	State    string  `spot:"command"`                  // command printing on or off
 	OnChange string  `toml:"on_change" spot:"command"` // command that applies {value}
@@ -373,6 +378,12 @@ func (c *Config) checkMenu() error {
 				return fmt.Errorf("%s: confirm goes with exec, terminal, open, dialog or action", where)
 			case strings.HasPrefix(e.Dialog, "-"):
 				return fmt.Errorf("%s: dialog takes a config file", where)
+			case e.ValueRun != "" && e.ValueFrom != "":
+				return fmt.Errorf("%s: value_run or value_from, not both", where)
+			case e.State != "" && (e.ValueRun != "" || e.ValueFrom != ""):
+				return fmt.Errorf("%s: a switch shows where it stands: it takes no value_run or value_from", where)
+			case e.ValueFrom != "" && !modItem.MatchString(e.ValueFrom):
+				return fmt.Errorf("%s: value_from: say <mod>.<value>", where)
 			}
 			if e.Page != "" && c.Pages[e.Page] == nil {
 				return fmt.Errorf("%s: there is no page %q", where, e.Page)
