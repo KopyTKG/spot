@@ -15,6 +15,8 @@ var descriptions = map[string]string{
 	"Action.confirm":                "A question asked before it is done.",
 	"Entry.heading":                 "The title of a section; the entry is nothing else.",
 	"Entry.keywords":                "Words a search finds the entry by; not shown.",
+	"Entry.value_run":               "A command whose last line is what the entry is set to now, shown after its label. Read when the menu opens and on F5.",
+	"Entry.value_from":              "A mod's or a backend's value (<mod>.<value>) shown after the label, as it changes.",
 	"Entry.confirm":                 "A question asked before exec, terminal or open.",
 	"Entry.state":                   "Switch: a command printing on or off.",
 	"Entry.on_change":               "Switch: a command that applies {value}; the menu stays.",

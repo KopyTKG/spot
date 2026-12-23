@@ -1817,7 +1817,7 @@ box
 Every value is a string, except a `multi` list, which is an array of strings.
 `_active` is always present (empty when there are no tiles).
 
-### Headings, switches, search words, confirm
+### Headings, switches, values, search words, confirm
 
 ```toml
 [[page.system.entry]]
@@ -1828,6 +1828,16 @@ label     = "Night light"
 state     = "pgrep -x hyprsunset >/dev/null && echo on || echo off"
 on_change = "night-light {value}"        # "true" or "false", unless on / off say otherwise
 look      = "switch"                     # "switch" | "button" | "checkbox"
+
+[[page.system.entry]]
+label     = "Wi-Fi"
+page      = "wifi"
+value_run = "nmcli -t -f NAME connection show --active | head -n1"   # shown after the label: "Wi-Fi   home"
+
+[[page.system.entry]]
+label      = "Power"
+dialog     = "power.toml"
+value_from = "power.profile"             # a mod's or a backend's value, followed as it changes
 
 [[page.system.entry]]
 label    = "Remove"
@@ -1845,6 +1855,14 @@ confirm = "Reboot now?"
 - **A switch** is an entry with `state` and `on_change`. Enter flips it and the menu stays, with the
   search and the selection. The state is read when the page is shown and again after a flip; one that
   cannot be read shows `…` and is not changed on a guess.
+- **A value** beside a row says what it is set to now, so it need not be opened to see (from 0.20). `value_run`
+  is a command, its last line shown; `value_from` a mod's or a backend's value (`<mod>.<value>`). Any entry but a
+  switch, which shows where it stands, takes one of them. It is read when the row is shown, on F5 and when the
+  menu comes back from what the row opened, which may have changed it; a `value_from` of the page shown follows
+  the mod as it tells of a new value. One that cannot be read, or that the mod gives as an old one, shows `…`,
+  never what it was, and the reason is said under the menu. A search finds the label, not the value. On a page
+  shown as a grid the value is under the tile's label. `value_run` runs in the caller's environment, as `exec`
+  does, and may take 10 s.
 - **`keywords`** are found by whole words or their beginnings (`unin` finds `uninstall`).
 - **`confirm`** asks before `exec`, `terminal`, `open`, `dialog` or `action`. *Cancel* is chosen to begin with, so
   Enter twice does nothing. [Actions](#actions) take `confirm` too.

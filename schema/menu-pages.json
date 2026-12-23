@@ -129,6 +129,14 @@
         "terminal": {
           "description": "Close the menu and run a command in a terminal.",
           "type": "string"
+        },
+        "value_from": {
+          "description": "A mod's or a backend's value (<mod>.<value>) shown after the label, as it changes.",
+          "type": "string"
+        },
+        "value_run": {
+          "description": "A command whose last line is what the entry is set to now, shown after its label. Read when the menu opens and on F5.",
+          "type": "string"
         }
       },
       "type": "object"

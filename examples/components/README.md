@@ -24,7 +24,7 @@ folder to start your own.
 | `lists.toml` | switch rows in a list, groups that fold, rows from a command with tick boxes and actions on a right click |
 | `form.toml` | `field` with validation, `select`, multi `list`, `toggle`, `scale`, `text` |
 | `preview.toml` | a picture in a dialog, a preview beside a list (0.10.12) |
-| `demo.toml`, `menu/` | menu pages, a page as a grid, Back, search into deeper pages, `include`; headings, switch rows, search words and confirm (0.10.5) |
+| `demo.toml`, `menu/` | menu pages, a page as a grid, Back, search into deeper pages, `include`; headings, switch rows, search words and confirm (0.10.5); a row's current value, `value_run` (0.20) |
 
 Needs spot 0.10.1 or newer; the grid page 0.10.2, the list from a command 0.10.3, its tick boxes 0.10.4, its actions 0.10.5; `layout.toml`, `workspaces.toml` and `graphs.toml` 0.18.0; `monitor.toml` 0.19.1; `split.toml` 0.20. Not shown here: the app launcher
 ([`../launcher.toml`](../launcher.toml)), passwords ([`../password.toml`](../password.toml)) and

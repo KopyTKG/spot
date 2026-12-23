@@ -19,6 +19,11 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
   `default` and `format` (`{value} min`). The number can be typed too and is checked against the bounds; + and −,
   Page Up and Page Down step it. Live like the other controls (`state` / `on_change`, `from` / `call`, `refresh`),
   a run of steps applying once ([#84](https://github.com/KopyTKG/spot/issues/84)). In the controls demo.
+- **A menu row's current value:** `value_run` (a command's last line) or `value_from` (a mod's or a backend's value)
+  on an entry shows what it is set to now after its label, dimmer: "Wi-Fi   home". It is read when the row is
+  shown, on F5 and when the menu comes back from what the row opened; a mod's value is followed. One that cannot be
+  read shows `…`, never an old one; a search finds the label, not the value
+  ([#85](https://github.com/KopyTKG/spot/issues/85)). In the components demo menu.
 
 ## 0.19.2 — 2026-12-23
 

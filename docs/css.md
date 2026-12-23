@@ -158,6 +158,7 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-heading` | A section heading of a menu, or of an application list ordered for a target |
 | `.spot-app-default`, `.spot-app-recent` | The row of the target's default application, and of one that can open it |
 | `.spot-menu-row`, `.spot-menu-switch` | A menu row, and the switch of one that has it (the row also has `.spot-on`, `.spot-unknown`, `.spot-busy`) |
+| `.spot-menu-value` | The value after a menu row's label (`value_run`, `value_from`), `.spot-unknown` while it shows `…`; on a grid page also `.spot-tile-state` |
 | `.spot-invalid` | Added to an item's input when `required` / `pattern` fails |
 | `.spot-item-error` | An item's `error` message |
 | `.spot-error` | Failed `exec` message (`on_error = "show"`) |
