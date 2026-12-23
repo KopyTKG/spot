@@ -3,6 +3,14 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## Unreleased
+
+**Fixed**
+
+- A menu entry or a tile that opens a dialog in a process of its own (one with a `[backend]`, a password, or a window
+  opened from an overlay) lets go of the screen at once; the menu stayed on screen behind it for 1.5 s
+  ([#87](https://github.com/KopyTKG/spot/issues/87)).
+
 ## 0.19.1 — 2026-12-23
 
 0.19.0 was tagged but never built: a test failed where nobody reaps ended processes, as in the build's container. This is
