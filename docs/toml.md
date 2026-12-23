@@ -165,7 +165,8 @@ page; launchers, menus and questions are better as the overlay.
 - What a menu entry, a tile or a button opens with `dialog = "..."` shows in the same window, with Back.
 - `anchor`, the margins and offsets, `layer`, `keyboard` and `replace` do nothing. It does not fade while the pointer is
   elsewhere, unless `[opacity]` says so.
-- A dialog with a password is never a window, and opens as an overlay from one.
+- A dialog with a password is never a window, and opens as an overlay from one. One with a `[backend]` opens as a
+  program of its own. In both cases the window stays as it is, and that dialog has no Back, as the window is still there.
 - **Window rules:** its class (`app_id`) is `dev.kopy.spot.c_<name>`, from the file's name with everything but letters and
   digits as `_`. In Hyprland, `hyprctl clients` shows it.
 - Classes: `.spot-window` also has `.spot-windowed` ([css.md](css.md)).

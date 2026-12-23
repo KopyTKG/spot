@@ -816,7 +816,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 					self = "spot"
 				}
 				openDialog(d, cfg.Check, path, r.entry.Dialog, env, dir, shellQuote(self)+" --page "+shellQuote(r.page)+" "+shellQuote(path),
-					say, func() { end(result{submitted: true, then: thenDialog}) })
+					cfg.Window, say, func() { end(result{submitted: true, then: thenNothing}) })
 				return
 			}
 			if r.entry.Action != nil {
