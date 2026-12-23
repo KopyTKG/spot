@@ -175,6 +175,7 @@ Not tied to a release above:
 | 0.17.0 | Lists and menu pages that update while open (`refresh`, F5, a mod's value followed); tables with `headers` ([#26](https://github.com/KopyTKG/spot/issues/26)) |
 | 0.18.0 | Controls, meters and tiles that follow their values; `info`, `graph`, cards; `row`, `column`, `grid`; moving things onto tiles; `replace`; `layer` ([#26](https://github.com/KopyTKG/spot/issues/26), [#73](https://github.com/KopyTKG/spot/issues/73) to [#81](https://github.com/KopyTKG/spot/issues/81)) |
 | 0.19.1 | Dialogs as normal windows (`window`, `--window`); `[backend]`, a program behind a dialog; a small control centre ([#27](https://github.com/KopyTKG/spot/issues/27)) |
+| 0.19.2 | A menu entry or tile that opens a dialog in a process of its own lets go of the screen at once ([#87](https://github.com/KopyTKG/spot/issues/87)); a window stays open when it opens one |
 
 ## Not planned
 
