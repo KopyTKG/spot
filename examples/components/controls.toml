@@ -1,5 +1,5 @@
 # Controls that apply at once: switches in three looks, a segmented control,
-# live sliders and a button.
+# live sliders, a number to step and a button.
 
 title  = "Controls"
 width  = 420
@@ -48,6 +48,17 @@ id        = "volume"
 label     = "Volume"
 state     = "\"$SPOT_CONFIG_DIR/demo.sh\" get volume 40"
 on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set volume {value}"
+
+[[items]]
+type      = "stepper"
+id        = "wait"
+label     = "Screen off after"
+min       = 1
+max       = 120
+default   = 10
+format    = "{value} min"
+state     = "\"$SPOT_CONFIG_DIR/demo.sh\" get wait 10"
+on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set wait {value}"
 
 [[items]]
 type  = "meter"

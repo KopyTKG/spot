@@ -139,9 +139,9 @@ func (it *Item) validateMods() error {
 			if len(it.Options) > 0 || it.Stdin || it.Multi || it.Collapsible || it.Run != "" || it.Parse != "" {
 				return fail("a list with from takes no options, stdin, multi, collapsible, run or parse")
 			}
-		case "switch", "segmented", "scale", "meter", "graph", "info", "tiles":
+		case "switch", "segmented", "scale", "stepper", "meter", "graph", "info", "tiles":
 		default:
-			return fail("from only applies to lists, tiles, switch, segmented, scale, meter, graph and info")
+			return fail("from only applies to lists, tiles, switch, segmented, scale, stepper, meter, graph and info")
 		}
 		if !modItem.MatchString(it.From) {
 			return fail("from: say <mod>.<value>")
@@ -152,9 +152,9 @@ func (it *Item) validateMods() error {
 	}
 	if it.Call != "" {
 		switch {
-		case (it.Type == "list" || it.Type == "tiles") && it.From != "", it.Type == "switch", it.Type == "segmented", it.Type == "scale", it.Type == "button":
+		case (it.Type == "list" || it.Type == "tiles") && it.From != "", it.Type == "switch", it.Type == "segmented", it.Type == "scale", it.Type == "stepper", it.Type == "button":
 		default:
-			return fail("call only applies to lists and tiles with from, switch, segmented, scale and button")
+			return fail("call only applies to lists and tiles with from, switch, segmented, scale, stepper and button")
 		}
 		if !modItem.MatchString(it.Call) {
 			return fail("call: say <mod>.<request>")

@@ -170,6 +170,11 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 				}
 			}
 		}
+		// A stepper takes the keys that change its number, and Enter on what
+		// was typed.
+		if s := b.stepperFor(focus); s != nil && s.key(keyval, state) {
+			return true
+		}
 		// A focused switch, segment or button takes Enter itself.
 		if w := focusedControl(focus); w != nil {
 			switch keyval {

@@ -37,7 +37,7 @@ For a single commented file with every key and its default, see
 - [Items](#items)
   - [Common keys](#common-keys)
   - [`field`](#field) · [`password`](#password) · [`text`](#text) · [`select`](#select)
-  - [`list`](#list) · [`apps`](#apps) · [`tiles`](#tiles) · [`toggle`](#toggle) · [`scale`](#scale)
+  - [`list`](#list) · [`apps`](#apps) · [`tiles`](#tiles) · [`toggle`](#toggle) · [`scale`](#scale) · [`stepper`](#stepper)
   - [Collapsible lists](#collapsible-lists)
   - [Validation](#validation)
 - [`[apps]`](#apps-1) · [`[[sources]]`](#sources)
@@ -662,14 +662,14 @@ on_change = 'my-sound set "$SPOT_VALUE_DEVICES" {value}'
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
-| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `switch`, `segmented`, `button`, `separator`, `meter`, `graph`, `image`, `info`, and the containers `row`, `column`, `grid`, `tabs`, `split` ([layout](#layout)). An unknown type is skipped with a log line |
+| `type` | all | `field`, `password`, `text`, `select`, `list`, `apps`, `tiles`, `toggle`, `scale`, `stepper`, `switch`, `segmented`, `button`, `separator`, `meter`, `graph`, `image`, `info`, and the containers `row`, `column`, `grid`, `tabs`, `split` ([layout](#layout)). An unknown type is skipped with a log line |
 | `id` | all | Name used in `{id}` templates and as the JSON key |
 | `label` | all | Shown above the widget. For `toggle`, `switch` and `button` it is the text of the control; for `tiles` it is a section heading; for `info` it stands beside the value |
 | `placeholder` | field, password, text, list | Greyed-out hint text |
 | `query` | list, apps | Text the search box starts with (`SPOT_QUERY` overrides it) |
 | `hide_empty` | list, apps | Hide the results list while it has no rows: just a search bar until you type something that matches (a Spotlight / run-dialog look) |
-| `default` | field, text, select, list, tiles, toggle, scale, switch, segmented | Initial value. For `tiles` it is a tile `value`; for `toggle` `true` or `false`; for `scale` a number; for a multi `list` the options joined by `separator` |
-| `default_run` | field, text, select, list, tiles, toggle, scale, segmented | A command whose output is the value to start with: its last line (all of it for `text`). Run when the dialog opens, limited by `timeout`. If it fails the item starts empty and says why. `SPOT_DEFAULT_<ID>` from the caller wins, and then it is not run |
+| `default` | field, text, select, list, tiles, toggle, scale, stepper, switch, segmented | Initial value. For `tiles` it is a tile `value`; for `toggle` `true` or `false`; for `scale` and `stepper` a number; for a multi `list` the options joined by `separator` |
+| `default_run` | field, text, select, list, tiles, toggle, scale, stepper, segmented | A command whose output is the value to start with: its last line (all of it for `text`). Run when the dialog opens, limited by `timeout`. If it fails the item starts empty and says why. `SPOT_DEFAULT_<ID>` from the caller wins, and then it is not run |
 | `required` | field, password, text, select, list | An empty value blocks submission |
 | `pattern` | field, password, text, select, list | A non-empty value must match this [Go regexp](https://pkg.go.dev/regexp/syntax). Unanchored: write `^...$` |
 | `error` | any validated item | Message shown under the item when it is invalid |
@@ -1130,9 +1130,44 @@ step    = 5
 default = 50
 ```
 
+### `stepper`
+
+An exact number with − and + beside it: a timeout, a port, a count (from 0.20). A slider is too rough for
+these, and a `field` gives no bounds.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `min` | none | Lowest number |
+| `max` | none | Highest number (not below `min`) |
+| `step` | `1` | What − and + add or take, greater than 0 |
+| `default` | `0` | The number to start with, kept within `min` and `max` |
+| `format` | `{value}` | Its text, with `{value}` once where the number goes |
+
+```toml
+[[items]]
+type      = "stepper"
+id        = "wait"
+label     = "Screen off after"
+min       = 1
+max       = 120
+format    = "{value} min"
+state     = 'my-idle get'
+on_change = 'my-idle set {value}'
+```
+
+- **+** and **−** step it, **Page Up** and **Page Down** ten steps, and so do the two buttons; a step stops at
+  `min` and `max`. Up and Down go to the next item, as off a slider.
+- The number can be typed, with or without the words of `format` (`30` or `30 min`). It is taken on Enter or when the
+  keyboard leaves it. A text that is not a number within the bounds is marked `.spot-invalid` and not taken; leaving
+  puts the number back. Once something is typed, + and − are part of it, so `-3` can be typed.
+- What is submitted, and handed to `on_change`, is the number alone, without `format`.
+- **Live** like the other controls ([below](#live-controls)): `state` and `on_change`, or `from` and `call`, and
+  `refresh`. A run of steps applies once, a quarter of a second after the last. Enter on a typed number applies it and
+  the dialog stays; in a form (no `on_change` or `call`) Enter takes it and submits.
+
 ### Live controls
 
-`switch`, `segmented`, `scale` and list rows with switches can **apply at once**, with the dialog
+`switch`, `segmented`, `scale`, `stepper` and list rows with switches can **apply at once**, with the dialog
 staying open. `toggle` is different: it only changes what is submitted.
 
 | Key | Description |

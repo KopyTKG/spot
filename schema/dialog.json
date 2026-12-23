@@ -373,7 +373,7 @@
           "type": "string"
         },
         "format": {
-          "description": "meter, graph: text beside it, with {value}.",
+          "description": "meter, graph: text beside it, with {value}. stepper: the text of its number, with {value} once, as \"{value} s\".",
           "type": "string"
         },
         "from": {
@@ -443,11 +443,11 @@
           "type": "string"
         },
         "max": {
-          "description": "scale, meter: highest value. Default 100. graph: the number at the top. Default: the highest reading shown.",
+          "description": "scale, meter: highest value. Default 100. graph: the number at the top. Default: the highest reading shown. stepper: highest number; none if not set.",
           "type": "number"
         },
         "min": {
-          "description": "scale, meter, graph: lowest value. Default 0; graph: or the lowest reading, if under it.",
+          "description": "scale, meter, graph: lowest value. Default 0; graph: or the lowest reading, if under it. stepper: lowest number; none if not set.",
           "type": "number"
         },
         "multi": {
@@ -546,7 +546,7 @@
           "type": "boolean"
         },
         "step": {
-          "description": "scale: step. Default 1.",
+          "description": "scale, stepper: step. Default 1.",
           "type": "number"
         },
         "switches": {
@@ -576,6 +576,7 @@
             "tiles",
             "toggle",
             "scale",
+            "stepper",
             "switch",
             "button",
             "segmented",

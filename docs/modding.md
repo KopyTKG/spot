@@ -1393,7 +1393,7 @@ one, and the daemon refuses a peer that is a mod host or something it started.
 | Key | On | Meaning |
 |-----|----|---------|
 | `from` | `list` | Rows come from the value: texts, or records with `label`, `key`, `state`. The item's value is the row's `key`. Rows with a `state` are switches |
-| `from` | `switch`, `segmented`, `scale` | The value is the control's position (instead of `state`) |
+| `from` | `switch`, `segmented`, `scale`, `stepper` | The value is the control's position (instead of `state`) |
 | `call` | the same, and `button` | The request a change or a press makes (instead of `on_change` / `exec`) |
 | `run` + `parse` | `list` | A command's output through a parser, without a provider |
 
