@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -185,8 +186,8 @@ func TestItEndsWithItsDialog(t *testing.T) {
 		}
 		b.Stop()
 		b.Stop()
-		for end := time.Now().Add(3 * time.Second); !errors.Is(syscall.Kill(-pid, 0), syscall.ESRCH); time.Sleep(10 * time.Millisecond) {
-			if time.Now().After(end) { // init reaps the rest
+		for end := time.Now().Add(3 * time.Second); running(pid); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
 				t.Errorf("%s: it goes on", script)
 				syscall.Kill(-pid, syscall.SIGKILL)
 				break
@@ -197,6 +198,25 @@ func TestItEndsWithItsDialog(t *testing.T) {
 			t.Error("it was started again after its dialog")
 		}
 	}
+}
+
+// running reports whether a process of the group still runs. One that ended
+// counts for nothing, also before it is reaped: where the first process of a
+// container reaps nobody, it stays as a zombie for good.
+func running(group int) bool {
+	stats, _ := filepath.Glob("/proc/[0-9]*/stat")
+	for _, f := range stats {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		// pid (name) state ppid pgrp ...: the name may hold spaces and parentheses.
+		after := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
+		if len(after) > 2 && after[0] != "Z" && after[2] == strconv.Itoa(group) {
+			return true
+		}
+	}
+	return false
 }
 
 // The control centre, with programs that only pretend: it publishes, changes,
