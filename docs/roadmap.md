@@ -177,6 +177,7 @@ Not tied to a release above:
 | 0.19.1 | Dialogs as normal windows (`window`, `--window`); `[backend]`, a program behind a dialog; a small control centre ([#27](https://github.com/KopyTKG/spot/issues/27)) |
 | 0.19.2 | A menu entry or tile that opens a dialog in a process of its own lets go of the screen at once ([#87](https://github.com/KopyTKG/spot/issues/87)); a window stays open when it opens one |
 | 0.20.0 | Settings windows: `tabs`, `split`, `stepper`, a current value beside a menu row (`value_run`, `value_from`); commands run while a dialog is open get every item's value ([#82](https://github.com/KopyTKG/spot/issues/82) to [#85](https://github.com/KopyTKG/spot/issues/85)) |
+| 0.21.0 | Desktop widgets (`layer = "bottom"` or `"background"`), `clock` and `file` items; an app center that hides applications from the launcher; `keyboard_release` on Hyprland; `show_if` ([#88](https://github.com/KopyTKG/spot/issues/88) to [#91](https://github.com/KopyTKG/spot/issues/91)) |
 
 ## Not planned
 
