@@ -11,6 +11,8 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
   ([#96](https://github.com/KopyTKG/spot/issues/96)).
 - A `monitor = "all"` widget starts the process of a monitor again when it ends
   ([#94](https://github.com/KopyTKG/spot/issues/94)).
+- Asking for a widget twice at the same moment turns it off
+  ([#95](https://github.com/KopyTKG/spot/issues/95)).
 
 ## 0.21.0 — 2026-12-30
 

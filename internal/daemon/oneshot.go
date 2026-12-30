@@ -91,6 +91,11 @@ func RunOneshot(req protocol.Request) protocol.Response {
 			})
 			defer stop()
 			if !only {
+				// Another came up at the same moment: this was the second ask,
+				// which turns it off. A start at login asks for nothing.
+				if startOnly == "" {
+					CloseWindow(req.Config)
+				}
 				return protocol.Response{Code: protocol.ExitSubmitted}
 			}
 		}
