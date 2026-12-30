@@ -213,12 +213,14 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			li.SetChild(box)
 			// The selected row can have a bigger icon (icon_size_selected).
 			if apps.Cfg.SelectedIconPx() != apps.Cfg.IconPx() {
+				growing := false
 				d.hook(li, li.NotifyProperty("selected", func() {
-					if li.Selected() {
-						img.SetPixelSize(apps.Cfg.SelectedIconPx())
-					} else {
-						img.SetPixelSize(apps.Cfg.IconPx())
-					}
+					grow(img, b.cfg.Animation, apps.Cfg.SelectedIconPx()-apps.Cfg.IconPx(), &growing, func() int {
+						if li.Selected() {
+							return apps.Cfg.SelectedIconPx()
+						}
+						return apps.Cfg.IconPx()
+					})
 				}))
 			}
 			return

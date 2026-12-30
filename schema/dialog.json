@@ -40,6 +40,20 @@
       },
       "type": "object"
     },
+    "Animation": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "description": "Milliseconds. Default 150; 0 is off.",
+          "type": "integer"
+        },
+        "style": {
+          "description": "How what changes moves: slide (default), fade, or none.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "AppOverride": {
       "additionalProperties": false,
       "properties": {
@@ -938,6 +952,14 @@
     "anchor": {
       "description": "Where on screen: \"center\" (default), \"top\", \"bottom\", \"left\", \"right\", or two such as \"top right\".",
       "type": "string"
+    },
+    "animation": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Animation"
+        }
+      ],
+      "description": "Transitions between dialogs, menu pages and tabs. Default: daemon.toml, else none."
     },
     "apps": {
       "allOf": [

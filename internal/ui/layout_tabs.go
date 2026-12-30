@@ -41,6 +41,13 @@ func (b *builder) tabs(item config.Item) *gtk.Box {
 	bar.AddCSSClass("spot-tab-bar")
 	g := &tabGroup{b: b, stack: gtk.NewStack()}
 	g.stack.SetTransitionType(gtk.StackTransitionTypeNone)
+	if a := b.cfg.Animation; a != nil {
+		g.stack.SetTransitionType(gtk.StackTransitionTypeCrossfade)
+		if a.Style == "slide" { // the way the tabs lie
+			g.stack.SetTransitionType(gtk.StackTransitionTypeSlideLeftRight)
+		}
+		g.stack.SetTransitionDuration(uint(*a.Duration))
+	}
 	for _, it := range b.cfg.Inside(item) {
 		title := it.Label
 		if title == "" {

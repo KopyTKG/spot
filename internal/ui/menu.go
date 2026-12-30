@@ -668,8 +668,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		header.SetVisible(deeper)
 		showTicks()
 	}
-	var armRefresh func() // the page shown's refresh timer, set below
-	enter := func(page, picked, pickedName string, sel int) {
+	var armRefresh func()   // the page shown's refresh timer, set below
+	depth := len(m.history) // of the page shown, to tell going back from going on
+	enterPage := func(page, picked, pickedName string, sel int) {
 		if cfg.Pages[m.page].Live {
 			delete(m.sources, m.live) // asked again on coming back
 		}
@@ -688,6 +689,14 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		want(sel)
 		show(sel)
 		armRefresh()
+		if cfg.Animation != nil {
+			way := enterForward
+			if len(m.history) < depth {
+				way = enterBack
+			}
+			enter(row, way)
+		}
+		depth = len(m.history)
 	}
 	goBack := func() {
 		if d.done {
@@ -696,7 +705,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		if n := len(m.history); n > 0 {
 			step := m.history[n-1]
 			m.history = m.history[:n-1]
-			enter(step.page, step.picked, step.pickedName, step.row)
+			enterPage(step.page, step.picked, step.pickedName, step.row)
 			return
 		}
 		if back == nil {
@@ -744,7 +753,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			p := cfg.Pages[r.page]
 			if p.Then != "" {
 				m.history = append(m.history, menuStep{m.page, i, m.picked, m.pickedName})
-				enter(p.Then, r.given.Key, r.given.Label, 0)
+				enterPage(p.Then, r.given.Key, r.given.Label, 0)
 				return
 			}
 			// What is acted on: the ticked rows, else the one picked.
@@ -827,7 +836,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 				m.history = append(m.history, step)
 				at = next
 			}
-			enter(at, "", "", 0)
+			enterPage(at, "", "", 0)
 			return
 		}
 		perform := func() {

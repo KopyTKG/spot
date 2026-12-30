@@ -21,16 +21,18 @@ import (
 //
 // All methods run on the GTK main thread.
 type Shell struct {
-	app    *gtk.Application
-	win    *gtk.ApplicationWindow
-	fade   *fader
-	Sched  *scheduler.Scheduler
-	mapped bool
-	layer  string   // of dialogs that name none (daemon.toml)
-	window bool     // a normal window, not an overlay: without layer shell (AsWindow)
-	widget *Widget  // a desktop widget, not a dialog (AsWidget)
-	follow follower // keyboard_release: whose keyboard it is (release.go)
-	raised bool     // a dialog of its own process: always overlay, above the daemon's
+	animation *config.Animation // daemon.toml
+	motion    *gtk.CSSProvider  // of the dialog shown
+	app       *gtk.Application
+	win       *gtk.ApplicationWindow
+	fade      *fader
+	Sched     *scheduler.Scheduler
+	mapped    bool
+	layer     string   // of dialogs that name none (daemon.toml)
+	window    bool     // a normal window, not an overlay: without layer shell (AsWindow)
+	widget    *Widget  // a desktop widget, not a dialog (AsWidget)
+	follow    follower // keyboard_release: whose keyboard it is (release.go)
+	raised    bool     // a dialog of its own process: always overlay, above the daemon's
 	// held: a password prompt is up, so the window is off the screen and away
 	// from the keyboard until it is gone (see prompt.go).
 	held     bool
@@ -44,6 +46,7 @@ type Shell struct {
 func NewShell(app *gtk.Application, oneshot bool, dc *config.DaemonConfig) *Shell {
 	s := &Shell{app: app, layer: dc.Layer}
 	s.follow.byDefault = dc.Release
+	s.animation = dc.Animation
 	s.Sched = &scheduler.Scheduler{
 		P: s, T: glibTimers{}, Oneshot: oneshot, OnIdle: app.Quit,
 		Grace: dc.GraceMillis(), Chain: dc.ChainMillis(),
@@ -243,6 +246,7 @@ func (s *Shell) live() *dialog {
 
 func (s *Shell) Present(j *scheduler.Job) {
 	j.Cfg.Window = s.window // what it is shown in, whatever was asked for
+	j.Cfg.Animation = j.Cfg.Animation.Over(s.animation)
 	var d *dialog
 	if j.Cfg.IsMenu() {
 		d = newMenu(j.Cfg, j.Config, j.Page, j.Env, j.Dir, j.Back, j.Mods)
@@ -468,6 +472,17 @@ func (s *Shell) show(j *scheduler.Job) {
 		s.fade.wake() // the pointer is not hidden over the desktop
 	}
 	s.put(d.root, cfg)
+	s.setAnimation(cfg.Animation)
+	// One dialog taking another's place moves in; the first one does not, the
+	// compositor shows the window.
+	if cfg.Animation != nil && s.shown != nil && s.shown != d {
+		way := enterForward
+		if d.seen {
+			way = enterBack
+		}
+		enter(d.root, way)
+	}
+	d.seen = true
 	s.win.SetFocusVisible(true) // a dialog is usually opened from the keyboard
 	s.replaceShown(d)
 }

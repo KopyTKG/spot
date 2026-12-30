@@ -5,6 +5,11 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 ## 0.22.0 — unreleased
 
+**New**
+
+- **`[animation]`:** dialogs, menu pages and tabs slide or fade in, and the selected app's icon grows; off unless
+  written, per dialog or in `daemon.toml` ([#93](https://github.com/KopyTKG/spot/issues/93)).
+
 **Fixed**
 
 - A desktop widget no longer reads on its `refresh` while it cannot be seen

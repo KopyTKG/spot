@@ -27,6 +27,7 @@ For a single commented file with every key and its default, see
 - [Running it](#running-it)
 - [Window](#window)
 - [`[opacity]`](#opacity)
+- [`[animation]`](#animation)
 - [`[back]`](#back)
 - [`[backend]`](#backend)
 - [Actions](#actions)
@@ -229,6 +230,27 @@ inside     = 100
 outside    = 55
 transition = 250
 ```
+
+## `[animation]`
+
+How what changes moves. **Off unless written**, in a dialog or in [daemon.toml](daemon.md#daemontoml) for all of
+them; a dialog's keys win over the daemon's.
+
+```toml
+[animation]
+style    = "slide"
+duration = 150
+```
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `style` | `slide` | `slide`: what comes in slides from the side, from the other one going back · `fade` · `none` |
+| `duration` | `150` | In ms, at most 2000; `0` is off |
+
+It applies to a dialog taking another's place, to the pages of a menu, to [`tabs`](#tabs), and to the selected
+application's icon growing (`icon_size_selected`). Only what comes in moves: it has the keyboard from the start,
+and what was there goes at once. A dialog in a process of its own (with a `[backend]` or a password) does not
+move in, and nothing moves where GTK's animations are off.
 
 ## `[back]`
 

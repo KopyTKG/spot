@@ -1,7 +1,31 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
+  "definitions": {
+    "Animation": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "description": "Milliseconds. Default 150; 0 is off.",
+          "type": "integer"
+        },
+        "style": {
+          "description": "How what changes moves: slide (default), fade, or none.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
   "properties": {
+    "animation": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/Animation"
+        }
+      ],
+      "description": "The animation of dialogs that say nothing of it."
+    },
     "chain": {
       "description": "Milliseconds an answered --chain dialog stays up.",
       "type": "integer"

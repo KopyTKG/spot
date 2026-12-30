@@ -31,6 +31,8 @@ type DaemonConfig struct {
 	Release bool `toml:"keyboard_release"`
 	// Configs of desktop widgets the daemon puts up when it starts (#91).
 	Widgets []string `toml:"widgets"`
+	// [animation] of dialogs that say nothing of it (#93).
+	Animation *Animation `toml:"animation"`
 
 	// Where it was read, and the SHA-256 of what was: its notify command runs
 	// only if that file is as approved, where it lies in a setup (#56).
@@ -74,6 +76,9 @@ func parseDaemonConfig(data []byte, base string) (*DaemonConfig, error) {
 	}
 	if !ValidLayer(c.Layer) {
 		return nil, fmt.Errorf("layer = %q: want \"top\" or \"overlay\"", c.Layer)
+	}
+	if err := c.Animation.check(); err != nil {
+		return nil, err
 	}
 	c.Socket = expandPath(c.Socket, base)
 	c.Log = expandPath(c.Log, base)
