@@ -2,6 +2,15 @@ package schema
 
 // descriptions are what an editor shows for a key, by struct and key.
 var descriptions = map[string]string{
+	"Item.show_if":                  "A command: the item is shown only when it exits 0. Run when the dialog opens.",
+	"Tile.show_if":                  "A command: the tile is shown only when it exits 0.",
+	"Entry.show_if":                 "A command: the entry is shown only when it exits 0.",
+	"Item.manage":                   "apps: every application with a switch, shown in the launcher or not.",
+	"AppsConfig.hideable":           "Leave out applications removed from the launcher. Default true.",
+	"Config.monitor":                "Widget: the monitor's name, such as \"DP-1\", or \"all\" for one on each.",
+	"DaemonConfig.widgets":          "Widgets the daemon puts up when it starts: config paths or names.",
+	"Config.keyboard_release":       "Hyprland: let the keyboard go while the pointer is on another monitor. Default: daemon.toml, else false.",
+	"DaemonConfig.keyboard_release": "keyboard_release of dialogs that say nothing of it.",
 	"Item.file":                     "image: the picture to show; ~/ or relative to the config's folder.",
 	"Item.preview":                  "list, apps: a command run for the selected row ($SPOT_VALUE); its output is shown beside.",
 	"Item.preview_type":             "preview: \"text\" (default), or \"image\" when the command prints a picture's path.",
@@ -250,9 +259,9 @@ var values = map[string][]string{
 	"AppsConfig.rank":    {"mime"},
 	"Entry.look":         {"switch", "button", "checkbox"},
 	"Config.keyboard":    {"exclusive", "on-demand", "ondemand", "none"},
-	"Config.layer":       {"top", "overlay"},
+	"Config.layer":       {"top", "overlay", "bottom", "background"},
 	"DaemonConfig.layer": {"top", "overlay"},
-	"Item.type":          {"field", "password", "text", "select", "list", "apps", "tiles", "toggle", "scale", "stepper", "switch", "button", "segmented", "separator", "meter", "graph", "image", "info", "row", "column", "grid", "tabs", "split"},
+	"Item.type":          {"field", "password", "text", "select", "list", "apps", "tiles", "toggle", "scale", "stepper", "switch", "button", "segmented", "separator", "meter", "graph", "image", "info", "clock", "file", "row", "column", "grid", "tabs", "split"},
 	"Item.match":         {"contains", "smart"},
 	"Item.look":          {"switch", "button", "checkbox"},
 	"Back.show":          {"auto", "never"},

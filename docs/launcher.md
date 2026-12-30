@@ -282,3 +282,14 @@ prints the selection. See [`../examples/help.toml`](../examples/help.toml) and
 | Pressing the key twice stacks windows | Add `toggle = true` to the dialog's config |
 | Icons are generic | The icon name is not in your icon theme; spot also searches the flatpak and `~/.local/share/icons` folders. A full path in `Icon=` works too |
 | Config errors | `spot <file>` exits with status 3 and prints the reason on stderr (a `sources` entry without a prefix, a duplicate prefix, a negative margin) |
+
+## App center
+
+`spot examples/os/app-center.toml` lists every application with a switch: shown in the launcher or not. It is an
+apps item with `manage = true`; Enter or a click switches, and it stays open. In a launcher, a right click on a row,
+or Ctrl+Delete, removes that application (with text after the cursor in the search box, Ctrl+Delete deletes that
+text, as usual).
+
+Nothing is uninstalled and no `.desktop` file changes. The removed ids are kept in
+`~/.local/share/spot/hidden-apps`, one a line. A newly installed application is shown. "Open with"
+(`rank = "mime"`) still offers everything, and `[apps] hideable = false` makes a list ignore the file.

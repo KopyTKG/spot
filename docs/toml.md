@@ -144,7 +144,9 @@ has `:focus-visible` to style.
 | `toggle` | `false` | For dialogs bound to a key (a launcher, a menu): pressing the key again **closes** the dialog instead of opening another, and repeated or held-down presses never pile up in the queue. Matched by config file; the repeat exits with status 1. While the dialog, one it covers or one on top of it runs its `submit.exec` or a mod call, the key does nothing: closing would stop the command halfway |
 | `replace` | `false` | For dialogs bound to a key: asked for while another dialog is showing, this one **takes its place** instead of waiting. The one showing, and any it covers, are cancelled (status 1); the window stays up, so nothing flickers. Waiting requests keep waiting. With `toggle` too, the same key again closes it and another key switches; without it, the same key again does nothing. A dialog still running its `submit.exec` or a mod call, on screen or covered, is not replaced: the request waits until the command is over, and then replaces the dialog if it is still up (the command failed and `on_error = "show"` kept it). Asked for again meanwhile, it still waits as one request; another replacing dialog asked for meanwhile waits in its place. The same as `spot --replace`. **Whatever is showing is cancelled**, also a dialog a script waits on, which then reads status 1 as "no": bind it to launchers and menus |
 | `window` | `false` | Show it as a [normal window](#a-normal-window) instead of an overlay |
-| `layer` | `layer` in [daemon.toml](daemon.md), else `top` | The layer-shell layer: `top`, under fullscreen windows, or `overlay`, above them (a launcher or a menu over a game or a fullscreen video). A dialog opened from another, or with `--sub`, takes the layer of the one it covers unless it names its own |
+| `layer` | `layer` in [daemon.toml](daemon.md), else `top` | The layer-shell layer: `top`, under fullscreen windows, or `overlay`, above them (a launcher or a menu over a game or a fullscreen video). A dialog opened from another, or with `--sub`, takes the layer of the one it covers unless it names its own `bottom` or `background` makes it a [desktop widget](#desktop-widgets). |
+| `monitor` | | Widgets only: a monitor's name (`DP-1`), or `all` for one on each |
+| `keyboard_release` | `keyboard_release` in [daemon.toml](daemon.md), else `false` | Hyprland: an `exclusive` dialog [lets the keyboard go](#letting-the-keyboard-go) while the pointer is on another monitor |
 | `keyboard` | `exclusive` | Layer-shell keyboard mode: `exclusive` (always has keys), `on-demand` (focus like a normal window), `none` |
 
 ### A normal window
@@ -172,6 +174,32 @@ page; launchers, menus and questions are better as the overlay.
 - Classes: `.spot-window` also has `.spot-windowed` ([css.md](css.md)).
 
 Example: [monitor.toml](../examples/components/monitor.toml).
+
+### Letting the keyboard go
+
+With `keyboard_release = true` an overlay dialog takes the keyboard when it opens, as always, and lets it go when
+the pointer moves to another monitor, so that a window there can be typed in. The dialog stays open, and takes the
+keyboard again when the pointer is back over it. A password prompt never lets go. It needs Hyprland, which is asked
+where the pointer is; elsewhere the key does nothing.
+
+### Desktop widgets
+
+`layer = "bottom"` (under the windows) or `"background"` (under those too) makes a config a widget:
+
+- It is shown by a process of its own and stays until turned off: **asking for it again turns it off**. Esc,
+  `--dismiss`, `replace` and clicks beside it do not touch it, and it does not fade.
+- Its surface is only as large as the widget, placed by `anchor` and the margins (an offset on a centred axis does
+  nothing). `monitor` picks the monitor, `all` puts one on each, also on one connected later. A widget whose
+  monitor is not there is hidden until it is.
+- `keyboard` is `none` unless it says `on-demand`. It cannot be a menu or a window, ask for a password, or print
+  to a caller (`submit.stdout`, `submit.format`).
+- Its layer namespace is `spot-widget-<config name>`, for the compositor's layer rules.
+- `spot.css` beside your configs, if there is one, is loaded first; the widget's `style` only says what differs.
+- `widgets = ["clock", "temps"]` in [daemon.toml](daemon.md) puts them up when the daemon starts.
+- Commands, stylesheets and backends are checked against a [setup's approval](#setups-approving-what-your-configs-run) as a dialog's are.
+
+It reads on its `refresh` also while covered or with the screen off. For pushed values give it a
+[`[backend]`](#backend) or a mod. Example: [widget.toml](../examples/components/widget.toml).
 
 ## `[opacity]`
 
@@ -659,6 +687,12 @@ on_change = 'my-sound set "$SPOT_VALUE_DEVICES" {value}'
   which value it is. Following a choice is for commands (`state`, `run`).
 
 ### Common keys
+
+`show_if = "test -e /sys/class/power_supply/BAT0"` on an item, a tile or a menu entry leaves it out unless the
+command exits 0. It is run once, as the dialog opens; all of them together have 2 s to answer, and one that cannot
+be run or has not answered by then
+leaves the thing shown, and the log says why. A hidden item's value is empty, and a heading or a container left
+with nothing goes too.
 
 | Key | Applies to | Description |
 |-----|------------|-------------|
@@ -1272,6 +1306,16 @@ is refused unless `allow_leading_dash = true`. It runs when the selection has re
 is stopped when the selection moves on or after `timeout`, and only the first 64 KB are shown. With
 `preview_type = "image"` the command prints the path of a picture. Make the dialog's `width` wide
 enough for both. Classes: `.spot-preview`, `.spot-preview-text`, `.spot-preview-row`.
+
+### `clock`
+
+The time, with no process started for it. `format` is as for `date` (default `%H:%M`); it is looked at every second.
+
+### `file`
+
+What a file holds, shown again whenever it changes: text (the first 64 kB), or the picture for a `.png`, `.jpg`,
+`.gif`, `.webp`, `.bmp` or `.svg`. Name it with `file` (`~/`, or relative to the config's folder), or with `state`,
+a command that prints the path. `height` is its height in pixels.
 
 ### `meter`
 

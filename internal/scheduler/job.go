@@ -40,7 +40,13 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	if cfg.Backend != nil && !req.Own {
 		return nil, fmt.Errorf("%s has a backend: %w", req.Config, ErrOwnProcess)
 	}
+	if cfg.Widget() && !req.Own {
+		return nil, fmt.Errorf("%s is a widget: %w", req.Config, ErrOwnProcess)
+	}
 	if req.Window {
+		if cfg.Widget() {
+			return nil, fmt.Errorf("%s: a widget (layer = %q) is no window", req.Config, cfg.Layer)
+		}
 		if cfg.HasPassword() {
 			return nil, config.ErrPasswordWindow
 		}
@@ -61,10 +67,26 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 		}
 	}
 
+	// A widget's stylesheet only says what differs from the one they share.
+	base, baseStyle := "", ""
+	if cfg.Widget() {
+		if base = config.BaseStyle(); base != "" && base != css {
+			if b, err := config.ReadSmall(base, maxStyle); err == nil {
+				baseStyle = string(b)
+			} else if !errors.Is(err, os.ErrNotExist) {
+				log.Printf("css: %v (continuing without it)", err)
+			}
+		}
+	}
+
 	// Nothing of a setup opens, and nothing it names runs, unless it is as
 	// approved (#56). Before any command of it runs.
-	if cfg.Check, err = checkSetup(req.Config, data, cfg, css, style); err != nil {
+	if cfg.Check, err = checkSetup(req.Config, data, cfg, map[string]string{css: style, base: baseStyle}); err != nil {
 		return nil, fmt.Errorf("%s did not open: %w", req.Config, err)
+	}
+
+	if baseStyle != "" {
+		style = baseStyle + "\n" + style // the later rule wins
 	}
 
 	// A dialog that can call mods must not be someone else's to change (S17):
@@ -83,6 +105,9 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	if req.Page != "" && cfg.Pages[req.Page] == nil {
 		return nil, fmt.Errorf("%s has no page %q", req.Config, req.Page)
 	}
+
+	// What does not apply here is left out before anything is read or drawn (#88).
+	showIf(cfg, req.Env, req.Dir)
 
 	// Nothing after this fails: a backend that was started has a job that ends it.
 	var own *backend.Backend

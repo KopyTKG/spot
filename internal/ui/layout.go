@@ -12,6 +12,9 @@ func placeRoot(root *gtk.Box, cfg *config.Config) {
 		root.SetSizeRequest(-1, -1) // the window's to start with (inWindow), not its least
 		return
 	}
+	if cfg.Widget() { // its surface is its size, and is placed as a whole
+		return
+	}
 	h, v := config.ParseAnchor(cfg.Anchor)
 	root.SetHAlign([]gtk.Align{gtk.AlignCenter, gtk.AlignStart, gtk.AlignEnd}[h])
 	root.SetVAlign([]gtk.Align{gtk.AlignCenter, gtk.AlignStart, gtk.AlignEnd}[v])

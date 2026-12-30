@@ -56,6 +56,8 @@ flags:
                    it), which are cancelled; for keybinds that switch menus
   --window         show it as a normal window, which can be moved, tiled and left
                    open (also: window = true in the config)
+                   A config with layer = "bottom" is a desktop widget:
+                   it stays up, and asking for it again turns it off.
   --oneshot        do not use the daemon (also: SPOT_NO_DAEMON=1)
   --dismiss        cancel every dialog the daemon is showing or holding, and
                    release the window; exit 0 if there was one, 1 if not
@@ -263,6 +265,12 @@ func main() {
 	if req.Window && cfg.Toggle && daemon.CloseWindow(cfgPath) {
 		os.Exit(protocol.ExitCancelled)
 	}
+	if cfg.Widget() && window {
+		failDialog(cfgPath, "a widget (layer = %q) is no window", cfg.Layer)
+	}
+	if cfg.Widget() && daemon.ToggleWidget(cfgPath) {
+		os.Exit(protocol.ExitSubmitted)
+	}
 	for _, it := range cfg.Items {
 		if it.Type == "list" && it.Stdin {
 			var b strings.Builder
@@ -285,7 +293,7 @@ func main() {
 	// running with its rights would take requests for as long as it lives.
 	// A window that stays open would keep the daemon's other dialogs waiting,
 	// and a backend ends with the process that shows its dialog.
-	if req.Window || oneshot || cfg.Backend != nil || cfg.HasPassword() || daemon.IsRoot() || os.Getenv("SPOT_NO_DAEMON") != "" || os.Getenv("WAYLAND_DISPLAY") == "" {
+	if req.Window || cfg.Widget() || oneshot || cfg.Backend != nil || cfg.HasPassword() || daemon.IsRoot() || os.Getenv("SPOT_NO_DAEMON") != "" || os.Getenv("WAYLAND_DISPLAY") == "" {
 		resp = daemon.RunOneshot(req)
 	} else if r, ok := client.ViaDaemon(req); ok {
 		resp = r

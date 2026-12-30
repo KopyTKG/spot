@@ -27,6 +27,10 @@ type DaemonConfig struct {
 	Chain  *int    `toml:"chain"`                 // ms an answered --chain dialog stays up (default chainMs)
 	Notify *string `toml:"notify" spot:"command"` // command reporting a failure nobody would see; "" = off (default notify-send)
 	Layer  string  `toml:"layer"`                 // layer of dialogs that name none: "top" (default) or "overlay"
+	// keyboard_release of dialogs that say nothing of it (#90).
+	Release bool `toml:"keyboard_release"`
+	// Configs of desktop widgets the daemon puts up when it starts (#91).
+	Widgets []string `toml:"widgets"`
 
 	// Where it was read, and the SHA-256 of what was: its notify command runs
 	// only if that file is as approved, where it lies in a setup (#56).

@@ -22,6 +22,8 @@ type Action struct {
 	Stay     bool   // exec only: the dialog stays open and reads its states again
 	Key      string // a shortcut, such as "ctrl+d"
 	Confirm  string // a question asked first
+
+	Remove bool `toml:"-"` // built in: take the application out of the launcher
 }
 
 // Shortcut is a Key taken apart. Name is the keyboard's name of the key.

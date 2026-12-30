@@ -19,7 +19,7 @@ const MaxRefresh = 24 * 60 * 60 * 1000
 // readsState reports whether the item is one value read while the dialog is open.
 func (it *Item) readsState() bool {
 	switch it.Type {
-	case "switch", "segmented", "scale", "stepper", "meter", "graph", "image", "info":
+	case "switch", "segmented", "scale", "stepper", "meter", "graph", "image", "info", "file":
 		return true
 	}
 	return false
@@ -139,8 +139,12 @@ func (it *Item) validateLive() error {
 		case it.OnChange != "" || it.Call != "" || it.From != "" || it.Default != nil || it.DefaultRun != "":
 			return fail("an image only shows: it takes file or state (a mod does not choose what file is read)")
 		}
+	case it.Type == "file":
+		if it.From != "" || it.Default != nil || it.DefaultRun != "" {
+			return fail("a file item only shows: it takes file or state (a mod does not choose what file is read)")
+		}
 	case it.File != "":
-		return fail("file only applies to an image")
+		return fail("file only applies to an image or a file item")
 	}
 	switch {
 	case it.Refresh == 0:
@@ -165,8 +169,8 @@ func (it *Item) validateLive() error {
 		return fail("preview_width must not be negative")
 	}
 	live := it.Type == "switch" || it.Type == "segmented" || it.Type == "scale" || it.Type == "stepper" || it.Switches || it.Type == "tiles" && it.Run != ""
-	if !live && it.Type != "meter" && it.Type != "graph" && it.Type != "image" && it.Type != "info" && (it.State != "" || it.OnChange != "") {
-		return fail("state and on_change only apply to switch, segmented, scale, stepper, meter, graph, image, info, lists with switches, tiles with run and each of [[items.tiles]]")
+	if !live && it.Type != "meter" && it.Type != "graph" && it.Type != "image" && it.Type != "info" && it.Type != "file" && (it.State != "" || it.OnChange != "") {
+		return fail("state and on_change only apply to switch, segmented, scale, stepper, meter, graph, image, info, file, lists with switches, tiles with run and each of [[items.tiles]]")
 	}
 	if it.Type == "meter" || it.Type == "graph" {
 		switch {
@@ -192,8 +196,8 @@ func (it *Item) validateLive() error {
 		if it.Step != nil && *it.Step <= 0 {
 			return fail("step must be greater than 0")
 		}
-	} else if it.Format != "" {
-		return fail("format only applies to a meter, graph or stepper")
+	} else if it.Format != "" && it.Type != "clock" {
+		return fail("format only applies to a meter, graph, stepper or clock")
 	} else if it.WarnBelow != nil || it.WarnAbove != nil || it.CritBelow != nil || it.CritAbove != nil {
 		return fail("warn_below, warn_above, crit_below and crit_above only apply to a meter or graph")
 	}
@@ -203,6 +207,9 @@ func (it *Item) validateLive() error {
 		return fail("points only applies to a graph")
 	case it.Points < 2 || it.Points > MaxPoints:
 		return fail("points is from 2 to %d", MaxPoints)
+	}
+	if it.Type == "file" && (it.File == "") == (it.State == "") {
+		return fail("a file item shows exactly one of file and state")
 	}
 	if it.Type == "info" {
 		n := 0

@@ -47,6 +47,7 @@ type builder struct {
 	activeID string            // id of the last tiles group interacted with ({_active})
 	appsRes  *launcher.Results // type = "apps": the index the list shows
 	appsID   string            // id of that item
+	flipApp  func()            // apps with manage: switch the selected one
 	submit   func()            // set once every item is built; tile and list clicks call it
 	end      func(result)      // set with it; a closing button calls it
 
@@ -143,6 +144,10 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		b.info(item, row)
 	case "image":
 		b.image(item, row)
+	case "clock":
+		b.clock(item, row)
+	case "file":
+		b.file(item, row)
 	case "switch":
 		b.switchItem(item, row)
 	case "segmented":
@@ -161,7 +166,7 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		of = b.wholeItem(item, row)
 		b.acts.right(row, of)
 	}
-	if item.Type != "meter" && item.Type != "graph" && item.Type != "image" && item.Type != "separator" && (item.Type != "info" || item.Copy) {
+	if item.Type != "meter" && item.Type != "graph" && item.Type != "image" && item.Type != "clock" && item.Type != "file" && item.Type != "separator" && (item.Type != "info" || item.Copy) {
 		s := stop{row: row, kind: item.Type, target: of}
 		if len(b.nav.groups) > groups {
 			s.tiles = b.nav.groups[groups]

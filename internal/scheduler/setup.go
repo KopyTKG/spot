@@ -16,10 +16,10 @@ const maxStyle = 4 << 20
 
 // checkSetup holds the files read to open the config at path against the
 // approvals of the setups they lie in: the config, what it includes and its
-// stylesheet, on the bytes that were parsed. What it gives checks each command
+// stylesheets, on the bytes that were parsed. What it gives checks each command
 // of the config before it starts, wherever the config is: the program a
 // command names may lie in a setup when the config does not (F13).
-func checkSetup(path string, data []byte, cfg *config.Config, css, style string) (shell.Check, error) {
+func checkSetup(path string, data []byte, cfg *config.Config, styles map[string]string) (shell.Check, error) {
 	c, err := setupcheck.Open(setupcheck.Store(), path)
 	if err != nil {
 		return nil, err
@@ -32,9 +32,11 @@ func checkSetup(path string, data []byte, cfg *config.Config, css, style string)
 			return nil, err
 		}
 	}
-	if style != "" {
-		if err := c.File(css, setupcheck.Sum([]byte(style))); err != nil {
-			return nil, err
+	for css, style := range styles {
+		if style != "" {
+			if err := c.File(css, setupcheck.Sum([]byte(style))); err != nil {
+				return nil, err
+			}
 		}
 	}
 	// A dialog of a setup in editing mode says so, and until when (#58).

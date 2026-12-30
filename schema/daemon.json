@@ -10,6 +10,10 @@
       "description": "Milliseconds the window waits for a follow-up dialog.",
       "type": "integer"
     },
+    "keyboard_release": {
+      "description": "keyboard_release of dialogs that say nothing of it.",
+      "type": "boolean"
+    },
     "layer": {
       "description": "The layer-shell layer of dialogs that name none: \"top\" (default) or \"overlay\", above fullscreen windows.",
       "enum": [
@@ -29,6 +33,13 @@
     "socket": {
       "description": "Where the daemon listens.",
       "type": "string"
+    },
+    "widgets": {
+      "description": "Widgets the daemon puts up when it starts: config paths or names.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     }
   },
   "title": "spot daemon.toml",

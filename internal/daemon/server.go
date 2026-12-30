@@ -75,6 +75,7 @@ func RunDaemon() int {
 		sh.Init()
 		app.Hold() // no window yet is not a reason to exit
 		go serve(ln, sh)
+		startWidgets(config.Daemon().Widgets)
 	})
 
 	sig := make(chan os.Signal, 1)

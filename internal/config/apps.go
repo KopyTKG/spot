@@ -12,6 +12,7 @@ type AppsConfig struct {
 	MaxResults  int           `toml:"max_results"`        // 0 = all
 	Frecency    *bool         `toml:"frecency"`           // rank by how often / recently launched (default true)
 	Rank        string        `toml:"rank"`               // "mime": order by what can open $SPOT_TARGET
+	Hideable    *bool         `toml:"hideable"`           // leave out what was removed from the launcher (default true)
 	Launch      AppsLaunch    `toml:"launch"`
 	Override    []AppOverride `toml:"override"`
 }
@@ -46,6 +47,12 @@ func (a *AppsConfig) SelectedIconPx() int {
 		return a.IconPx()
 	}
 	return a.IconSizeSel
+}
+
+// Hides reports whether applications switched off in the app center are left
+// out. A list ordered for a target ("Open with") offers every application.
+func (a *AppsConfig) Hides() bool {
+	return a == nil || a.Rank != "mime" && (a.Hideable == nil || *a.Hideable)
 }
 
 func (a *AppsConfig) UsesFrecency() bool { return a == nil || a.Frecency == nil || *a.Frecency }

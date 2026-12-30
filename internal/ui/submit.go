@@ -49,9 +49,13 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 		if d.done || d.busy {
 			return
 		}
+		if b.flipApp != nil { // the app center stays open
+			b.flipApp()
+			return
+		}
 		// A window is there to be left open: Enter does not close one that has
 		// nothing to submit.
-		if b.cfg.Window && !b.cfg.Submits() && b.appsRes == nil {
+		if (b.cfg.Window || b.cfg.Widget()) && !b.cfg.Submits() && b.appsRes == nil {
 			return
 		}
 		vals := make(map[string]string, len(b.values))
@@ -126,7 +130,7 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 				for id, get := range b.multiValues {
 					multi[id] = get()
 				}
-				js, err := config.BuildJSON(b.cfg.Items, vals, multi, b.activeID)
+				js, err := config.BuildJSON(b.cfg.AllItems(), vals, multi, b.activeID)
 				if err != nil {
 					log.Printf("json: %v", err)
 				} else {
