@@ -13,6 +13,7 @@ import (
 type tabGroup struct {
 	b     *builder
 	stack *gtk.Stack
+	paint *gtk.WidgetPaintable // draws the stack, for a page to leave with
 	pages []*tabPage
 }
 
@@ -41,12 +42,8 @@ func (b *builder) tabs(item config.Item) *gtk.Box {
 	bar.AddCSSClass("spot-tab-bar")
 	g := &tabGroup{b: b, stack: gtk.NewStack()}
 	g.stack.SetTransitionType(gtk.StackTransitionTypeNone)
-	if a := b.cfg.Animation; a != nil {
-		g.stack.SetTransitionType(gtk.StackTransitionTypeCrossfade)
-		if a.Style == "slide" { // the way the tabs lie
-			g.stack.SetTransitionType(gtk.StackTransitionTypeSlideLeftRight)
-		}
-		g.stack.SetTransitionDuration(uint(*a.Duration))
+	if b.cfg.Moves.Out.On() {
+		g.paint = gtk.NewWidgetPaintable(g.stack) // the page to leave with
 	}
 	for _, it := range b.cfg.Inside(item) {
 		title := it.Label
@@ -95,6 +92,15 @@ func (g *tabGroup) show(n int, picked bool) {
 	if n < 0 || n >= len(g.pages) {
 		return
 	}
+	// Pages lie side by side: to one further left is going back.
+	was, way := g.at(), enterForward
+	if n < was {
+		way = enterBack
+	}
+	moves := picked && n != was
+	if moves && g.paint != nil && g.b.d.depart != nil {
+		g.b.d.depart(g.paint, g.stack, way)
+	}
 	for i, p := range g.pages {
 		p.shown = i == n
 		if p.shown {
@@ -105,6 +111,9 @@ func (g *tabGroup) show(n int, picked bool) {
 	}
 	p := g.pages[n]
 	g.stack.SetVisibleChild(p.box)
+	if moves && g.b.cfg.Moves.In.On() {
+		enter(p.box, way)
+	}
 	if !picked {
 		return
 	}

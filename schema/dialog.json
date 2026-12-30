@@ -43,12 +43,80 @@
     "Animation": {
       "additionalProperties": false,
       "properties": {
+        "back": {
+          "description": "style = custom: the same for going back. Default: from.",
+          "type": "string"
+        },
         "duration": {
           "description": "Milliseconds. Default 150; 0 is off.",
           "type": "integer"
         },
+        "from": {
+          "description": "style = custom: the CSS what comes in starts from.",
+          "type": "string"
+        },
+        "in": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/AnimationIn"
+            }
+          ],
+          "description": "What comes in, key by key over the keys for both."
+        },
+        "out": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/AnimationOut"
+            }
+          ],
+          "description": "What goes out, key by key over the keys for both."
+        },
         "style": {
-          "description": "How what changes moves: slide (default), fade, or none.",
+          "description": "How what changes moves: slide (default), slide-up, slide-down, zoom, fade, custom or none.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AnimationIn": {
+      "additionalProperties": false,
+      "properties": {
+        "back": {
+          "description": "style = custom: the same for going back. Default: from.",
+          "type": "string"
+        },
+        "duration": {
+          "description": "As animation.duration, for what comes in.",
+          "type": "integer"
+        },
+        "from": {
+          "description": "style = custom: the CSS what comes in starts from.",
+          "type": "string"
+        },
+        "style": {
+          "description": "As animation.style, for what comes in.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AnimationOut": {
+      "additionalProperties": false,
+      "properties": {
+        "back": {
+          "description": "style = custom: the same for going back and closing. Default: to.",
+          "type": "string"
+        },
+        "duration": {
+          "description": "As animation.duration, for what goes out.",
+          "type": "integer"
+        },
+        "style": {
+          "description": "As animation.style, for what goes out.",
+          "type": "string"
+        },
+        "to": {
+          "description": "style = custom: the CSS what goes out ends at.",
           "type": "string"
         }
       },

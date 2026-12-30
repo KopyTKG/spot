@@ -3,6 +3,15 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.23.0 — unreleased
+
+**New**
+
+- **More animation styles:** `slide-up`, `slide-down`, `zoom`, and `custom`, where `from` and `back` say in CSS what
+  comes in starts from.
+- **Out as well as in:** a dialog moves in as it opens and out as it closes, and what a dialog, a menu page or a tab
+  replaces leaves as the new one comes. `[animation.in]` and `[animation.out]` set each way on its own.
+
 ## 0.22.0 — unreleased
 
 **New**

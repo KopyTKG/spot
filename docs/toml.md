@@ -237,20 +237,55 @@ How what changes moves. **Off unless written**, in a dialog or in [daemon.toml](
 them; a dialog's keys win over the daemon's.
 
 ```toml
-[animation]
+[animation]          # for both ways
 style    = "slide"
 duration = 150
 ```
 
+`[animation.in]` and `[animation.out]` set what comes in and what goes out each on its own, key by key over
+`[animation]`:
+
+```toml
+[animation.in]
+style    = "slide-up"
+duration = 200
+
+[animation.out]
+style    = "fade"
+duration = 80
+```
+
+With only one of the two tables written, and no key in `[animation]`, only that way moves.
+
 | Key | Default | Description |
 |-----|---------|-------------|
-| `style` | `slide` | `slide`: what comes in slides from the side, from the other one going back · `fade` · `none` |
+| `style` | `slide` | `slide` (from the side) · `slide-up` · `slide-down` · `zoom` · `fade` · `custom` · `none`. Going back moves the other way |
 | `duration` | `150` | In ms, at most 2000; `0` is off |
 
-It applies to a dialog taking another's place, to the pages of a menu, to [`tabs`](#tabs), and to the selected
-application's icon growing (`icon_size_selected`). Only what comes in moves: it has the keyboard from the start,
-and what was there goes at once. A dialog in a process of its own (with a `[backend]` or a password) does not
-move in, and nothing moves where GTK's animations are off.
+For any other movement, `custom` says it in CSS. In `[animation.in]`, `from` is what the new thing starts from; in
+`[animation.out]`, `to` is what the old one ends at. `back` is the same for going back (and, going out, for closing),
+and is `from` or `to` unless written:
+
+```toml
+[animation.in]
+style = "custom"
+from  = "opacity: 0; transform: translateX(80px) rotate(4deg);"
+back  = "opacity: 0; transform: translateX(-80px) rotate(-4deg);"
+
+[animation.out]
+style = "custom"
+to    = "opacity: 0; transform: scale(0.8);"
+```
+
+`custom` in `[animation]` itself takes `from` and `back`, for both: what goes out moves the opposite way. CSS that
+GTK does not know is reported in the log, and nothing moves.
+
+It applies to a dialog opening, closing and taking another's place, to the pages of a menu, to [`tabs`](#tabs), and
+to the selected application's icon growing (`icon_size_selected`, timed as what comes in).
+
+Nothing typed waits: what comes in has the keyboard from the start, and what leaves is a picture that takes no
+input. A dialog shown without the daemon ends the out `duration` later, once it has left. In a window and a widget
+only what comes in moves, and nothing moves where GTK's animations are off.
 
 ## `[back]`
 
