@@ -49,8 +49,8 @@ func monitorNamed(name string) *gdk.Monitor {
 func (s *Shell) desktop() {
 	win, cfg := &s.win.Window, s.widget.Config
 	gtk4layershell.InitForWindow(win)
-	gtk4layershell.SetNamespace(win, "spot-widget-"+config.SanitizeID(s.widget.Name))
-	gtk4layershell.SetLayer(win, s.layerOfName(cfg.Layer))
+	gtk4layershell.SetNamespace(win, s.namespace())
+	gtk4layershell.SetLayer(win, s.layerOfName(cfg.WidgetLayer()))
 	s.fit(cfg)
 	if m := monitorNamed(s.widget.Monitor); m != nil {
 		gtk4layershell.SetMonitor(win, m)
@@ -96,22 +96,75 @@ func (s *Shell) fit(cfg *config.Config) {
 	}
 }
 
-// shownOnItsMonitor reports whether the widget has somewhere to be.
-func (s *Shell) shownOnItsMonitor() bool {
-	return s.widget.Monitor == "" || monitorNamed(s.widget.Monitor) != nil
+func (s *Shell) namespace() string {
+	return "spot-widget-" + config.SanitizeID(s.widget.Name)
 }
 
-// followMonitors keeps the widget on its monitor: hidden while that one is not
-// there, not moved onto another, and back with it.
-func (s *Shell) followMonitors() {
-	place := func() {
-		if s.widget.Monitor != "" && s.mapped {
-			s.win.SetVisible(false)
-			if m := monitorNamed(s.widget.Monitor); m != nil {
-				gtk4layershell.SetMonitor(&s.win.Window, m)
-				s.win.SetVisible(true)
-			}
+// widgetMonitor is the monitor the widget is to be on now: nil where the
+// compositor chooses, and ok false where it is not to be seen at all, its
+// monitor not there or showing none of its workspaces.
+func (s *Shell) widgetMonitor() (m *gdk.Monitor, ok bool) {
+	wanted := s.widget.Config.Workspaces()
+	if s.widget.Monitor != "" {
+		m = monitorNamed(s.widget.Monitor)
+		return m, m != nil && (len(wanted) == 0 || s.spaces.shows(s.widget.Monitor, wanted))
+	}
+	if len(wanted) == 0 || !s.spaces.known() {
+		return nil, true
+	}
+	// One that names no monitor follows its workspaces to any.
+	for _, name := range Monitors() {
+		if s.spaces.shows(name, wanted) {
+			return monitorNamed(name), true
 		}
+	}
+	return nil, false
+}
+
+// widgetShows puts the widget on its monitor and reports whether it is to be
+// seen.
+func (s *Shell) widgetShows() bool {
+	m, ok := s.widgetMonitor()
+	if ok && m != nil {
+		gtk4layershell.SetMonitor(&s.win.Window, m)
+	}
+	return ok
+}
+
+// settle shows or hides the widget as monitors and workspaces are now. It is
+// hidden, not moved, while its monitor is not there.
+func (s *Shell) settle(monitorsChanged bool) {
+	if !s.mapped || s.held {
+		return
+	}
+	m, ok := s.widgetMonitor()
+	moved := m != nil && s.win.IsVisible() && gtk4layershell.GetMonitor(&s.win.Window) != nil &&
+		gtk4layershell.GetMonitor(&s.win.Window).Connector() != m.Connector()
+	if !ok || moved || monitorsChanged && s.widget.Monitor != "" {
+		s.win.SetVisible(false)
+	}
+	if ok && !s.win.IsVisible() {
+		if m != nil {
+			gtk4layershell.SetMonitor(&s.win.Window, m)
+		}
+		s.win.SetVisible(true)
+	}
+}
+
+// followMonitors keeps the widget on its monitor and its workspaces, and back
+// with them.
+func (s *Shell) followMonitors() {
+	if len(s.widget.Config.Workspaces()) > 0 {
+		s.spaces = followWorkspaces(func() { s.settle(false) })
+	}
+	if s.widget.Config.Placement == config.PlaceReserve {
+		s.stackInStrip()
+	}
+	place := func() {
+		if s.spaces != nil {
+			s.spaces.read()
+		}
+		s.settle(true)
 		if s.widget.Changed != nil {
 			s.widget.Changed()
 		}
@@ -133,8 +186,13 @@ func (s *Shell) followMonitors() {
 }
 
 func (s *Shell) layerOfName(layer string) gtk4layershell.Layer {
-	if layer == "background" {
+	switch layer {
+	case "background":
 		return gtk4layershell.LayerShellLayerBackground
+	case "top":
+		return gtk4layershell.LayerShellLayerTop
+	case "overlay":
+		return gtk4layershell.LayerShellLayerOverlay
 	}
 	return gtk4layershell.LayerShellLayerBottom
 }

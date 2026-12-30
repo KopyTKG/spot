@@ -52,6 +52,7 @@ type dialog struct {
 	path    string // the config file, "" when there is none
 	resumed func() // back on screen after one it opened: states may have changed
 	seen    bool   // it has been in the window: coming back, it moves the other way
+	widget  string // the layer namespace of a widget, "" for a dialog
 	// depart lets a picture of a part of it move out (#93): set by the shell.
 	depart  func(paint *gtk.WidgetPaintable, w gtk.Widgetter, way string)
 	running func()       // a command or mod call of its submit starts: set by the shell

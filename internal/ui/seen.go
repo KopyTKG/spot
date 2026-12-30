@@ -46,6 +46,11 @@ func (b *builder) onceSeen(f func()) func() {
 				return false
 			}
 			timer = coreglib.TimeoutAdd(hiddenEvery, func() bool {
+				if !b.d.root.Mapped() { // off its workspace meanwhile: wait to be drawn again
+					timer, waiting = 0, false
+					b.onceSeen(f)()
+					return false
+				}
 				if b.hyprlandHides() {
 					return true
 				}
@@ -83,6 +88,10 @@ func (b *builder) hyprlandHides() bool {
 	clients, err := askHyprland(socket, "j/clients")
 	if err != nil {
 		return false
+	}
+	// A widget on the overlay layer is over fullscreen windows too.
+	if b.cfg.WidgetLayer() == "overlay" {
+		clients = []byte("[]")
 	}
 	return widgetHidden(monitors, clients, mon.Connector())
 }

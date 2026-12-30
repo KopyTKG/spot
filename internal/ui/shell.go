@@ -41,6 +41,7 @@ type Shell struct {
 	layer     string   // of dialogs that name none (daemon.toml)
 	window    bool     // a normal window, not an overlay: without layer shell (AsWindow)
 	widget    *Widget  // a desktop widget, not a dialog (AsWidget)
+	spaces    *spaces  // the workspaces shown, for a widget limited to some
 	follow    follower // keyboard_release: whose keyboard it is (release.go)
 	raised    bool     // a dialog of its own process: always overlay, above the daemon's
 	// held: a password prompt is up, so the window is off the screen and away
@@ -253,6 +254,9 @@ func (s *Shell) Raise(prompt *Prompt) {
 // (#75).
 func (s *Shell) layerOf(j *scheduler.Job) gtk4layershell.Layer {
 	layer := j.Layer()
+	if j.Cfg.Widget() {
+		return s.layerOfName(j.Cfg.WidgetLayer())
+	}
 	switch layer {
 	case "bottom":
 		return gtk4layershell.LayerShellLayerBottom
@@ -288,6 +292,9 @@ func (s *Shell) Present(j *scheduler.Job) {
 		d = newMenu(j.Cfg, j.Config, j.Page, j.Env, j.Dir, j.Back, j.Mods)
 	} else {
 		d = newDialog(j.Cfg, j.Env, j.Dir, j.Back, j.Mods)
+	}
+	if s.widget != nil {
+		d.widget = s.namespace()
 	}
 	opening := false
 	d.open = func(name string, failed func(error)) {
@@ -335,7 +342,7 @@ func (s *Shell) Present(j *scheduler.Job) {
 	s.show(j)
 	if !s.mapped {
 		s.mapped = true
-		if !s.held && (s.widget == nil || s.shownOnItsMonitor()) {
+		if !s.held && (s.widget == nil || s.widgetShows()) {
 			s.win.Present()
 		}
 	}
@@ -374,7 +381,9 @@ func (s *Shell) unhold() {
 	if s.shown != nil && !s.shown.done {
 		s.applyKeyboard(s.keyboard)
 	}
-	s.win.Present()
+	if s.widget == nil || s.widgetShows() {
+		s.win.Present()
+	}
 }
 
 // retake makes the window the password prompt again after its command failed:

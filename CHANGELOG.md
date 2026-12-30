@@ -13,6 +13,21 @@ The rest of the animations: cards resize and list rows move. Existing configs ke
 - **Animations, the rest:** a dialog taking another's place resizes the card smoothly, and list rows ease in and
   reflow while typing and as groups fold ([#93](https://github.com/KopyTKG/spot/issues/93)).
 
+## 0.24.0 — unreleased
+
+Widgets can be limited to workspaces, stay over windows or have them laid out around them, and the rest of the
+animations: cards resize and list rows move. Existing configs keep working; one with `[animation]` now also sees its
+rows move.
+
+**New**
+
+- **`placement`:** a widget `under` windows, `above` them, or in a strip it `reserve`s. Widgets reserving the same
+  edge share one strip and stack in it by `order` ([#97](https://github.com/KopyTKG/spot/issues/97)).
+- **`workspace`:** a widget shown only on chosen workspaces, on Hyprland and Sway
+  ([#97](https://github.com/KopyTKG/spot/issues/97)).
+- **Animations, the rest:** a dialog taking another's place resizes the card smoothly, and list rows ease in and
+  reflow while typing and as groups fold ([#93](https://github.com/KopyTKG/spot/issues/93)).
+
 ## 0.23.0 — 2026-12-30
 
 More animation: what goes moves out as what comes moves in, and each way is set on its own. Existing configs keep

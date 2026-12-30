@@ -45,7 +45,7 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	}
 	if req.Window {
 		if cfg.Widget() {
-			return nil, fmt.Errorf("%s: a widget (layer = %q) is no window", req.Config, cfg.Layer)
+			return nil, fmt.Errorf("%s: a widget is no window", req.Config)
 		}
 		if cfg.HasPassword() {
 			return nil, config.ErrPasswordWindow

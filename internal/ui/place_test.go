@@ -1,0 +1,41 @@
+package ui
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestStripPlace(t *testing.T) {
+	all := func() []member {
+		return []member{
+			{Name: "b", PID: 2, Order: 1, Thick: 200, Long: 50},
+			{Name: "a", PID: 1, Order: 1, Thick: 100, Long: 30},
+			{Name: "z", PID: 3, Thick: 120, Long: 10},
+			{Name: "e", PID: 4, Order: 2, Thick: 90, Long: 70, End: true},
+		}
+	}
+	for _, c := range []struct {
+		pid, offset int
+		end, first  bool
+	}{{3, 0, false, true}, {1, 10, false, false}, {2, 40, false, false}, {4, 0, true, false}} {
+		offset, thick, first := stripPlace(all(), member{PID: c.pid, End: c.end})
+		if offset != c.offset || thick != 200 || first != c.first {
+			t.Errorf("pid %d: offset %d, thick %d, first %v", c.pid, offset, thick, first)
+		}
+	}
+}
+
+func TestShownSpaces(t *testing.T) {
+	hypr, err := hyprlandSpaces([]byte(`[{"name":"DP-1","activeWorkspace":{"id":6,"name":"6"},"specialWorkspace":{"id":0,"name":""}}]`))
+	if err != nil || !slices.Equal(hypr["DP-1"], []string{"6", "6"}) {
+		t.Fatal(hypr, err)
+	}
+	sway, err := swaySpaces([]byte(`[{"name":"DP-1","current_workspace":"6:web"},{"name":"DP-2","current_workspace":null}]`))
+	if err != nil || !slices.Equal(sway["DP-1"], []string{"6:web", "6"}) || sway["DP-2"] != nil {
+		t.Fatal(sway, err)
+	}
+	s := &spaces{now: sway}
+	if !s.shows("DP-1", []string{"1", "6"}) || s.shows("DP-2", []string{"6"}) || !(&spaces{}).shows("DP-1", []string{"6"}) {
+		t.Fatal("shows")
+	}
+}
