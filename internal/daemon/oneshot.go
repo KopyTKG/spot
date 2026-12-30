@@ -154,7 +154,9 @@ func RunOneshot(req protocol.Request) protocol.Response {
 // is told to end: the command has a process group of its own, so neither the
 // signal nor a terminal's Ctrl-C reaches it. The function it returns then lets
 // the signal end the process as it would have, for a calling shell to see; it
-// does nothing if none came. A signal that is ignored (nohup) stays so.
+// does nothing if none came. A signal that is ignored (nohup) stays so. One
+// that comes while an answered dialog is still moving out (#93) only ends that:
+// the caller gets the answer.
 func endOnSignal(sh *ui.Shell, app *gtk.Application) func() {
 	sig := make(chan os.Signal, 1)
 	for _, s := range []os.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
@@ -163,16 +165,18 @@ func endOnSignal(sh *ui.Shell, app *gtk.Application) func() {
 		}
 	}
 	var got atomic.Value
+	var answered atomic.Bool
 	go func() {
 		s := <-sig
 		got.Store(s)
 		onMain(func() {
+			answered.Store(sh.Sched.Cur == nil)
 			sh.Sched.DismissAll()
 			app.Quit()
 		})
 	}()
 	return func() {
-		if s, ok := got.Load().(syscall.Signal); ok {
+		if s, ok := got.Load().(syscall.Signal); ok && !answered.Load() {
 			signal.Reset(s)
 			syscall.Kill(os.Getpid(), s)
 			time.Sleep(time.Second) // it ends us here

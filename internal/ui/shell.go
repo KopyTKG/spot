@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/diamondburned/gotk4-layer-shell/pkg/gtk4layershell"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
@@ -21,8 +22,15 @@ import (
 //
 // All methods run on the GTK main thread.
 type Shell struct {
-	animation *config.Animation // daemon.toml
-	motion    *gtk.CSSProvider  // of the dialog shown
+	animation *config.Animation     // daemon.toml
+	entering  *gtk.CSSProvider      // the classes of what comes in
+	leaving   *gtk.CSSProvider      // and of what goes out
+	moves     config.Moves          // of the dialog shown
+	stage     *gtk.Overlay          // holds an animated dialog, and what leaves over it
+	holder    *gtk.Overlay          // in the stage, holds the dialog alone
+	paint     *gtk.WidgetPaintable  // draws the holder, for a dialog to leave with
+	going     coreglib.SourceHandle // what waits for a dialog to have left
+	gone      time.Time             // when the one leaving has
 	app       *gtk.Application
 	win       *gtk.ApplicationWindow
 	fade      *fader
@@ -48,7 +56,14 @@ func NewShell(app *gtk.Application, oneshot bool, dc *config.DaemonConfig) *Shel
 	s.follow.byDefault = dc.Release
 	s.animation = dc.Animation
 	s.Sched = &scheduler.Scheduler{
-		P: s, T: glibTimers{}, Oneshot: oneshot, OnIdle: app.Quit,
+		P: s, T: glibTimers{}, Oneshot: oneshot,
+		OnIdle: func() {
+			if s.leave(enterBack) || time.Until(s.gone) > 0 {
+				s.after(app.Quit) // in place of what else waits for it
+				return
+			}
+			app.Quit()
+		},
 		Grace: dc.GraceMillis(), Chain: dc.ChainMillis(),
 	}
 	return s
@@ -170,7 +185,26 @@ func (s *Shell) setKeyboard(mode gtk4layershell.KeyboardMode) {
 // dialog, which then scrolls, and is moved by any spot that does nothing else.
 func (s *Shell) put(root *gtk.Box, cfg *config.Config) {
 	if !s.window {
-		s.win.SetChild(root)
+		if s.stage != nil {
+			s.holder.SetChild(nil) // root may be the one in it, coming back
+		}
+		// A dialog that does not move still shows under one that is leaving.
+		still := cfg.Moves == (config.Moves{}) && (s.stage == nil || time.Until(s.gone) <= 0)
+		if still || s.widget != nil {
+			s.win.SetChild(root)
+			return
+		}
+		if s.stage == nil {
+			s.stage, s.holder = gtk.NewOverlay(), gtk.NewOverlay()
+			s.stage.SetChild(s.holder)
+			s.paint = gtk.NewWidgetPaintable(s.holder)
+		}
+		if root.Parent() != nil && s.win.Child() != nil {
+			s.win.SetChild(nil) // shown without an animation before
+		}
+		s.holder.SetChild(root)
+		s.stage.SetVisible(true)
+		s.win.SetChild(s.stage)
 		return
 	}
 	if old := root.Parent(); old != nil { // back from a dialog it opened
@@ -246,7 +280,7 @@ func (s *Shell) live() *dialog {
 
 func (s *Shell) Present(j *scheduler.Job) {
 	j.Cfg.Window = s.window // what it is shown in, whatever was asked for
-	j.Cfg.Animation = j.Cfg.Animation.Over(s.animation)
+	j.Cfg.Moves = j.Cfg.Animation.Resolve(s.animation)
 	var d *dialog
 	if j.Cfg.IsMenu() {
 		d = newMenu(j.Cfg, j.Config, j.Page, j.Env, j.Dir, j.Back, j.Mods)
@@ -294,6 +328,7 @@ func (s *Shell) Present(j *scheduler.Job) {
 		s.Sched.Ready()
 	}
 	d.path = j.Config
+	d.depart = s.depart
 	j.View = d
 	s.show(j)
 	if !s.mapped {
@@ -407,6 +442,9 @@ func (s *Shell) Retire(j *scheduler.Job) {
 }
 
 func (s *Shell) Conceal() {
+	if s.leave(enterBack) {
+		return
+	}
 	if c := s.win.Child(); c != nil {
 		gtk.BaseWidget(c).SetVisible(false)
 	}
@@ -417,8 +455,22 @@ func (s *Shell) Unmap() {
 		return
 	}
 	s.unwatchPointer()
+	if s.going != 0 {
+		return // already leaving
+	}
+	if s.leave(enterBack) || time.Until(s.gone) > 0 {
+		s.after(s.unmap)
+		return
+	}
+	s.unmap()
+}
+
+func (s *Shell) unmap() {
 	s.win.SetVisible(false)
 	s.win.SetChild(nil)
+	if s.holder != nil {
+		s.holder.SetChild(nil)
+	}
 	s.mapped = false
 	s.replaceShown(nil)
 }
@@ -436,6 +488,15 @@ func (s *Shell) replaceShown(d *dialog) {
 // show puts j's dialog into the window and applies the look it asks for.
 func (s *Shell) show(j *scheduler.Job) {
 	cfg, d := j.Cfg, view(j)
+	// What is there leaves first, while it is as it was.
+	s.stay()
+	way := enterForward
+	if d.seen {
+		way = enterBack
+	}
+	if s.shown != d {
+		s.leave(way) // as it goes out, not as what comes does
+	}
 	if cfg.Title != "" {
 		s.win.SetTitle(cfg.Title)
 	} else {
@@ -472,15 +533,12 @@ func (s *Shell) show(j *scheduler.Job) {
 		s.fade.wake() // the pointer is not hidden over the desktop
 	}
 	s.put(d.root, cfg)
-	s.setAnimation(cfg.Animation)
-	// One dialog taking another's place moves in; the first one does not, the
-	// compositor shows the window.
-	if cfg.Animation != nil && s.shown != nil && s.shown != d {
-		way := enterForward
-		if d.seen {
-			way = enterBack
+	s.load(&s.entering, enterCSS(cfg.Moves.In))
+	s.moves = cfg.Moves
+	if s.shown != d {
+		if cfg.Moves.In.On() {
+			enter(d.root, way)
 		}
-		enter(d.root, way)
 	}
 	d.seen = true
 	s.win.SetFocusVisible(true) // a dialog is usually opened from the keyboard

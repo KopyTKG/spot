@@ -215,7 +215,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			if apps.Cfg.SelectedIconPx() != apps.Cfg.IconPx() {
 				growing := false
 				d.hook(li, li.NotifyProperty("selected", func() {
-					grow(img, b.cfg.Animation, apps.Cfg.SelectedIconPx()-apps.Cfg.IconPx(), &growing, func() int {
+					grow(img, b.cfg.Moves.In, apps.Cfg.SelectedIconPx()-apps.Cfg.IconPx(), &growing, func() int {
 						if li.Selected() {
 							return apps.Cfg.SelectedIconPx()
 						}

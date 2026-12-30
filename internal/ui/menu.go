@@ -670,7 +670,19 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	}
 	var armRefresh func()   // the page shown's refresh timer, set below
 	depth := len(m.history) // of the page shown, to tell going back from going on
+	var paint *gtk.WidgetPaintable
+	if cfg.Moves.Out.On() {
+		paint = gtk.NewWidgetPaintable(row) // the page to leave with
+	}
 	enterPage := func(page, picked, pickedName string, sel int) {
+		way := enterForward
+		if len(m.history) < depth {
+			way = enterBack
+		}
+		depth = len(m.history)
+		if paint != nil && d.depart != nil {
+			d.depart(paint, row, way)
+		}
 		if cfg.Pages[m.page].Live {
 			delete(m.sources, m.live) // asked again on coming back
 		}
@@ -689,14 +701,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		want(sel)
 		show(sel)
 		armRefresh()
-		if cfg.Animation != nil {
-			way := enterForward
-			if len(m.history) < depth {
-				way = enterBack
-			}
+		if cfg.Moves.In.On() {
 			enter(row, way)
 		}
-		depth = len(m.history)
 	}
 	goBack := func() {
 		if d.done {

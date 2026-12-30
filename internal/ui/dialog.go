@@ -49,9 +49,11 @@ type dialog struct {
 	// open shows another config in this window; failed is told why it did not
 	// happen. nil outside a shell.
 	open    func(name string, failed func(error))
-	path    string       // the config file, "" when there is none
-	resumed func()       // back on screen after one it opened: states may have changed
-	seen    bool         // it has been in the window: coming back, it moves the other way
+	path    string // the config file, "" when there is none
+	resumed func() // back on screen after one it opened: states may have changed
+	seen    bool   // it has been in the window: coming back, it moves the other way
+	// depart lets a picture of a part of it move out (#93): set by the shell.
+	depart  func(paint *gtk.WidgetPaintable, w gtk.Widgetter, way string)
 	running func()       // a command or mod call of its submit starts: set by the shell
 	idle    func()       // a command or mod call it ran is over and it stays: set by the shell
 	cancel  func()       // Esc, click outside, client gone
@@ -92,6 +94,7 @@ func (d *dialog) release() {
 	}
 	d.hooks, d.onKey, d.cancel = nil, nil, nil
 	d.firstFocus, d.saved = nil, nil
+	d.depart = nil
 }
 
 // focusFirst puts the keyboard on the first input.
