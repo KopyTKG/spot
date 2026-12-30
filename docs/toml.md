@@ -198,7 +198,10 @@ where the pointer is; elsewhere the key does nothing.
 - `widgets = ["clock", "temps"]` in [daemon.toml](daemon.md) puts them up when the daemon starts.
 - Commands, stylesheets and backends are checked against a [setup's approval](#setups-approving-what-your-configs-run) as a dialog's are.
 
-It reads on its `refresh` also while covered or with the screen off. For pushed values give it a
+While it cannot be seen it reads nothing on its `refresh`, and reads once as soon as it is seen again. On
+Hyprland that means a fullscreen window on its monitor, or the screen being off: windows that only lie over it do not
+count, as it may show through them. Other compositors decide this themselves. A clock and a watched file cost no
+command and go on. For pushed values give it a
 [`[backend]`](#backend) or a mod. Example: [widget.toml](../examples/components/widget.toml).
 
 ## `[opacity]`
