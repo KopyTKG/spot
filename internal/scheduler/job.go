@@ -25,30 +25,36 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/shell"
 )
 
-// BuildJob reads the config named by req and prepares it for display. It
-// touches no GTK, so it may run on any goroutine.
-func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
+// Check reads and checks the config of req as BuildJob does, and runs nothing
+// of it: whether it would open now.
+func Check(req protocol.Request) (*config.Config, error) {
+	cfg, _, _, err := load(req)
+	return cfg, err
+}
+
+// load is the config of req and its stylesheet, with the path of that, checked.
+func load(req protocol.Request) (*config.Config, string, string, error) {
 	data, err := config.ReadFile(req.Config)
 	if err != nil {
-		return nil, err
+		return nil, "", "", err
 	}
 	cfg, err := config.ParseConfigAt(req.Config, data, protocol.EnvLookup(req.Env))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", req.Config, err)
+		return nil, "", "", fmt.Errorf("%s: %w", req.Config, err)
 	}
 
 	if cfg.Backend != nil && !req.Own {
-		return nil, fmt.Errorf("%s has a backend: %w", req.Config, ErrOwnProcess)
+		return nil, "", "", fmt.Errorf("%s has a backend: %w", req.Config, ErrOwnProcess)
 	}
 	if cfg.Widget() && !req.Own {
-		return nil, fmt.Errorf("%s is a widget: %w", req.Config, ErrOwnProcess)
+		return nil, "", "", fmt.Errorf("%s is a widget: %w", req.Config, ErrOwnProcess)
 	}
 	if req.Window {
 		if cfg.Widget() {
-			return nil, fmt.Errorf("%s: a widget is no window", req.Config)
+			return nil, "", "", fmt.Errorf("%s: a widget is no window", req.Config)
 		}
 		if cfg.HasPassword() {
-			return nil, config.ErrPasswordWindow
+			return nil, "", "", config.ErrPasswordWindow
 		}
 		cfg.Window = true
 	}
@@ -82,7 +88,7 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	// Nothing of a setup opens, and nothing it names runs, unless it is as
 	// approved (#56). Before any command of it runs.
 	if cfg.Check, err = checkSetup(req.Config, data, cfg, map[string]string{css: style, base: baseStyle}); err != nil {
-		return nil, fmt.Errorf("%s did not open: %w", req.Config, err)
+		return nil, "", "", fmt.Errorf("%s did not open: %w", req.Config, err)
 	}
 
 	if baseStyle != "" {
@@ -94,9 +100,20 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 	if cfg.UsesMods() {
 		for _, f := range append([]string{req.Config}, cfg.Files...) {
 			if err := approval.Trusted(f); err != nil {
-				return nil, fmt.Errorf("a dialog that uses mods: %w", err)
+				return nil, "", "", fmt.Errorf("a dialog that uses mods: %w", err)
 			}
 		}
+	}
+
+	return cfg, css, style, nil
+}
+
+// BuildJob reads the config named by req and prepares it for display. It
+// touches no GTK, so it may run on any goroutine.
+func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
+	cfg, css, style, err := load(req)
+	if err != nil {
+		return nil, err
 	}
 
 	// Every command of the config can find what lies beside it.

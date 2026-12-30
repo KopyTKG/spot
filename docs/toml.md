@@ -200,6 +200,40 @@ where the pointer is; elsewhere the key does nothing.
 - Its layer namespace is `spot-widget-<config name>`, for the compositor's layer rules.
 - `spot.css` beside your configs, if there is one, is loaded first; the widget's `style` only says what differs.
 - `widgets = ["clock", "temps"]` in [daemon.toml](daemon.md) puts them up when the daemon starts.
+- It **follows its files**: when the config, a file it includes, its stylesheet or `spot.css` changes, it loads them
+  again by itself. A change that would not open (it does not parse, is not a widget any more, or a
+  [setup](#setups-approving-what-your-configs-run) has not approved it) leaves what is up as it is, says so in the log,
+  and is loaded once it would open, for example after `spot configs allow`. A widget with rows from stdin does not
+  reload.
+- Commands, stylesheets and backends are checked against a [setup's approval](#setups-approving-what-your-configs-run) as a dialog's are.
+
+#### Windows: under, above or beside
+
+| `placement` | The widget | `layer` |
+|---|---|---|
+| `"under"` | is below windows | `bottom` (default) or `background` |
+| `"above"` | stays over windows | `top` (default, fullscreen windows still cover it) or `overlay` |
+| `"reserve"` | has a strip of the monitor that windows are laid out around | `bottom` (default), or any |
+
+```toml
+placement = "reserve"
+anchor = "top right"   # the strip is on the right
+order = 1              # its place in the strip, lower first
+```
+
+Widgets with `placement = "reserve"` on the same monitor and edge **share one strip** and stack in it by `order`, then by
+file name. The strip is as wide as the widest of them, margins counted, so they need no hand-counted margins. A side
+in `anchor` makes it a column; else `top` or `bottom` makes it a row. `anchor = "bottom right"` stacks from the bottom.
+The strip takes the whole edge, and is given back when its last widget is hidden or turned off.
+
+#### Workspaces
+
+`workspace = 6`, `workspace = "web"` or `workspace = [6, "web"]` shows the widget only while its monitor shows one of
+those workspaces; without `monitor` it follows them to whichever monitor does. Turning it on and off works as ever,
+also while it is hidden. With `placement = "reserve"`, windows are laid out again as it comes and goes. This needs
+Hyprland or Sway; elsewhere the widget shows on all workspaces and the log says so.
+
+#### While unseen
 
 While it cannot be seen it reads nothing on its `refresh`, and reads once as soon as it is seen again. On Hyprland
 that means: off its workspaces, the screen off, a fullscreen window on its monitor, or, for one under the windows,

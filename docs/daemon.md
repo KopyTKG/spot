@@ -145,7 +145,7 @@ chain  = 1500
 | `log` | `$XDG_STATE_HOME/spot/daemon.log` | Output of a daemon a client starts on demand. Emptied at a start when it has grown past 1 MiB. A daemon run by systemd logs to the journal and does not use it. |
 | `grace` | `120` | Milliseconds the window stays mapped, empty, after a dialog closes, waiting for the next one. `0` releases it at once. |
 | `keyboard_release` | `false` | `keyboard_release` of dialogs that say nothing of it ([toml.md](toml.md#letting-the-keyboard-go)). |
-| `widgets` | | [Desktop widgets](toml.md#desktop-widgets) to put up when the daemon starts: config paths or names. Those already up stay. Run the daemon from your session's start to have them at login. |
+| `widgets` | | [Desktop widgets](toml.md#desktop-widgets) to put up when the daemon starts: config paths or names. Those already up stay. A change of the list applies while the daemon runs: an added widget is put up, a removed one taken down. Run the daemon from your session's start to have them at login. |
 | `layer` | `top` | The layer-shell layer of dialogs that name none: `top`, under fullscreen windows, or `overlay`, above them. A dialog's own `layer` wins. |
 | `[animation]` | | The [animation](toml.md#animation) of dialogs that say nothing of it: a table, so write it after the other keys. |
 | `chain` | `1500` | Milliseconds an answered `--chain` dialog (or one left with Back) stays on screen while the next dialog starts. |
