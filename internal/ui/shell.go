@@ -27,6 +27,8 @@ type Shell struct {
 	leaving   *gtk.CSSProvider      // and of what goes out
 	moves     config.Moves          // of the dialog shown
 	stage     *gtk.Overlay          // holds an animated dialog, and what leaves over it
+	holder    *gtk.Overlay          // in the stage, holds the dialog alone
+	paint     *gtk.WidgetPaintable  // draws the holder, for a dialog to leave with
 	going     coreglib.SourceHandle // what waits for a dialog to have left
 	gone      time.Time             // when the one leaving has
 	app       *gtk.Application
@@ -56,13 +58,11 @@ func NewShell(app *gtk.Application, oneshot bool, dc *config.DaemonConfig) *Shel
 	s.Sched = &scheduler.Scheduler{
 		P: s, T: glibTimers{}, Oneshot: oneshot,
 		OnIdle: func() {
-			if s.leave(enterBack) || time.Until(s.gone) > 0 && s.going == 0 {
-				s.after(app.Quit)
+			if s.leave(enterBack) || time.Until(s.gone) > 0 {
+				s.after(app.Quit) // in place of what else waits for it
 				return
 			}
-			if s.going == 0 {
-				app.Quit()
-			}
+			app.Quit()
 		},
 		Grace: dc.GraceMillis(), Chain: dc.ChainMillis(),
 	}
@@ -186,19 +186,23 @@ func (s *Shell) setKeyboard(mode gtk4layershell.KeyboardMode) {
 func (s *Shell) put(root *gtk.Box, cfg *config.Config) {
 	if !s.window {
 		if s.stage != nil {
-			s.stage.SetChild(nil) // root may be the one in it, coming back
+			s.holder.SetChild(nil) // root may be the one in it, coming back
 		}
-		if cfg.Moves == (config.Moves{}) || s.widget != nil {
+		// A dialog that does not move still shows under one that is leaving.
+		still := cfg.Moves == (config.Moves{}) && (s.stage == nil || time.Until(s.gone) <= 0)
+		if still || s.widget != nil {
 			s.win.SetChild(root)
 			return
 		}
 		if s.stage == nil {
-			s.stage = gtk.NewOverlay()
+			s.stage, s.holder = gtk.NewOverlay(), gtk.NewOverlay()
+			s.stage.SetChild(s.holder)
+			s.paint = gtk.NewWidgetPaintable(s.holder)
 		}
 		if root.Parent() != nil && s.win.Child() != nil {
 			s.win.SetChild(nil) // shown without an animation before
 		}
-		s.stage.SetChild(root)
+		s.holder.SetChild(root)
 		s.stage.SetVisible(true)
 		s.win.SetChild(s.stage)
 		return
@@ -464,8 +468,8 @@ func (s *Shell) Unmap() {
 func (s *Shell) unmap() {
 	s.win.SetVisible(false)
 	s.win.SetChild(nil)
-	if s.stage != nil {
-		s.stage.SetChild(nil)
+	if s.holder != nil {
+		s.holder.SetChild(nil)
 	}
 	s.mapped = false
 	s.replaceShown(nil)
@@ -532,9 +536,6 @@ func (s *Shell) show(j *scheduler.Job) {
 	s.load(&s.entering, enterCSS(cfg.Moves.In))
 	s.moves = cfg.Moves
 	if s.shown != d {
-		if cfg.Moves.Out.On() && s.widget == nil && !s.window {
-			d.paint = gtk.NewWidgetPaintable(d.root) // to leave with
-		}
 		if cfg.Moves.In.On() {
 			enter(d.root, way)
 		}

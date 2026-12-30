@@ -12,6 +12,7 @@ import (
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/graphene"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"gitlab.com/KopyTKG/spot/internal/config"
@@ -99,6 +100,10 @@ func enter(w gtk.Widgetter, way string) {
 	widget.AddCSSClass("spot-enter-" + way + "-" + turn)
 }
 
+// outside is how far past a card its picture reaches, for a shadow or a glow
+// its stylesheet gives it.
+const outside = 128
+
 // depart lets a picture of w move out over the stage, where paint has been
 // drawing w. Call it before w changes or goes.
 func depart(stage *gtk.Overlay, paint *gtk.WidgetPaintable, w gtk.Widgetter, way string, ms int) {
@@ -109,13 +114,47 @@ func depart(stage *gtk.Overlay, paint *gtk.WidgetPaintable, w gtk.Widgetter, way
 	if !ok || bounds.Width() <= 0 || bounds.Height() <= 0 {
 		return
 	}
-	picture := gtk.NewPictureForPaintable(paint.CurrentImage())
+	drift(stage, paint.CurrentImage(), float32(bounds.X()), float32(bounds.Y()), bounds.Width(), bounds.Height(), way, ms)
+}
+
+// departCard is depart for a whole dialog, with what its stylesheet draws
+// around it: paint draws all that holds the card, and the card is cut out of
+// that with room to spare.
+func departCard(stage, holder *gtk.Overlay, paint *gtk.WidgetPaintable, card gtk.Widgetter, way string, ms int) {
+	if stage == nil || holder == nil || paint == nil || !gtk.BaseWidget(card).Mapped() {
+		return
+	}
+	bounds, ok := gtk.BaseWidget(card).ComputeBounds(holder)
+	if !ok || bounds.Width() <= 0 || bounds.Height() <= 0 {
+		return
+	}
+	all := paint.CurrentImage()
+	width, height := all.IntrinsicWidth(), all.IntrinsicHeight()
+	// As much on one side as on the other, so that it turns and grows around
+	// the card's middle.
+	x, y := int(bounds.X()), int(bounds.Y())
+	right, below := width-x-int(bounds.Width()), height-y-int(bounds.Height())
+	dx, dy := max(0, min(outside, x, right)), max(0, min(outside, y, below))
+	x, y = x-dx, y-dy
+	w, h := int(bounds.Width())+2*dx, int(bounds.Height())+2*dy
+	snapshot := gtk.NewSnapshot()
+	snapshot.PushClip(bounds.Init(0, 0, float32(w), float32(h))) // read above, ours to reuse
+	snapshot.Translate(graphene.NewPointAlloc().Init(float32(-x), float32(-y)))
+	all.Snapshot(snapshot, float64(width), float64(height))
+	snapshot.Pop()
+	cut := snapshot.ToPaintable(graphene.NewSizeAlloc().Init(float32(w), float32(h)))
+	drift(stage, cut, float32(x), float32(y), float32(w), float32(h), way, ms)
+}
+
+// drift puts a picture where it was taken and lets it go out.
+func drift(stage *gtk.Overlay, image gdk.Paintabler, x, y, w, h float32, way string, ms int) {
+	picture := gtk.NewPictureForPaintable(image)
 	picture.SetCanTarget(false)
 	picture.SetHAlign(gtk.AlignStart)
 	picture.SetVAlign(gtk.AlignStart)
-	picture.SetMarginStart(int(bounds.X()))
-	picture.SetMarginTop(int(bounds.Y()))
-	picture.SetSizeRequest(int(bounds.Width()), int(bounds.Height()))
+	picture.SetMarginStart(max(0, int(x)))
+	picture.SetMarginTop(max(0, int(y)))
+	picture.SetSizeRequest(int(w), int(h))
 	picture.AddCSSClass("spot-leave-" + way)
 	stage.AddOverlay(picture)
 	coreglib.TimeoutAdd(uint(ms), func() bool {
@@ -145,7 +184,8 @@ func (s *Shell) leave(way string) bool {
 	if !s.moving() || s.shown.root == nil || !s.shown.root.Visible() {
 		return false
 	}
-	s.depart(s.shown.paint, s.shown.root, way)
+	s.load(&s.leaving, leaveCSS(s.moves.Out))
+	departCard(s.stage, s.holder, s.paint, s.shown.root, way, s.moves.Out.MS)
 	s.gone = time.Now().Add(time.Duration(s.moves.Out.MS) * time.Millisecond)
 	s.shown.root.SetVisible(false)
 	return true
