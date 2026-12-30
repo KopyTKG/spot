@@ -107,7 +107,7 @@ func TestDaemonLayer(t *testing.T) {
 			t.Errorf("%+v", c)
 		}
 	}
-	for in, ok := range map[string]bool{"layer = 'overlay'": true, "layer = 'top'": true, "layer = 'background'": false} {
+	for in, ok := range map[string]bool{"layer = 'overlay'": true, "layer = 'top'": true, "layer = 'background'": true, "layer = 'middle'": false} {
 		if _, err := ParseConfig([]byte(in+"\n[[items]]\ntype='field'\nid='a'\n"), func(string) (string, bool) { return "", false }); (err == nil) != ok {
 			t.Errorf("%q: %v", in, err)
 		}

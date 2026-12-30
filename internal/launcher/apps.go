@@ -748,12 +748,20 @@ type Results struct {
 	byLine  map[string]*AppEntry
 	Home    string
 	nowFunc func() time.Time
+
+	hidden   string          // the list of removed applications; "" when this list takes no notice of it
+	off      map[string]bool // what it says
+	managing bool            // every application, each to be switched (Manage)
 }
 
 func NewResults(c *config.AppsConfig, sources []config.SourceConfig, env func(string) string, home string) *Results {
 	r := &Results{Cfg: c, Home: home, apps: loadApps(c, env, home), byLine: map[string]*AppEntry{}, nowFunc: time.Now}
 	r.Paths = appPaths(c, env, home)
 	r.sources = sources
+	if c.Hides() {
+		r.hidden = HiddenPath(env, home)
+		r.off = readHidden(r.hidden)
+	}
 	if c.UsesFrecency() {
 		r.frec = openFrecency(frecencyPath(env, home))
 	}
@@ -770,7 +778,14 @@ func (r *Results) lines(query string) []string {
 	if r.Cfg != nil {
 		max = r.Cfg.MaxResults
 	}
-	ranked := rankApps(r.apps, query, r.frec, r.nowFunc(), max)
+	apps, frec := r.apps, r.frec
+	switch {
+	case r.managing: // all of them, by name, so that a row stays where it is
+		max, frec = 0, nil
+	case len(r.off) > 0:
+		apps = slices.DeleteFunc(slices.Clone(apps), func(e *AppEntry) bool { return r.off[e.ID] })
+	}
+	ranked := rankApps(apps, query, frec, r.nowFunc(), max)
 	r.byLine = make(map[string]*AppEntry, len(ranked))
 	out := make([]string, 0, len(ranked))
 	// With a target and nothing typed, the list is in groups. A search is one

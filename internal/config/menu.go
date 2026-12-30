@@ -132,6 +132,7 @@ type Entry struct {
 	Heading  string // the title of a section; the entry is nothing else
 	Keywords string // words a search finds the entry by, not shown
 	Confirm  string // a question asked before exec, terminal or open
+	ShowIf   string `toml:"show_if" spot:"command"` // the entry is there only when this exits 0 (#88)
 
 	// What it is set to now, shown after the label: a command's last line, or
 	// a mod's or a backend's value.
@@ -335,7 +336,7 @@ func (c *Config) checkMenu() error {
 			where := fmt.Sprintf("page %q, entry %d", name, i+1)
 			if e.Heading != "" {
 				switch {
-				case !reflect.DeepEqual(e, Entry{Heading: e.Heading}):
+				case !reflect.DeepEqual(e, Entry{Heading: e.Heading, ShowIf: e.ShowIf}):
 					return fmt.Errorf("%s: a heading takes no other keys", where)
 				case strings.ContainsAny(e.Heading, "\n\r"):
 					return fmt.Errorf("%s: a heading is one line", where)

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -18,6 +20,14 @@ const (
 	vCenter vAlign = iota
 	vStart
 	vEnd
+)
+
+// The alignments ParseAnchor gives, for who places a surface by its edges.
+const (
+	HAlignStart = hStart
+	HAlignEnd   = hEnd
+	AlignStart  = vStart
+	AlignEnd    = vEnd
 )
 
 // ParseAnchor reads "top right" style anchors; unknown words are ignored.
@@ -77,6 +87,42 @@ func PlacementMargins(h hAlign, v vAlign, top, bottom, left, right, ox, oy int) 
 // top, under fullscreen windows, or overlay, above them. "" is the default.
 func ValidLayer(layer string) bool {
 	return layer == "" || layer == "top" || layer == "overlay"
+}
+
+// Widget reports whether the config is a desktop widget: under the windows, in
+// a process of its own, and there until it is turned off (#91).
+func (c *Config) Widget() bool { return c.Layer == "bottom" || c.Layer == "background" }
+
+func (c *Config) checkWidget() error {
+	if !c.Widget() {
+		if !ValidLayer(c.Layer) {
+			return fmt.Errorf("layer: unknown layer %q (want \"top\", \"overlay\", \"bottom\" or \"background\")", c.Layer)
+		}
+		if c.Monitor != "" {
+			return errors.New("monitor only applies to a widget (layer = \"bottom\" or \"background\")")
+		}
+		return nil
+	}
+	switch {
+	case c.Window:
+		return errors.New("a widget (layer = \"" + c.Layer + "\") is no window")
+	case c.HasPassword():
+		return errors.New("a widget cannot ask for a password")
+	case c.IsMenu():
+		return errors.New("a menu cannot be a widget")
+	case c.Keyboard != "" && ParseKeyboard(c.Keyboard) == "exclusive":
+		return errors.New("a widget does not take the keyboard: keyboard = \"none\" (default) or \"on-demand\"")
+	case c.Submit.Stdout != "" || c.Submit.Format != "":
+		return errors.New("a widget has no caller to print to: no submit.stdout or submit.format (use submit.exec)")
+	}
+	for _, it := range c.Items {
+		for _, t := range it.Tiles {
+			if t.Dialog != "" {
+				return fmt.Errorf("item %q: a widget's tile opens no dialog (dialog)", it.ID)
+			}
+		}
+	}
+	return nil
 }
 
 // ParseKeyboard normalises the layer-shell keyboard mode.

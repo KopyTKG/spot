@@ -1,0 +1,24 @@
+# A desktop widget: under the windows, up until turned off (docs/toml.md#desktop-widgets).
+#
+#   spot examples/components/widget.toml     # up
+#   spot examples/components/widget.toml     # off again
+
+layer         = "bottom"
+anchor        = "top right"
+margin_top    = 24
+margin_right  = 24
+width         = 260
+
+[[items]]
+type = "clock"                  # built in: no process is started for it
+
+[[items]]
+type   = "clock"
+format = "%A %e %B"
+
+[[items]]
+type    = "graph"
+label   = "Load"
+state   = "cut -d' ' -f1 /proc/loadavg"
+max     = 8
+refresh = 2000

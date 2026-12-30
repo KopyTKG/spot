@@ -26,9 +26,11 @@ type Shell struct {
 	fade   *fader
 	Sched  *scheduler.Scheduler
 	mapped bool
-	layer  string // of dialogs that name none (daemon.toml)
-	window bool   // a normal window, not an overlay: without layer shell (AsWindow)
-	raised bool   // a dialog of its own process: always overlay, above the daemon's
+	layer  string   // of dialogs that name none (daemon.toml)
+	window bool     // a normal window, not an overlay: without layer shell (AsWindow)
+	widget *Widget  // a desktop widget, not a dialog (AsWidget)
+	follow follower // keyboard_release: whose keyboard it is (release.go)
+	raised bool     // a dialog of its own process: always overlay, above the daemon's
 	// held: a password prompt is up, so the window is off the screen and away
 	// from the keyboard until it is gone (see prompt.go).
 	held     bool
@@ -41,6 +43,7 @@ type Shell struct {
 
 func NewShell(app *gtk.Application, oneshot bool, dc *config.DaemonConfig) *Shell {
 	s := &Shell{app: app, layer: dc.Layer}
+	s.follow.byDefault = dc.Release
 	s.Sched = &scheduler.Scheduler{
 		P: s, T: glibTimers{}, Oneshot: oneshot, OnIdle: app.Quit,
 		Grace: dc.GraceMillis(), Chain: dc.ChainMillis(),
@@ -75,6 +78,10 @@ func (s *Shell) Init() {
 	if s.window {
 		win.AddCSSClass("spot-windowed")
 		win.SetDecorated(false) // the dialog has its title; it is dragged by any free spot
+	} else if s.widget != nil {
+		win.AddCSSClass("spot-widget")
+		s.desktop()
+		s.followMonitors()
 	} else {
 		s.overlay()
 	}
@@ -101,6 +108,10 @@ func (s *Shell) Init() {
 	// The compositor can close a layer surface (output unplugged). Treat it as
 	// Esc rather than letting GTK destroy the window the daemon reuses.
 	win.ConnectCloseRequest(func() bool {
+		if s.widget != nil { // its monitor went: it waits for it
+			win.SetVisible(false)
+			return true
+		}
 		if d := s.live(); d != nil {
 			d.cancel()
 		}
@@ -203,6 +214,12 @@ func (s *Shell) Raise(prompt *Prompt) {
 // (#75).
 func (s *Shell) layerOf(j *scheduler.Job) gtk4layershell.Layer {
 	layer := j.Layer()
+	switch layer {
+	case "bottom":
+		return gtk4layershell.LayerShellLayerBottom
+	case "background":
+		return gtk4layershell.LayerShellLayerBackground
+	}
 	if layer == "" {
 		layer = s.layer
 	}
@@ -277,7 +294,7 @@ func (s *Shell) Present(j *scheduler.Job) {
 	s.show(j)
 	if !s.mapped {
 		s.mapped = true
-		if !s.held {
+		if !s.held && (s.widget == nil || s.shownOnItsMonitor()) {
 			s.win.Present()
 		}
 	}
@@ -351,7 +368,10 @@ func (s *Shell) Resume(j *scheduler.Job) {
 	if f := view(j).resumed; f != nil {
 		f()
 	}
-	if f, ok := view(j).saved.(interface{ GrabFocus() bool }); ok {
+	switch f := view(j).saved.(type) {
+	case interface{ GrabFocusWithoutSelecting() bool }: // what is typed next is added
+		coreglib.IdleAdd(func() { f.GrabFocusWithoutSelecting() })
+	case interface{ GrabFocus() bool }:
 		coreglib.IdleAdd(func() { f.GrabFocus() })
 	}
 }
@@ -392,6 +412,7 @@ func (s *Shell) Unmap() {
 	if !s.mapped {
 		return
 	}
+	s.unwatchPointer()
 	s.win.SetVisible(false)
 	s.win.SetChild(nil)
 	s.mapped = false
@@ -429,16 +450,23 @@ func (s *Shell) show(j *scheduler.Job) {
 		gtk4layershell.SetLayer(&s.win.Window, layer)
 	}
 	s.setStyle(j.Style)
+	s.watchPointer(j)
 	op := cfg.Opacity
+	if op == nil || s.widget != nil { // a widget does not fade
+		op = nil
+	}
 	if op == nil {
 		op = &config.Opacity{}
-		if s.window { // it is looked at while another has the pointer
+		if s.window || s.widget != nil { // it is looked at while another has the pointer
 			full := 100.0
 			op.Outside = &full
 		}
 	}
 	s.fade.reset(op, d.root)
 	d.root.SetVisible(true)
+	if s.widget != nil {
+		s.fade.wake() // the pointer is not hidden over the desktop
+	}
 	s.put(d.root, cfg)
 	s.win.SetFocusVisible(true) // a dialog is usually opened from the keyboard
 	s.replaceShown(d)
@@ -474,6 +502,9 @@ func (s *Shell) answer(d *dialog, r result) protocol.Response {
 }
 
 func (s *Shell) applyKeyboard(mode string) {
+	if s.widget != nil && mode == "" { // it takes the keyboard only if asked to
+		mode = "none"
+	}
 	switch config.ParseKeyboard(mode) {
 	case "none":
 		s.setKeyboard(gtk4layershell.LayerShellKeyboardModeNone)

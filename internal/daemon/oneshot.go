@@ -2,7 +2,9 @@ package daemon
 
 import (
 	"fmt"
+	"log"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -81,6 +83,55 @@ func RunOneshot(req protocol.Request) protocol.Response {
 				return protocol.Response{Code: protocol.ExitCancelled}
 			}
 		}
+	}
+	if j.Cfg.Widget() {
+		if ofMonitor == "" {
+			stop, only := onWindowAsked(req.Config, func() {
+				// Asked for again: off, whatever it is doing.
+				onMain(func() { sh.Sched.DismissAll() })
+			})
+			defer stop()
+			if !only {
+				return protocol.Response{Code: protocol.ExitSubmitted}
+			}
+		}
+		monitor := j.Cfg.Monitor
+		if ofMonitor != "" {
+			monitor = ofMonitor
+		}
+		all := ofMonitor == "" && j.Cfg.Monitor == "all"
+		if all {
+			monitor = ""
+			if names := ui.Monitors(); len(names) > 0 {
+				monitor = names[0]
+			}
+		}
+		w := ui.Widget{Config: j.Cfg, Monitor: monitor, Name: base}
+		if all {
+			// A process for each other monitor, also for one plugged in later.
+			// Each ends with this one, also when this one is killed.
+			others := map[string]*exec.Cmd{}
+			w.Changed = func() {
+				for _, name := range ui.Monitors() {
+					if name == "" || name == monitor || others[name] != nil {
+						continue
+					}
+					c, err := spawnSelf(req.Config, widgetMonitor+"="+name, &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM})
+					if err != nil {
+						log.Printf("widget on %s: %v", name, err)
+						continue
+					}
+					others[name] = c
+				}
+			}
+			defer func() {
+				for _, c := range others {
+					c.Process.Signal(syscall.SIGTERM)
+					c.Wait()
+				}
+			}()
+		}
+		sh.AsWidget(w)
 	}
 	app.ConnectActivate(func() {
 		sh.Init()

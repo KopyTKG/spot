@@ -122,6 +122,10 @@
           "description": "Go to this page.",
           "type": "string"
         },
+        "show_if": {
+          "description": "A command: the entry is shown only when it exits 0.",
+          "type": "string"
+        },
         "state": {
           "description": "Switch: a command printing on or off.",
           "type": "string"

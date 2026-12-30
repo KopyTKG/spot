@@ -26,6 +26,8 @@ type target struct {
 	allowDash    bool
 	at           gtk.Widgetter // what the menu points at
 
+	remove func() // apps: take it out of the launcher
+
 	question string // set when the menu asks before doing yes
 	yes      func()
 }
@@ -174,6 +176,10 @@ func (a *actionMenu) pick(i int) {
 
 // do runs an action, asking first when it says so.
 func (a *actionMenu) do(act config.Action, t target) {
+	if act.Remove {
+		t.remove()
+		return
+	}
 	if act.Confirm != "" {
 		a.ask(act.Confirm, t.at, func() { a.run(act, t) })
 		return
@@ -207,6 +213,17 @@ func pressed(shortcut string, keyval uint, state gdk.ModifierType) bool {
 		keyval = gdk.KEY_Return
 	}
 	return state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == want && gdk.KeyvalToLower(keyval) == gdk.KeyvalToLower(gdk.KeyvalFromName(k.Name))
+}
+
+// editing reports whether the keyboard is inside a text, with something selected
+// or after the cursor for ctrl+Delete to delete: the key is the text's then.
+func editing(focus gtk.Widgetter) bool {
+	t, ok := focus.(*gtk.Text)
+	if !ok {
+		return false
+	}
+	_, _, selected := t.SelectionBounds()
+	return selected || t.Position() < len([]rune(t.Text()))
 }
 
 // key gets every key press first, and reports whether it was used.
@@ -243,7 +260,7 @@ func (a *actionMenu) key(keyval uint, state gdk.ModifierType, focus gtk.Widgette
 		return true
 	}
 	for _, act := range t.set {
-		if act.Key != "" && pressed(act.Key, keyval, state) {
+		if act.Key != "" && pressed(act.Key, keyval, state) && !(act.Remove && editing(focus)) {
 			a.do(act, t)
 			return true
 		}

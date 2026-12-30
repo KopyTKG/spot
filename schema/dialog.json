@@ -75,6 +75,10 @@
           "description": "Rank by how often and recently launched. Default true.",
           "type": "boolean"
         },
+        "hideable": {
+          "description": "Leave out applications removed from the launcher. Default true.",
+          "type": "boolean"
+        },
         "icon_size": {
           "description": "Icon size in pixels. Default 32.",
           "type": "integer"
@@ -266,6 +270,10 @@
           "description": "Go to this page.",
           "type": "string"
         },
+        "show_if": {
+          "description": "A command: the entry is shown only when it exits 0.",
+          "type": "string"
+        },
         "state": {
           "description": "Switch: a command printing on or off.",
           "type": "string"
@@ -442,6 +450,10 @@
           ],
           "type": "string"
         },
+        "manage": {
+          "description": "apps: every application with a switch, shown in the launcher or not.",
+          "type": "boolean"
+        },
         "match": {
           "description": "list: how searching matches. Default \"contains\" (\"smart\" for apps).",
           "enum": [
@@ -545,6 +557,10 @@
           "description": "list with multi or check: joins the chosen values. Default newline.",
           "type": "string"
         },
+        "show_if": {
+          "description": "A command: the item is shown only when it exits 0. Run when the dialog opens.",
+          "type": "string"
+        },
         "state": {
           "description": "A command printing the current value of a live control.",
           "type": "string"
@@ -593,6 +609,8 @@
             "graph",
             "image",
             "info",
+            "clock",
+            "file",
             "row",
             "column",
             "grid",
@@ -890,6 +908,10 @@
           "description": "A command that applies {value} when the tile is flipped.",
           "type": "string"
         },
+        "show_if": {
+          "description": "A command: the tile is shown only when it exits 0.",
+          "type": "string"
+        },
         "state": {
           "description": "A command printing on or off.",
           "type": "string"
@@ -973,11 +995,17 @@
       ],
       "type": "string"
     },
+    "keyboard_release": {
+      "description": "Hyprland: let the keyboard go while the pointer is on another monitor. Default: daemon.toml, else false.",
+      "type": "boolean"
+    },
     "layer": {
       "description": "The layer-shell layer: \"top\" (under fullscreen windows) or \"overlay\" (above them). Default: layer in daemon.toml, else \"top\".",
       "enum": [
         "top",
-        "overlay"
+        "overlay",
+        "bottom",
+        "background"
       ],
       "type": "string"
     },
@@ -1004,6 +1032,10 @@
         }
       ],
       "description": "Settings of a menu made of [page.*] tables."
+    },
+    "monitor": {
+      "description": "Widget: the monitor's name, such as \"DP-1\", or \"all\" for one on each.",
+      "type": "string"
     },
     "offset_x": {
       "description": "Pixels to shift the dialog from its anchor; positive is right.",

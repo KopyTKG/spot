@@ -1,0 +1,17 @@
+# The app center: which applications the launcher shows (docs/launcher.md#app-center).
+#
+#   spot examples/os/app-center.toml
+#
+# Enter or a click switches the application under the cursor. Nothing is
+# uninstalled; "Open with" and the default applications still offer all of them.
+
+title  = "App center"
+anchor = "center"
+width  = 640
+
+[[items]]
+type        = "apps"
+id          = "app"
+manage      = true
+placeholder = "Search applications…"
+height      = 420

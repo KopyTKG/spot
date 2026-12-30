@@ -31,21 +31,25 @@ type Config struct {
 	Style        string // path to CSS, relative to TOML file
 	Footer       string
 	Keyboard     string // exclusive (default) | on-demand | none
-	Toggle       bool   // a keybind dialog: asking for it again closes it, and repeats do not queue up
-	Replace      bool   // a keybind dialog: it takes the place of the dialog on screen instead of waiting (#74)
-	Window       bool   // a normal window, in a process of its own, instead of an overlay (#27)
-	Layer        string // "top" or "overlay" (above fullscreen windows); default [daemon] layer, else top
-	Items        []Item
-	Submit       Submit
-	Opacity      *Opacity
-	Back         *Back
-	Backend      *Backend            // [backend]
-	Menu         *MenuConfig         // [menu]
-	Pages        map[string]*Page    `toml:"page"` // [page.<name>]: the config is a menu
-	Include      []string            // files with more pages and actions
-	Actions      map[string][]Action // named sets, for actions = "name"
-	Files        []string            `toml:"-"` // the files that were included
-	Digests      map[string]string   `toml:"-"` // of each of them: the SHA-256 of what was parsed
+	// Let the keyboard go while the pointer is on another monitor (#90);
+	// default [daemon] keyboard_release, else false.
+	Release *bool  `toml:"keyboard_release"`
+	Toggle  bool   // a keybind dialog: asking for it again closes it, and repeats do not queue up
+	Replace bool   // a keybind dialog: it takes the place of the dialog on screen instead of waiting (#74)
+	Window  bool   // a normal window, in a process of its own, instead of an overlay (#27)
+	Layer   string // "top", "overlay" (above fullscreen windows), or "bottom" / "background" (a widget, #91); default [daemon] layer, else top
+	Monitor string // widget: the monitor's name ("DP-1"), or "all" for one on each
+	Items   []Item
+	Submit  Submit
+	Opacity *Opacity
+	Back    *Back
+	Backend *Backend            // [backend]
+	Menu    *MenuConfig         // [menu]
+	Pages   map[string]*Page    `toml:"page"` // [page.<name>]: the config is a menu
+	Include []string            // files with more pages and actions
+	Actions map[string][]Action // named sets, for actions = "name"
+	Files   []string            `toml:"-"` // the files that were included
+	Digests map[string]string   `toml:"-"` // of each of them: the SHA-256 of what was parsed
 	// What lets a command of it start (#56); nil checks nothing. shell.Check,
 	// written out: config is read by the root writer, which starts nothing
 	// and so must not link the package that does.
@@ -54,7 +58,9 @@ type Config struct {
 	} `toml:"-"`
 	// Set when its setup is in editing mode (#58): the line every dialog and
 	// menu of it shows. Never read from the file.
-	Editing string         `toml:"-"`
+	Editing string `toml:"-"`
+	// Ids of the items show_if left out: their values are empty.
+	Hidden  []string       `toml:"-"`
 	Apps    *AppsConfig    // [apps]: the application index and how apps are launched (type = "apps")
 	Sources []SourceConfig // [[sources]]: prefixes that hand the launcher's search to a command (see package launcher)
 
@@ -89,6 +95,7 @@ type Opacity struct {
 
 type Item struct {
 	Include      string // a file whose items stand here; the entry has no other key
+	ShowIf       string `toml:"show_if" spot:"command"` // the item is there only when this exits 0 (#88)
 	Type         string // field | password | text | select | list | apps | tiles | toggle | scale | switch | button | segmented | separator | meter | graph | image | info
 	ID           string
 	Label        string
@@ -109,6 +116,7 @@ type Item struct {
 	Tiles        []Tile   // tiles: per-tile icon/label/value
 	Current      string   // tiles: value of the tile marked as the live setting (.spot-active); "default": the starting one
 	Multi        bool     // list: allow several rows to be selected
+	Manage       bool     // apps: every application with a switch, shown in the launcher or not (#89)
 	Check        bool     // list, apps with sources: tick several rows; ticks stay while searching
 	Match        string   // list: "contains" (default) | "smart" (see smartScore)
 	Details      bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
@@ -172,6 +180,8 @@ type Tile struct {
 	Value string // returned as the item's value when selected
 	Class string // CSS classes of this tile, beside spot-value-<value>
 
+	ShowIf string `toml:"show_if" spot:"command"` // the tile is there only when this exits 0
+
 	Actions string // the name of a set in [actions], instead of the item's
 	Dialog  string // picking it shows another config, with Back to here
 
@@ -214,6 +224,15 @@ func ResolveConfigPath(arg string) string {
 		return arg
 	}
 	return filepath.Join(dir, arg+".toml")
+}
+
+// BaseStyle is the stylesheet every widget starts from: spot.css beside the
+// configs. "" without a home.
+func BaseStyle() string {
+	if dir := configDir(); dir != "" {
+		return filepath.Join(dir, "spot.css")
+	}
+	return ""
 }
 
 // configDir is ${XDG_CONFIG_HOME:-~/.config}/spot, or "" without a home.
@@ -322,8 +341,8 @@ func takesDefault(t string) bool {
 }
 
 func (c *Config) validate() error {
-	if !ValidLayer(c.Layer) {
-		return fmt.Errorf("layer: unknown layer %q (want \"top\" or \"overlay\")", c.Layer)
+	if err := c.checkWidget(); err != nil {
+		return err
 	}
 	if c.Window && c.HasPassword() {
 		return ErrPasswordWindow
@@ -396,6 +415,12 @@ func (c *Config) validate() error {
 			if it.Match == "" {
 				it.Match = "smart"
 			}
+			if it.Manage && !c.Apps.Hides() {
+				return fmt.Errorf("item %q: manage switches what the launcher leaves out: not with hideable = false or rank = \"mime\"", it.ID)
+			}
+			if it.Manage && (it.Check || it.Actions != "" || it.Preview != "" || len(c.Sources) > 0 || c.Submits()) {
+				return fmt.Errorf("item %q: manage takes no check, actions, preview, [[sources]] or [submit]", it.ID)
+			}
 		case "list":
 			if it.Collapsible && it.Multi {
 				return fmt.Errorf("item %q: collapsible lists cannot be multi-select", it.ID)
@@ -407,6 +432,9 @@ func (c *Config) validate() error {
 			if it.Collapsible || it.Collapsed != nil || it.GroupSep != nil {
 				return fmt.Errorf("item %q: collapsible, collapsed and group_separator only apply to lists", it.ID)
 			}
+		}
+		if it.Manage && it.Type != "apps" {
+			return fmt.Errorf("item %q: manage only applies to apps", it.ID)
 		}
 		if it.Pattern != "" {
 			re, err := regexp.Compile(it.Pattern)

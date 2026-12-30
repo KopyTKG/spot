@@ -52,7 +52,7 @@ func (it *Item) validateContainer() error {
 	} else if it.Position != 0 || it.Vertical {
 		return fail("position and vertical only apply to a split")
 	}
-	if !reflect.DeepEqual(*it, Item{Type: it.Type, ID: it.ID, Label: it.Label, Items: it.Items, Columns: it.Columns, Position: it.Position, Vertical: it.Vertical}) {
+	if !reflect.DeepEqual(*it, Item{Type: it.Type, ID: it.ID, ShowIf: it.ShowIf, Label: it.Label, Items: it.Items, Columns: it.Columns, Position: it.Position, Vertical: it.Vertical}) {
 		return fail("a container takes only id, label, items and, for a grid, columns, for a split, position and vertical")
 	}
 	return nil

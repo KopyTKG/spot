@@ -102,6 +102,8 @@ func (d *dialog) focusFirst() {
 
 // newDialog builds the widgets for cfg. env and dir are what submit.exec and
 // submit.spawn commands run with: the caller's, not the daemon's.
+const nothingApplies = "Nothing here applies to this machine."
+
 func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSpec, mods config.ModSource) *dialog {
 	d := &dialog{}
 	var goBack func() // late-bound: needs `end`, defined below
@@ -153,7 +155,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 	execErr := gtk.NewLabel("")
 	execErr.AddCSSClass("spot-error")
 	execErr.SetXAlign(0)
-	execErr.SetWrap(true)
+	wrapAnywhere(execErr)
 	execErr.SetVisible(false)
 
 	b := &builder{
@@ -187,6 +189,13 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 			root.Append(row)
 		}
 	}
+	if len(cfg.Items) == 0 && len(cfg.Hidden) > 0 {
+		root.Append(note(nothingApplies))
+	}
+	// An item show_if left out has an empty value, as one not filled in.
+	for _, id := range cfg.Hidden {
+		b.values[id] = func() string { return "" }
+	}
 
 	if cfg.Footer != "" {
 		f := gtk.NewLabel(cfg.Footer)
@@ -208,7 +217,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 	}))
 
 	end := func(r result) {
-		if d.done {
+		if d.done || cfg.Widget() { // a widget stays until it is turned off
 			return
 		}
 		d.done = true

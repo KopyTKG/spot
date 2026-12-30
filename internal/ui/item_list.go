@@ -24,6 +24,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	if item.Type == "apps" {
 		apps = launcher.NewResults(b.cfg.Apps, b.cfg.Sources, b.envOf, launcher.HomeOf(b.envOf))
 		b.appsRes, b.appsID = apps, item.ID
+		if item.Manage {
+			apps.Manage()
+		}
 		opts = apps.StartLines()
 	}
 	// Collapsible list: the rows shown are the flattened groups; `entries`
@@ -150,16 +153,19 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	var rowTarget func() (target, bool) // the selected row, for its actions
 	var rowItems []*gtk.ListItem
 	moves := b.cfg.Carries(item.ID) // its rows can be put on tiles
+	// An application can be taken out of the launcher from its row.
+	removes := apps != nil && !item.Manage && apps.Hideable()
+	acted := item.Actions != "" || removes
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		li, ok := obj.Cast().(*gtk.ListItem)
 		if !ok {
 			return
 		}
-		if moves || item.Actions != "" {
+		if moves || acted || item.Manage {
 			rowItems = append(rowItems, li)
 		}
-		if item.Actions != "" {
+		if acted {
 			defer func() { // once the row has its widget
 				b.acts.right(li.Child(), func() (target, bool) {
 					if rowTarget == nil || selection == nil {
@@ -195,6 +201,15 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			}
 			box.Append(img)
 			box.Append(text)
+			if item.Manage {
+				sw := gtk.NewSwitch()
+				sw.AddCSSClass("spot-row-switch")
+				sw.SetVAlign(gtk.AlignCenter)
+				sw.SetCanTarget(false) // the row takes the click
+				sw.SetFocusable(false) // the search box keeps the keyboard
+				text.SetHExpand(true)
+				box.Append(sw)
+			}
 			li.SetChild(box)
 			// The selected row can have a bigger icon (icon_size_selected).
 			if apps.Cfg.SelectedIconPx() != apps.Cfg.IconPx() {
@@ -324,6 +339,9 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				size = apps.Cfg.SelectedIconPx()
 			}
 			setAppIcon(img, e.Icon, size)
+			if sw, ok := box.LastChild().(*gtk.Switch); ok {
+				sw.SetActive(apps.Shown(e.ID))
+			}
 			name.SetText(e.Name)
 			comment.SetText(e.Comment)
 			comment.SetVisible(apps.Cfg.CommentShown() && e.Comment != "")
@@ -472,6 +490,27 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	if sw != nil {
 		b.switchList(item, sw, selection, lv)
 	}
+	if item.Manage {
+		// Enter or a click flips the application under the cursor.
+		b.flipApp = func() {
+			e := apps.EntryOf(b.selectedLine(selection))
+			if e == nil {
+				return
+			}
+			if err := apps.SetShown(e.ID, !apps.Shown(e.ID)); err != nil {
+				b.report(err.Error(), 1)
+				return
+			}
+			for _, li := range rowItems {
+				if box, ok := li.Child().(*gtk.Box); ok && li.Position() == selection.Selected() {
+					if sw, ok := box.LastChild().(*gtk.Switch); ok {
+						sw.SetActive(apps.Shown(e.ID))
+					}
+				}
+			}
+		}
+		lv.SetSingleClickActivate(true)
+	}
 	if apps != nil {
 		d.hook(lv, lv.ConnectActivate(func(uint) {
 			if b.submit != nil {
@@ -598,6 +637,13 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	}
 	row.Append(search)
 	row.Append(listW)
+	if apps != nil {
+		gone := note("Every application was removed from the launcher. The app center shows them again.")
+		row.Append(gone)
+		said := func() { gone.SetVisible(apps.Src == nil && apps.AllRemoved()) }
+		said()
+		d.hook(model, model.ConnectItemsChanged(func(_, _, _ uint) { said() }))
+	}
 	if ck != nil {
 		row.Append(ck.summary)
 	}
@@ -717,7 +763,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 			side.Append(pv.view)
 			update()
 		}
-		if moves || item.Actions != "" {
+		if moves || acted {
 			value := b.values[item.ID] // of the one row, ticked or not
 			rowTarget = func() (target, bool) {
 				obj := selection.SelectedItem()
@@ -731,6 +777,21 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 						t.label = row.Label
 					} else if e := apps.EntryOf(t.label); e != nil {
 						t.label = e.Name
+						if removes {
+							t.set = append(slices.Clip(t.set), config.Action{Label: "Remove from launcher", Key: "ctrl+Delete", Remove: true})
+							t.remove = func() {
+								at := selection.Selected()
+								if err := apps.SetShown(e.ID, false); err != nil {
+									b.report(err.Error(), 1)
+									return
+								}
+								model.Splice(0, model.NItems(), apps.Lines(query))
+								if n := filterModel.NItems(); n > 0 {
+									selection.SetSelected(min(at, n-1))
+									moveSelection(selection, lv, 0)
+								}
+							}
+						}
 					}
 				}
 				if t.value == "" { // a group's header
@@ -1009,4 +1070,33 @@ func gsOrSwitches(item config.Item, sw *switchRows) bool {
 		}
 	}
 	return false
+}
+
+// selectedLine is the text of the selected row, "" with none.
+func (b *builder) selectedLine(selection *gtk.SingleSelection) string {
+	if selection == nil {
+		return ""
+	}
+	so, ok := selection.SelectedItem().Cast().(*gtk.StringObject)
+	if !ok {
+		return ""
+	}
+	return so.String()
+}
+
+// note is a line that says why there is nothing to see.
+func note(text string) *gtk.Label {
+	l := gtk.NewLabel(text)
+	l.AddCSSClass("spot-note")
+	l.SetWrap(true)
+	l.SetMaxWidthChars(40)
+	return l
+}
+
+// wrapAnywhere makes a label break also inside a word: a long path in an error
+// must not widen the dialog past the screen.
+func wrapAnywhere(l *gtk.Label) {
+	l.SetWrap(true)
+	l.SetWrapMode(pango.WrapWordChar)
+	l.SetMaxWidthChars(60)
 }

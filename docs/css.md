@@ -15,6 +15,9 @@ absolute):
 style = "theme.css"
 ```
 
+A [desktop widget](toml.md#desktop-widgets) starts from `spot.css` beside your configs, and its `style` adds to it.
+The clock is `.spot-clock`, a file item `.spot-file`, the widget's window `.spot-widget`.
+
 A complete theme to copy from: [`examples/theme.css`](../examples/theme.css).
 
 ## Contents

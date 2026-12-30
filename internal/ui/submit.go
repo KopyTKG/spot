@@ -17,10 +17,23 @@ import (
 // validate, run what the config asks for, and end the dialog.
 func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result)) func() {
 	d := b.d
-	setBusy := func(b bool) {
-		d.busy = b
-		root.SetSensitive(!b)
-		if b && d.running != nil {
+	// An insensitive widget loses the keyboard and does not get it back by
+	// itself: what had it is given it again.
+	var focused gtk.Widgetter
+	setBusy := func(busy bool) {
+		d.busy = busy
+		if r := root.Root(); busy && r != nil {
+			focused = r.Focus()
+		}
+		root.SetSensitive(!busy)
+		if !busy && focused != nil {
+			if t, ok := focused.(*gtk.Text); ok {
+				t.GrabFocusWithoutSelecting()
+			} else {
+				gtk.BaseWidget(focused).GrabFocus()
+			}
+		}
+		if busy && d.running != nil {
 			d.running()
 		}
 	}
@@ -36,9 +49,13 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 		if d.done || d.busy {
 			return
 		}
+		if b.flipApp != nil { // the app center stays open
+			b.flipApp()
+			return
+		}
 		// A window is there to be left open: Enter does not close one that has
 		// nothing to submit.
-		if b.cfg.Window && !b.cfg.Submits() && b.appsRes == nil {
+		if (b.cfg.Window || b.cfg.Widget()) && !b.cfg.Submits() && b.appsRes == nil {
 			return
 		}
 		vals := make(map[string]string, len(b.values))
@@ -113,7 +130,7 @@ func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result))
 				for id, get := range b.multiValues {
 					multi[id] = get()
 				}
-				js, err := config.BuildJSON(b.cfg.Items, vals, multi, b.activeID)
+				js, err := config.BuildJSON(b.cfg.AllItems(), vals, multi, b.activeID)
 				if err != nil {
 					log.Printf("json: %v", err)
 				} else {

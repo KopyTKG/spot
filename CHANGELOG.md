@@ -3,6 +3,29 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.21.0 — unreleased
+
+Desktop widgets, an app center, and entries that show only where they apply. Existing configs keep working, with one
+addition to launchers: a right click or Ctrl+Delete on an application removes it from the list.
+
+**New**
+
+- **Desktop widgets:** `layer = "bottom"` or `"background"` is a widget under the windows, up until turned off, with
+  `monitor`, a layer namespace of its own, `spot.css` as the shared base style, and `widgets` in `daemon.toml` for
+  login ([widgets](docs/toml.md#desktop-widgets), [#91](https://github.com/KopyTKG/spot/issues/91)).
+- **Items:** `clock`, and `file`, a text or picture file shown again as it changes
+  ([#91](https://github.com/KopyTKG/spot/issues/91)).
+- **App center:** `manage = true` on an apps item switches applications on and off in the launcher; "Open with"
+  still offers all ([app center](docs/launcher.md#app-center), [#89](https://github.com/KopyTKG/spot/issues/89)).
+- **`keyboard_release`:** on Hyprland an overlay lets the keyboard go while the pointer is on another monitor; off
+  unless set, per dialog or in `daemon.toml` ([#90](https://github.com/KopyTKG/spot/issues/90)).
+- **`show_if`:** a command that says whether a menu entry, tile or item is there
+  ([#88](https://github.com/KopyTKG/spot/issues/88)).
+
+**Fixed**
+
+- A dialog that stays up after a failed submit keeps the keyboard in the field it was in; it had to be tabbed back to.
+
 ## 0.20.0 — 2026-12-23
 
 Settings windows: tabs, split views, a number stepper, and menu rows that say what they are set to. Existing configs keep

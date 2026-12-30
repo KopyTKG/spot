@@ -247,6 +247,9 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	row.Append(search)
 	row.Append(scrolled)
 	row.Append(grid.scrolled)
+	none := note(nothingApplies) // a page show_if left nothing of
+	none.SetVisible(false)
+	row.Append(none)
 	// What is ticked, on a check page: also what a search has moved away.
 	ticks := gtk.NewLabel("")
 	ticks.AddCSSClass("spot-checked")
@@ -259,7 +262,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	problem := gtk.NewLabel("")
 	problem.AddCSSClass("spot-error")
 	problem.SetXAlign(0)
-	problem.SetWrap(true)
+	wrapAnywhere(problem)
 	problem.SetVisible(false)
 	if cfg.Footer != "" {
 		f := gtk.NewLabel(cfg.Footer)
@@ -626,6 +629,8 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		grid.on = cols > 1 && strings.TrimSpace(m.query) == ""
 		scrolled.SetVisible(!grid.on)
 		grid.scrolled.SetVisible(grid.on)
+		page := cfg.Pages[m.page]
+		none.SetVisible(len(m.rows) == 0 && m.query == "" && !page.Dynamic() && len(page.Entry) == 0)
 		same := slices.Equal(texts, shownTexts) && grid.on == shownGrid && cols == shownCols && m.page == shownPage
 		shownTexts, shownGrid, shownCols, shownPage = texts, grid.on, cols, m.page
 		switch {
