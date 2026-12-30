@@ -202,8 +202,10 @@ where the pointer is; elsewhere the key does nothing.
 - `widgets = ["clock", "temps"]` in [daemon.toml](daemon.md) puts them up when the daemon starts.
 
 While it cannot be seen it reads nothing on its `refresh`, and reads once as soon as it is seen again. On Hyprland
-that means: off its workspaces, the screen off, or a fullscreen window on its monitor. Windows that only lie over it do
-not count, as it may show through them. Other compositors decide what is covered themselves. A clock and a watched file cost no
+that means: off its workspaces, the screen off, a fullscreen window on its monitor, or, for one under the windows,
+windows covering all of it. That last does not count while `decoration:active_opacity` or `inactive_opacity` is below
+1, as it shows through. A window that is see-through by itself (a terminal with a transparent background) is not
+known to be: the widget behind it holds the value it had. Other compositors decide what is covered themselves. A clock and a watched file cost no
 command and go on. For pushed values give it a
 [`[backend]`](#backend) or a mod. Example: [widget.toml](../examples/components/widget.toml).
 

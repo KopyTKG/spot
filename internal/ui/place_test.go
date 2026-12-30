@@ -25,6 +25,25 @@ func TestStripPlace(t *testing.T) {
 	}
 }
 
+func TestCovered(t *testing.T) {
+	at := area{10, 10, 100, 100}
+	for _, c := range []struct {
+		by   []area
+		want bool
+	}{
+		{nil, false},
+		{[]area{{0, 0, 200, 200}}, true},
+		{[]area{{0, 0, 60, 200}, {60, 0, 100, 200}}, true},
+		{[]area{{0, 0, 60, 200}, {65, 0, 100, 200}}, false}, // a gap
+		{[]area{{0, 0, 200, 50}, {0, 50, 50, 100}, {50, 50, 100, 100}}, true},
+		{[]area{{0, 0, 109, 200}}, false},
+	} {
+		if got := covered(at, c.by); got != c.want {
+			t.Errorf("%v: %v", c.by, got)
+		}
+	}
+}
+
 func TestShownSpaces(t *testing.T) {
 	hypr, err := hyprlandSpaces([]byte(`[{"name":"DP-1","activeWorkspace":{"id":6,"name":"6"},"specialWorkspace":{"id":0,"name":""}}]`))
 	if err != nil || !slices.Equal(hypr["DP-1"], []string{"6", "6"}) {
