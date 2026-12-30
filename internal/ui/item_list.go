@@ -156,12 +156,14 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	// An application can be taken out of the launcher from its row.
 	removes := apps != nil && !item.Manage && apps.Hideable()
 	acted := item.Actions != "" || removes
+	var reflow *movingRows
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		li, ok := obj.Cast().(*gtk.ListItem)
 		if !ok {
 			return
 		}
+		reflow.add(li)
 		if moves || acted || item.Manage {
 			rowItems = append(rowItems, li)
 		}
@@ -410,6 +412,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	}))
 
 	lv := gtk.NewListView(selModel, &factory.ListItemFactory)
+	reflow = moveRows(b.cfg, lv, filterModel)
 	lv.AddCSSClass("spot-list")
 	if len(item.Headers) > 0 {
 		tbl = newTable(d, item.Headers)

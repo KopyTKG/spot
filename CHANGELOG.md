@@ -3,6 +3,16 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.24.0 — unreleased
+
+The rest of the animations: cards resize and list rows move. Existing configs keep working; one with
+`[animation]` now also sees its rows move.
+
+**New**
+
+- **Animations, the rest:** a dialog taking another's place resizes the card smoothly, and list rows ease in and
+  reflow while typing and as groups fold ([#93](https://github.com/KopyTKG/spot/issues/93)).
+
 ## 0.23.0 — 2026-12-30
 
 More animation: what goes moves out as what comes moves in, and each way is set on its own. Existing configs keep

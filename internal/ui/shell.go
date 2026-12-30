@@ -29,6 +29,8 @@ type Shell struct {
 	stage     *gtk.Overlay          // holds an animated dialog, and what leaves over it
 	holder    *gtk.Overlay          // in the stage, holds the dialog alone
 	paint     *gtk.WidgetPaintable  // draws the holder, for a dialog to leave with
+	morphs    *gtk.CSSProvider      // of a card resizing into the next
+	next      config.Moves          // of the dialog taking the place of the one shown
 	going     coreglib.SourceHandle // what waits for a dialog to have left
 	gone      time.Time             // when the one leaving has
 	app       *gtk.Application
@@ -494,8 +496,11 @@ func (s *Shell) show(j *scheduler.Job) {
 	if d.seen {
 		way = enterBack
 	}
+	var resize morph
 	if s.shown != d {
-		s.leave(way) // as it goes out, not as what comes does
+		s.next = cfg.Moves
+		resize = s.morphing(d, cfg)
+		s.leaveFor(way, resize) // as it goes out, not as what comes does
 	}
 	if cfg.Title != "" {
 		s.win.SetTitle(cfg.Title)
@@ -536,7 +541,10 @@ func (s *Shell) show(j *scheduler.Job) {
 	s.load(&s.entering, enterCSS(cfg.Moves.In))
 	s.moves = cfg.Moves
 	if s.shown != d {
-		if cfg.Moves.In.On() {
+		switch {
+		case resize.wanted():
+			comeIn(d.root, "spot-morph")
+		case cfg.Moves.In.On():
 			enter(d.root, way)
 		}
 	}

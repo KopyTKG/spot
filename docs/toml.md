@@ -282,6 +282,9 @@ GTK does not know is reported in the log, and nothing moves.
 
 It applies to a dialog opening, closing and taking another's place, to the pages of a menu, to [`tabs`](#tabs), and
 to the selected application's icon growing (`icon_size_selected`, timed as what comes in).
+Where one dialog takes another's place and both ways move, **the card resizes** from the old size to the new (not with
+`custom`, whose CSS says itself what moves). With `[animation.in]` on, the **rows of a list** and of a menu page ease in
+and slide to their new places as you type and as groups fold open and closed; a row that goes is gone at once.
 
 Nothing typed waits: what comes in has the keyboard from the start, and what leaves is a picture that takes no
 input. A dialog shown without the daemon ends the out `duration` later, once it has left. In a window and a widget

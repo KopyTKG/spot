@@ -86,18 +86,95 @@ func styleStates(style string) (forward, back string) {
 }
 
 // enter moves w in.
-func enter(w gtk.Widgetter, way string) {
+func enter(w gtk.Widgetter, way string) { comeIn(w, "spot-enter-"+way) }
+
+// comeIn gives w the class of a coming in, the a or b it did not have last.
+func comeIn(w gtk.Widgetter, name string) {
 	widget := gtk.BaseWidget(w)
 	turn := "a"
 	for _, class := range widget.CSSClasses() {
-		if strings.HasPrefix(class, "spot-enter-") {
+		if strings.HasPrefix(class, "spot-enter-") || strings.HasPrefix(class, "spot-morph-") {
 			widget.RemoveCSSClass(class)
 			if strings.HasSuffix(class, "-a") {
 				turn = "b"
 			}
 		}
 	}
-	widget.AddCSSClass("spot-enter-" + way + "-" + turn)
+	widget.AddCSSClass(name + "-" + turn)
+}
+
+// morph is a card taking the place of one of another size: both are drawn
+// from the old size to the new as one goes out and the other comes in.
+type morph struct {
+	oldW, oldH, newW, newH int
+	x, y                   float64 // of the card, what stays put as it resizes: 0, 0.5 or 1
+}
+
+func (m morph) wanted() bool {
+	return m.oldW > 0 && m.oldH > 0 && m.newW > 0 && m.newH > 0 &&
+		(max(m.oldW-m.newW, m.newW-m.oldW) > 2 || max(m.oldH-m.newH, m.newH-m.oldH) > 2)
+}
+
+// morphCSS is the class of the card coming in, spot-morph-a or -b, and that of
+// the picture going out, spot-morph-out. pad is how far the picture reaches
+// past the card.
+func morphCSS(in, out config.Move, m morph, padX, padY int) string {
+	from, _ := styleStates(in.Style)
+	_, to := styleStates(out.Style)
+	// The size on top of what the style does.
+	sized := func(state string, sx, sy float64) string {
+		scale := fmt.Sprintf("scale(%.4f, %.4f)", sx, sy)
+		if i := strings.Index(state, "transform: "); i >= 0 {
+			return strings.Replace(state[i:], ";", " "+scale+";", 1) + " " + state[:i]
+		}
+		return state + " transform: " + scale + ";"
+	}
+	var css strings.Builder
+	for _, turn := range []string{"a", "b"} {
+		name := "spot-morph-" + turn
+		fmt.Fprintf(&css, "@keyframes %s { from { %s } }\n.%s { animation: %s %dms ease-out; transform-origin: %g%% %g%%; }\n",
+			name, sized(from, float64(m.oldW)/float64(m.newW), float64(m.oldH)/float64(m.newH)),
+			name, name, in.MS, m.x*100, m.y*100)
+	}
+	fmt.Fprintf(&css, "@keyframes spot-morph-out { to { %s } }\n.spot-morph-out { animation: spot-morph-out %dms ease-out forwards; transform-origin: %gpx %gpx; }\n",
+		sized(to, float64(m.newW)/float64(m.oldW), float64(m.newH)/float64(m.oldH)),
+		in.MS, float64(padX)+m.x*float64(m.oldW), float64(padY)+m.y*float64(m.oldH))
+	return css.String()
+}
+
+// morphing is what a dialog taking the place of the one shown resizes from and
+// to; the zero morph where neither is a card to do it with.
+func (s *Shell) morphing(next *dialog, cfg *config.Config) morph {
+	in, out := cfg.Moves.In, s.moves.Out
+	if !s.moving() || !in.On() || in.Style == "custom" || out.Style == "custom" || s.shown == next ||
+		!s.shown.root.Mapped() || !s.shown.root.Visible() {
+		return morph{}
+	}
+	old, ok := s.shown.root.ComputeBounds(s.shown.root)
+	if !ok {
+		return morph{}
+	}
+	root := next.root
+	_, width, _, _ := root.Measure(gtk.OrientationHorizontal, -1)
+	_, height, _, _ := root.Measure(gtk.OrientationVertical, width)
+	m := morph{oldW: int(old.Width()), oldH: int(old.Height()),
+		newW: width - root.MarginStart() - root.MarginEnd(),
+		newH: height - root.MarginTop() - root.MarginBottom()}
+	h, v := config.ParseAnchor(cfg.Anchor)
+	m.x, m.y = 0.5, 0.5
+	switch h {
+	case config.HAlignStart:
+		m.x = 0
+	case config.HAlignEnd:
+		m.x = 1
+	}
+	switch v {
+	case config.AlignStart:
+		m.y = 0
+	case config.AlignEnd:
+		m.y = 1
+	}
+	return m
 }
 
 // outside is how far past a card its picture reaches, for a shadow or a glow
@@ -114,19 +191,19 @@ func depart(stage *gtk.Overlay, paint *gtk.WidgetPaintable, w gtk.Widgetter, way
 	if !ok || bounds.Width() <= 0 || bounds.Height() <= 0 {
 		return
 	}
-	drift(stage, paint.CurrentImage(), float32(bounds.X()), float32(bounds.Y()), bounds.Width(), bounds.Height(), way, ms)
+	drift(stage, paint.CurrentImage(), float32(bounds.X()), float32(bounds.Y()), bounds.Width(), bounds.Height(), "spot-leave-"+way, ms)
 }
 
 // departCard is depart for a whole dialog, with what its stylesheet draws
 // around it: paint draws all that holds the card, and the card is cut out of
 // that with room to spare.
-func departCard(stage, holder *gtk.Overlay, paint *gtk.WidgetPaintable, card gtk.Widgetter, way string, ms int) {
+func departCard(stage, holder *gtk.Overlay, paint *gtk.WidgetPaintable, card gtk.Widgetter, way string, ms int) (padX, padY int) {
 	if stage == nil || holder == nil || paint == nil || !gtk.BaseWidget(card).Mapped() {
-		return
+		return 0, 0
 	}
 	bounds, ok := gtk.BaseWidget(card).ComputeBounds(holder)
 	if !ok || bounds.Width() <= 0 || bounds.Height() <= 0 {
-		return
+		return 0, 0
 	}
 	all := paint.CurrentImage()
 	width, height := all.IntrinsicWidth(), all.IntrinsicHeight()
@@ -143,11 +220,12 @@ func departCard(stage, holder *gtk.Overlay, paint *gtk.WidgetPaintable, card gtk
 	all.Snapshot(snapshot, float64(width), float64(height))
 	snapshot.Pop()
 	cut := snapshot.ToPaintable(graphene.NewSizeAlloc().Init(float32(w), float32(h)))
-	drift(stage, cut, float32(x), float32(y), float32(w), float32(h), way, ms)
+	drift(stage, cut, float32(x), float32(y), float32(w), float32(h), "spot-leave-"+way, ms)
+	return dx, dy
 }
 
 // drift puts a picture where it was taken and lets it go out.
-func drift(stage *gtk.Overlay, image gdk.Paintabler, x, y, w, h float32, way string, ms int) {
+func drift(stage *gtk.Overlay, image gdk.Paintabler, x, y, w, h float32, class string, ms int) {
 	picture := gtk.NewPictureForPaintable(image)
 	picture.SetCanTarget(false)
 	picture.SetHAlign(gtk.AlignStart)
@@ -155,7 +233,7 @@ func drift(stage *gtk.Overlay, image gdk.Paintabler, x, y, w, h float32, way str
 	picture.SetMarginStart(max(0, int(x)))
 	picture.SetMarginTop(max(0, int(y)))
 	picture.SetSizeRequest(int(w), int(h))
-	picture.AddCSSClass("spot-leave-" + way)
+	picture.AddCSSClass(class)
 	stage.AddOverlay(picture)
 	coreglib.TimeoutAdd(uint(ms), func() bool {
 		stage.RemoveOverlay(picture)
@@ -180,12 +258,26 @@ func (s *Shell) moving() bool {
 }
 
 // leave moves the dialog shown out, and hides it.
-func (s *Shell) leave(way string) bool {
+func (s *Shell) leave(way string) bool { return s.leaveFor(way, morph{}) }
+
+// leaveFor is leave for a dialog that another takes the place of, resizing as
+// m says.
+func (s *Shell) leaveFor(way string, m morph) bool {
 	if !s.moving() || s.shown.root == nil || !s.shown.root.Visible() {
 		return false
 	}
 	s.load(&s.leaving, leaveCSS(s.moves.Out))
-	departCard(s.stage, s.holder, s.paint, s.shown.root, way, s.moves.Out.MS)
+	padX, padY := departCard(s.stage, s.holder, s.paint, s.shown.root, way, s.moves.Out.MS)
+	if m.wanted() {
+		if last := s.stage.LastChild(); last != nil {
+			picture := gtk.BaseWidget(last)
+			if picture.HasCSSClass("spot-leave-" + way) {
+				picture.RemoveCSSClass("spot-leave-" + way)
+				s.load(&s.morphs, morphCSS(s.next.In, s.moves.Out, m, padX, padY))
+				picture.AddCSSClass("spot-morph-out")
+			}
+		}
+	}
 	s.gone = time.Now().Add(time.Duration(s.moves.Out.MS) * time.Millisecond)
 	s.shown.root.SetVisible(false)
 	return true
