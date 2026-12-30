@@ -17,10 +17,23 @@ import (
 // validate, run what the config asks for, and end the dialog.
 func (b *builder) submitter(root *gtk.Box, execErr *gtk.Label, end func(result)) func() {
 	d := b.d
-	setBusy := func(b bool) {
-		d.busy = b
-		root.SetSensitive(!b)
-		if b && d.running != nil {
+	// An insensitive widget loses the keyboard and does not get it back by
+	// itself: what had it is given it again.
+	var focused gtk.Widgetter
+	setBusy := func(busy bool) {
+		d.busy = busy
+		if r := root.Root(); busy && r != nil {
+			focused = r.Focus()
+		}
+		root.SetSensitive(!busy)
+		if !busy && focused != nil {
+			if t, ok := focused.(*gtk.Text); ok {
+				t.GrabFocusWithoutSelecting()
+			} else {
+				gtk.BaseWidget(focused).GrabFocus()
+			}
+		}
+		if busy && d.running != nil {
 			d.running()
 		}
 	}
