@@ -9,6 +9,8 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 - A desktop widget no longer reads on its `refresh` while it cannot be seen
   ([#96](https://github.com/KopyTKG/spot/issues/96)).
+- A `monitor = "all"` widget starts the process of a monitor again when it ends
+  ([#94](https://github.com/KopyTKG/spot/issues/94)).
 
 ## 0.21.0 — 2026-12-30
 
