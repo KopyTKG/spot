@@ -42,14 +42,16 @@ type Config struct {
 	Items   []Item
 	Submit  Submit
 	Opacity *Opacity
-	Back    *Back
-	Backend *Backend            // [backend]
-	Menu    *MenuConfig         // [menu]
-	Pages   map[string]*Page    `toml:"page"` // [page.<name>]: the config is a menu
-	Include []string            // files with more pages and actions
-	Actions map[string][]Action // named sets, for actions = "name"
-	Files   []string            `toml:"-"` // the files that were included
-	Digests map[string]string   `toml:"-"` // of each of them: the SHA-256 of what was parsed
+	// default [daemon] animation, else none.
+	Animation *Animation
+	Back      *Back
+	Backend   *Backend            // [backend]
+	Menu      *MenuConfig         // [menu]
+	Pages     map[string]*Page    `toml:"page"` // [page.<name>]: the config is a menu
+	Include   []string            // files with more pages and actions
+	Actions   map[string][]Action // named sets, for actions = "name"
+	Files     []string            `toml:"-"` // the files that were included
+	Digests   map[string]string   `toml:"-"` // of each of them: the SHA-256 of what was parsed
 	// What lets a command of it start (#56); nil checks nothing. shell.Check,
 	// written out: config is read by the root writer, which starts nothing
 	// and so must not link the package that does.
@@ -346,6 +348,9 @@ func (c *Config) validate() error {
 	}
 	if c.Window && c.HasPassword() {
 		return ErrPasswordWindow
+	}
+	if err := c.Animation.check(); err != nil {
+		return err
 	}
 	switch c.Submit.Format {
 	case "", "json":

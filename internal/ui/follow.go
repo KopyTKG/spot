@@ -9,12 +9,16 @@ import (
 )
 
 // every calls f each ms while the dialog is open, but not while a submit or a
-// call of it runs, nor while the tab it is on is hidden. 0 is never.
+// call of it runs, nor while the tab it is on is hidden. 0 is never. A widget's
+// also waits until the widget can be seen.
 func (b *builder) every(ms int, f func()) {
 	if ms <= 0 {
 		return
 	}
 	page := b.building
+	if b.cfg.Widget() {
+		f = b.onceSeen(f)
+	}
 	var timer coreglib.SourceHandle
 	timer = coreglib.TimeoutAdd(uint(ms), func() bool {
 		if b.d.done {

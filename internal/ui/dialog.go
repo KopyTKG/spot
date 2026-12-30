@@ -51,6 +51,7 @@ type dialog struct {
 	open    func(name string, failed func(error))
 	path    string       // the config file, "" when there is none
 	resumed func()       // back on screen after one it opened: states may have changed
+	seen    bool         // it has been in the window: coming back, it moves the other way
 	running func()       // a command or mod call of its submit starts: set by the shell
 	idle    func()       // a command or mod call it ran is over and it stays: set by the shell
 	cancel  func()       // Esc, click outside, client gone
