@@ -178,6 +178,8 @@ Not tied to a release above:
 | 0.19.2 | A menu entry or tile that opens a dialog in a process of its own lets go of the screen at once ([#87](https://github.com/KopyTKG/spot/issues/87)); a window stays open when it opens one |
 | 0.20.0 | Settings windows: `tabs`, `split`, `stepper`, a current value beside a menu row (`value_run`, `value_from`); commands run while a dialog is open get every item's value ([#82](https://github.com/KopyTKG/spot/issues/82) to [#85](https://github.com/KopyTKG/spot/issues/85)) |
 | 0.21.0 | Desktop widgets (`layer = "bottom"` or `"background"`), `clock` and `file` items; an app center that hides applications from the launcher; `keyboard_release` on Hyprland; `show_if` ([#88](https://github.com/KopyTKG/spot/issues/88) to [#91](https://github.com/KopyTKG/spot/issues/91)) |
+| 0.22.0 | `[animation]`: dialogs, menu pages and tabs slide or fade in; widgets stop reading while unseen and restart a dead per-monitor process ([#93](https://github.com/KopyTKG/spot/issues/93) to [#96](https://github.com/KopyTKG/spot/issues/96)) |
+| 0.23.0 | Animations out as well as in, set apart with `[animation.in]` and `[animation.out]`; `slide-up`, `slide-down`, `zoom` and custom CSS styles ([#93](https://github.com/KopyTKG/spot/issues/93)) |
 
 ## Not planned
 
