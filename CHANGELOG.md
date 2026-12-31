@@ -3,6 +3,13 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.24.1 — unreleased
+
+**Fixed**
+
+- A widget's reserve strip no longer squeezes a bar: it takes what bars and panels leave
+  ([#99](https://github.com/KopyTKG/spot/issues/99)).
+
 ## 0.24.0 — 2026-12-31
 
 Widgets can be limited to workspaces, stay over windows or have them laid out around them, and the rest of the

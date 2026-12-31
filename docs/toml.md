@@ -225,7 +225,7 @@ order = 1              # its place in the strip, lower first
 Widgets with `placement = "reserve"` on the same monitor and edge **share one strip** and stack in it by `order`, then by
 file name. The strip is as wide as the widest of them, margins counted, so they need no hand-counted margins. A side
 in `anchor` makes it a column; else `top` or `bottom` makes it a row. `anchor = "bottom right"` stacks from the bottom.
-The strip takes the whole edge, and is given back when its last widget is hidden or turned off. Widgets that do not
+The strip takes the whole edge that bars and panels leave, and is given back when its last widget is hidden or turned off. Widgets that do not
 fit along it run off the screen, and the log says so.
 
 #### Workspaces

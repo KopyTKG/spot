@@ -197,6 +197,17 @@ func (k *stacked) update() {
 	}
 }
 
+// stripLayer is where the holder goes for the strip to take only what bars and
+// panels leave (#99). Zones are handed out layer by layer, and whoever comes
+// first gets the whole edge: Hyprland starts at the background, so there the
+// holder has to be on the last layer; Sway starts at the overlay.
+func stripLayer(hyprland bool) gtk4layershell.Layer {
+	if hyprland {
+		return gtk4layershell.LayerShellLayerOverlay
+	}
+	return gtk4layershell.LayerShellLayerBackground
+}
+
 // strip is the empty surface that keeps windows off the edge.
 func (k *stacked) strip(edge gtk4layershell.Edge, column bool) *gtk.Window {
 	win := gtk.NewWindow()
@@ -209,7 +220,7 @@ func (k *stacked) strip(edge gtk4layershell.Edge, column bool) *gtk.Window {
 	gtk.StyleContextAddProviderForDisplay(gtk.BaseWidget(win).Display(), css, uint(gtk.STYLE_PROVIDER_PRIORITY_USER))
 	gtk4layershell.InitForWindow(win)
 	gtk4layershell.SetNamespace(win, "spot-strip")
-	gtk4layershell.SetLayer(win, gtk4layershell.LayerShellLayerBackground)
+	gtk4layershell.SetLayer(win, stripLayer(os.Getenv("HYPRLAND_INSTANCE_SIGNATURE") != ""))
 	gtk4layershell.SetAnchor(win, edge, true)
 	ends := []gtk4layershell.Edge{gtk4layershell.LayerShellEdgeTop, gtk4layershell.LayerShellEdgeBottom}
 	if !column {
