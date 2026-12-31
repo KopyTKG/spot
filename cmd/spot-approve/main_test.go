@@ -99,3 +99,27 @@ func TestHowLongEditingModeIsAskedFor(t *testing.T) {
 		}
 	}
 }
+
+// What spot manage listed is named whole, with a fingerprint each (#101).
+func TestWhatIsListedForTheWriter(t *testing.T) {
+	sum := strings.Repeat("0a", 32)
+	for _, c := range []struct {
+		args []string
+		ok   bool
+	}{
+		{[]string{"listed", "mod", "sockets", sum}, true},
+		{[]string{"listed", "mod", "sockets", sum, "setup", "/home/u/x", sum}, true},
+		{[]string{"listed"}, false},
+		{[]string{"listed", "mod", "sockets"}, false},
+		{[]string{"listed", "mod", "../x", sum}, false},
+		{[]string{"listed", "setup", "x", sum}, false},
+		{[]string{"listed", "revoke", "sockets", sum}, false},
+		{[]string{"listed", "mod", "sockets", sum[:63]}, false},
+		{[]string{"listed", "mod", "sockets", strings.Repeat("g", 64)}, false},
+		{[]string{"listed", "mod", "sockets", sum, "mod"}, false},
+	} {
+		if validArgs(c.args) != c.ok {
+			t.Errorf("%q: want %v", c.args, c.ok)
+		}
+	}
+}
