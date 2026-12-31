@@ -203,7 +203,8 @@ where the pointer is; elsewhere the key does nothing.
 - It **follows its files**: when the config, a file it includes, its stylesheet or `spot.css` changes, it loads them
   again by itself. A change that would not open (it does not parse, is not a widget any more, or a
   [setup](#setups-approving-what-your-configs-run) has not approved it) leaves what is up as it is, says so in the log,
-  and is loaded once it would open, for example after `spot configs allow`. A widget with rows from stdin does not
+  and is loaded once it would open, for example after `spot configs allow`. Asking for the widget turns it off
+  all the same, also with its file broken or gone. A widget with rows from stdin does not
   reload.
 - Commands, stylesheets and backends are checked against a [setup's approval](#setups-approving-what-your-configs-run) as a dialog's are.
 

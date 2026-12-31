@@ -24,6 +24,7 @@ A running widget now also reloads by itself as its files are edited.
 
 **Fixed**
 
+- A widget that is up is turned off also when its config no longer opens.
 - On Hyprland, a widget under windows also stops reading while they cover all of it
   ([#96](https://github.com/KopyTKG/spot/issues/96)).
 
