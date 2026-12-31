@@ -38,6 +38,7 @@ pipeline {
     environment {
         CGO_ENABLED = '1'
         GOFLAGS = '-buildvcs=false'
+	GITHUB = credentials('Spot_login')
     }
 
     stages {
@@ -71,20 +72,15 @@ pipeline {
         stage('Release') {
             when { buildingTag() }
             steps {
-                withCredentials([string(credentialsId: 'spot-github-token', variable: 'GH_TOKEN')]) {
-                    sh 'ci/github-release.sh "$TAG_NAME" dist/spot-linux-x64 dist/spot-mod-host-linux-x64 dist/spot-approve-linux-x64'
-                }
+                sh 'GH_TOKEN="$GITHUB_PSW" ci/github-release.sh "$TAG_NAME" dist/spot-linux-x64 dist/spot-mod-host-linux-x64 dist/spot-approve-linux-x64'
             }
         }
 
         stage('AUR') {
             when { buildingTag() }
             steps {
-                withCredentials([
-                    sshUserPrivateKey(credentialsId: 'aur-ssh-key', keyFileVariable: 'AUR_KEY', passphraseVariable: 'AUR_PASSPHRASE'),
-                    string(credentialsId: 'spot-github-token', variable: 'GH_TOKEN'),
-                ]) {
-                    sh 'ci/aur-release.sh "$TAG_NAME"'
+                withCredentials([sshUserPrivateKey(credentialsId: 'aur-ssh-key', keyFileVariable: 'AUR_KEY', passphraseVariable: 'AUR_PASSPHRASE')]) {
+                    sh 'GH_TOKEN="$GITHUB_PSW" ci/aur-release.sh "$TAG_NAME"'
                 }
             }
         }
