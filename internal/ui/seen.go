@@ -13,6 +13,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
+	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/launcher"
 )
 
@@ -46,6 +47,11 @@ func (b *builder) onceSeen(f func()) func() {
 				return false
 			}
 			timer = coreglib.TimeoutAdd(hiddenEvery, func() bool {
+				if !b.d.root.Mapped() { // off its workspace meanwhile: wait to be drawn again
+					timer, waiting = 0, false
+					b.onceSeen(f)()
+					return false
+				}
 				if b.hyprlandHides() {
 					return true
 				}
@@ -84,23 +90,140 @@ func (b *builder) hyprlandHides() bool {
 	if err != nil {
 		return false
 	}
-	return widgetHidden(monitors, clients, mon.Connector())
+	name := mon.Connector()
+	// A widget on the overlay layer is over fullscreen windows too.
+	if b.cfg.WidgetLayer() == "overlay" {
+		clients = []byte("[]")
+	}
+	if widgetHidden(monitors, clients, name) {
+		return true
+	}
+	under := b.cfg.WidgetLayer() == "bottom" || b.cfg.WidgetLayer() == "background"
+	if b.d.widget == "" || !under || b.cfg.Placement == config.PlaceReserve || !opaqueWindows(socket) {
+		return false
+	}
+	layers, err := askHyprland(socket, "j/layers")
+	if err != nil {
+		return false
+	}
+	at, ok := layerRect(layers, name, b.d.widget)
+	return ok && covered(at, windowRects(monitors, clients, name))
+}
+
+// opaqueWindows reports whether Hyprland draws windows solid, as far as its
+// settings say: through a see-through one the widget is still looked at.
+func opaqueWindows(socket string) bool {
+	for _, option := range []string{"decoration:active_opacity", "decoration:inactive_opacity"} {
+		reply, err := askHyprland(socket, "j/getoption "+option)
+		var value struct{ Float *float64 }
+		if err != nil || json.Unmarshal(reply, &value) != nil || value.Float != nil && *value.Float < 1 {
+			return false
+		}
+	}
+	return true
+}
+
+type area struct{ x, y, w, h int }
+
+// layerRect is where Hyprland has the surface of that namespace on the monitor.
+func layerRect(layers []byte, monitor, namespace string) (area, bool) {
+	var screens map[string]struct {
+		Levels map[string][]struct {
+			X, Y, W, H int
+			Namespace  string
+		}
+	}
+	if json.Unmarshal(layers, &screens) != nil {
+		return area{}, false
+	}
+	for _, level := range screens[monitor].Levels {
+		for _, l := range level {
+			if l.Namespace == namespace {
+				return area{l.X, l.Y, l.W, l.H}, true
+			}
+		}
+	}
+	return area{}, false
+}
+
+// windowRects are the windows the monitor shows: those of its workspace, and of
+// the special one open over it.
+func windowRects(monitors, clients []byte, name string) []area {
+	var screens []struct {
+		Name             string
+		ActiveWorkspace  struct{ ID int }
+		SpecialWorkspace struct{ Name string }
+	}
+	var windows []struct {
+		Mapped    bool
+		Hidden    bool
+		At, Size  [2]int
+		Workspace hyprlandSpace
+	}
+	if json.Unmarshal(monitors, &screens) != nil || json.Unmarshal(clients, &windows) != nil {
+		return nil
+	}
+	var rects []area
+	for _, m := range screens {
+		if m.Name != name {
+			continue
+		}
+		for _, w := range windows {
+			if w.Mapped && !w.Hidden && w.Workspace.on(m.ActiveWorkspace.ID, m.SpecialWorkspace.Name) {
+				rects = append(rects, area{w.At[0], w.At[1], w.Size[0], w.Size[1]})
+			}
+		}
+	}
+	return rects
+}
+
+// covered reports whether the rectangles leave nothing of at to be seen.
+func covered(at area, by []area) bool {
+	if at.w <= 0 || at.h <= 0 {
+		return true
+	}
+	for i, r := range by {
+		left, top := max(at.x, r.x), max(at.y, r.y)
+		right, bottom := min(at.x+at.w, r.x+r.w), min(at.y+at.h, r.y+r.h)
+		if left >= right || top >= bottom {
+			continue
+		}
+		// What r leaves of at: over it, under it, and beside it.
+		rest := by[i+1:]
+		return covered(area{at.x, at.y, at.w, top - at.y}, rest) &&
+			covered(area{at.x, bottom, at.w, at.y + at.h - bottom}, rest) &&
+			covered(area{at.x, top, left - at.x, bottom - top}, rest) &&
+			covered(area{right, top, at.x + at.w - right, bottom - top}, rest)
+	}
+	return false
+}
+
+// hyprlandSpace is a workspace as Hyprland names it. A special one has no id in
+// every version, only its name.
+type hyprlandSpace struct {
+	ID   int
+	Name string
+}
+
+// on reports whether it is the active workspace, or the special one over it.
+func (w hyprlandSpace) on(active int, special string) bool {
+	return w.ID != 0 && w.ID == active || special != "" && w.Name == special
 }
 
 // widgetHidden reads Hyprland's monitors and windows: whether the screen of the
-// monitor is off, or a fullscreen window is on the workspace it shows. Windows
-// that only lie over the widget do not count: it may show through them.
+// monitor is off, or a fullscreen window is on the workspace it shows.
 func widgetHidden(monitors, clients []byte, name string) bool {
 	var screens []struct {
-		Name            string
-		DPMSStatus      *bool
-		ActiveWorkspace struct{ ID int }
+		Name             string
+		DPMSStatus       *bool
+		ActiveWorkspace  struct{ ID int }
+		SpecialWorkspace struct{ Name string }
 	}
 	var windows []struct {
 		Mapped     bool
 		Hidden     bool
 		Fullscreen int // 1 maximized, which leaves the bars and gaps; 2 fullscreen
-		Workspace  struct{ ID int }
+		Workspace  hyprlandSpace
 	}
 	if json.Unmarshal(monitors, &screens) != nil || json.Unmarshal(clients, &windows) != nil {
 		return false
@@ -113,7 +236,7 @@ func widgetHidden(monitors, clients []byte, name string) bool {
 			return true
 		}
 		for _, w := range windows {
-			if w.Mapped && !w.Hidden && w.Fullscreen >= 2 && w.Workspace.ID == m.ActiveWorkspace.ID {
+			if w.Mapped && !w.Hidden && w.Fullscreen >= 2 && w.Workspace.on(m.ActiveWorkspace.ID, m.SpecialWorkspace.Name) {
 				return true
 			}
 		}

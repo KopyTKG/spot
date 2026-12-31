@@ -235,13 +235,21 @@ func main() {
 
 	// Parse here too: errors should surface before any window or daemon, and
 	// we need to know whether the dialog wants stdin.
+	// A widget that is up is turned off also when its file no longer opens (#98).
+	failOrOff := func(format string, args ...any) {
+		if daemon.ToggleWidget(cfgPath) {
+			fmt.Fprintf(os.Stderr, "spot: the widget is turned off; "+format+"\n", args...)
+			os.Exit(protocol.ExitSubmitted)
+		}
+		failDialog(cfgPath, format, args...)
+	}
 	data, err := config.ReadFile(cfgPath)
 	if err != nil {
-		failDialog(cfgPath, "%v", err)
+		failOrOff("%v", err)
 	}
 	cfg, err := config.ParseConfigAt(cfgPath, data, os.LookupEnv)
 	if err != nil {
-		failDialog(cfgPath, "%s: %v", cfgPath, err)
+		failOrOff("%s: %v", cfgPath, err)
 	}
 	for _, w := range config.UnknownKeys(data) {
 		fmt.Fprintf(os.Stderr, "spot: %s: warning: %s\n", cfgPath, w)
@@ -268,7 +276,8 @@ func main() {
 	if cfg.Widget() && window {
 		failDialog(cfgPath, "a widget (layer = %q) is no window", cfg.Layer)
 	}
-	if cfg.Widget() && daemon.ToggleWidget(cfgPath) {
+	// Not only for a widget: its file may say something else by now.
+	if daemon.ToggleWidget(cfgPath) {
 		os.Exit(protocol.ExitSubmitted)
 	}
 	for _, it := range cfg.Items {

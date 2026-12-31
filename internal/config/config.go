@@ -39,9 +39,13 @@ type Config struct {
 	Window  bool   // a normal window, in a process of its own, instead of an overlay (#27)
 	Layer   string // "top", "overlay" (above fullscreen windows), or "bottom" / "background" (a widget, #91); default [daemon] layer, else top
 	Monitor string // widget: the monitor's name ("DP-1"), or "all" for one on each
-	Items   []Item
-	Submit  Submit
-	Opacity *Opacity
+	// Widget (#97): where it is relative to windows: "under", "above" or "reserve".
+	Placement string
+	Workspace any // widget: the workspaces it is shown on, a number, a name or a list
+	Order     int // placement = "reserve": where in the strip, lower first
+	Items     []Item
+	Submit    Submit
+	Opacity   *Opacity
 	// default [daemon] animation, else none.
 	Animation *Animation
 	// What that and daemon.toml come to. Set by the shell, which shows it.

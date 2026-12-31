@@ -186,6 +186,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 	var tickRow func(config.Row, bool)           // tick a row of a check page, or not
 	var showTicks func()
 	drawing := false // a tick box is set from code, not ticked
+	var reflow *movingRows
 	factory := gtk.NewSignalListItemFactory()
 	d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
 		if li, ok := obj.Cast().(*gtk.ListItem); ok {
@@ -214,6 +215,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			box.Append(lbl)
 			li.SetChild(box)
 			rowItems = append(rowItems, li)
+			reflow.add(li)
 			if len(cfg.Actions) > 0 {
 				onRow(box, li)
 			}
@@ -233,6 +235,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 		drawRow(li)
 	}))
 	lv := gtk.NewListView(selection, &factory.ListItemFactory)
+	reflow = moveRows(cfg, lv, model)
 	lv.AddCSSClass("spot-list")
 	scrolled := gtk.NewScrolledWindow()
 	scrolled.SetMinContentHeight(height)
@@ -680,6 +683,7 @@ func newMenu(cfg *config.Config, path, page string, env []string, dir string, ba
 			way = enterBack
 		}
 		depth = len(m.history)
+		reflow.forget() // a page comes as a whole
 		if paint != nil && d.depart != nil {
 			d.depart(paint, row, way)
 		}

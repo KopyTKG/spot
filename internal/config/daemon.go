@@ -104,6 +104,24 @@ func expandPath(p, base string) string {
 
 var Daemon = sync.OnceValue(loadDaemonConfig)
 
+// DaemonWidgets is the widgets list as daemon.toml has it now; Daemon keeps what
+// it had at the start.
+func DaemonWidgets() ([]string, error) {
+	path := daemonConfigPath()
+	data, err := ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	c, err := parseDaemonConfig(data, filepath.Dir(path))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return c.Widgets, nil
+}
+
 // loadDaemonConfig reads daemon.toml. A missing file means defaults; a broken
 // one is reported and also means defaults, so a typo there never stops a
 // dialog from showing.

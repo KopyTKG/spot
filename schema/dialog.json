@@ -1143,12 +1143,25 @@
       ],
       "description": "Fading with the pointer inside or outside."
     },
+    "order": {
+      "description": "Widget with placement = \"reserve\": where in the shared strip, lower first. Ties go by the file's name.",
+      "type": "integer"
+    },
     "page": {
       "additionalProperties": {
         "$ref": "#/definitions/Page"
       },
       "description": "The pages of a menu, by name.",
       "type": "object"
+    },
+    "placement": {
+      "description": "Makes the config a widget: \"under\" windows, \"above\" them, or \"reserve\", a strip windows are laid out around.",
+      "enum": [
+        "under",
+        "above",
+        "reserve"
+      ],
+      "type": "string"
     },
     "replace": {
       "description": "For a dialog on a keybind: asked for while another dialog shows, it takes that one's place (which is cancelled) instead of waiting; it waits only while that one, or one it covers, runs its submit.exec or a mod call.",
@@ -1188,6 +1201,9 @@
     "window": {
       "description": "Show it as a normal window, which can be moved, tiled and left open, instead of an overlay. The same as spot --window. Not with a password.",
       "type": "boolean"
+    },
+    "workspace": {
+      "description": "Widget: the workspaces it is shown on, a number, a name or a list, such as 6 or [6, \"web\"]. Hyprland and Sway."
     }
   },
   "title": "spot dialog or menu",

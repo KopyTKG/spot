@@ -83,6 +83,7 @@ func RunOneshot(req protocol.Request) protocol.Response {
 			}
 		}
 	}
+	var closeOthers func() // the processes of a widget's other monitors
 	if j.Cfg.Widget() {
 		if ofMonitor == "" {
 			stop, only := onWindowAsked(req.Config, func() {
@@ -123,9 +124,26 @@ func RunOneshot(req protocol.Request) protocol.Response {
 				later: func(d time.Duration, f func()) { time.AfterFunc(d, func() { onMain(f) }) },
 			}
 			w.Changed = others.update
+			closeOthers = others.close
 			defer others.close()
 		}
 		sh.AsWidget(w)
+	}
+	var reload atomic.Bool
+	if j.Cfg.Widget() && ofMonitor == "" { // the others are started anew with it
+		var change func()
+		change = func() {
+			onMain(func() {
+				if cur := sh.Sched.Cur; cur != nil && sh.Busy(cur) {
+					time.AfterFunc(time.Second, change)
+					return
+				}
+				reload.Store(true)
+				sh.Sched.DismissAll()
+				app.Quit()
+			})
+		}
+		defer followFiles(req, j.Cfg, j.CSS, change)()
 	}
 	app.ConnectActivate(func() {
 		sh.Init()
@@ -141,6 +159,12 @@ func RunOneshot(req protocol.Request) protocol.Response {
 		j.Backend.Stop()
 	}
 	endBySignal()
+	if reload.Load() {
+		if closeOthers != nil {
+			closeOthers()
+		}
+		again(widgetStart + "=1")
+	}
 
 	select {
 	case r := <-j.Reply:

@@ -89,23 +89,25 @@ func ValidLayer(layer string) bool {
 	return layer == "" || layer == "top" || layer == "overlay"
 }
 
-// Widget reports whether the config is a desktop widget: under the windows, in
-// a process of its own, and there until it is turned off (#91).
-func (c *Config) Widget() bool { return c.Layer == "bottom" || c.Layer == "background" }
-
 func (c *Config) checkWidget() error {
+	if c.Layer != "" && c.Layer != "bottom" && c.Layer != "background" && !ValidLayer(c.Layer) {
+		return fmt.Errorf("layer: unknown layer %q (want \"top\", \"overlay\", \"bottom\" or \"background\")", c.Layer)
+	}
+	if err := c.checkPlacement(); err != nil {
+		return err
+	}
 	if !c.Widget() {
 		if !ValidLayer(c.Layer) {
 			return fmt.Errorf("layer: unknown layer %q (want \"top\", \"overlay\", \"bottom\" or \"background\")", c.Layer)
 		}
 		if c.Monitor != "" {
-			return errors.New("monitor only applies to a widget (layer = \"bottom\" or \"background\")")
+			return errors.New("monitor only applies to a widget (placement, or layer = \"bottom\" or \"background\")")
 		}
 		return nil
 	}
 	switch {
 	case c.Window:
-		return errors.New("a widget (layer = \"" + c.Layer + "\") is no window")
+		return errors.New("a widget is no window")
 	case c.HasPassword():
 		return errors.New("a widget cannot ask for a password")
 	case c.IsMenu():

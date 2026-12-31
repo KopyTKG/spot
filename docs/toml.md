@@ -146,6 +146,9 @@ has `:focus-visible` to style.
 | `replace` | `false` | For dialogs bound to a key: asked for while another dialog is showing, this one **takes its place** instead of waiting. The one showing, and any it covers, are cancelled (status 1); the window stays up, so nothing flickers. Waiting requests keep waiting. With `toggle` too, the same key again closes it and another key switches; without it, the same key again does nothing. A dialog still running its `submit.exec` or a mod call, on screen or covered, is not replaced: the request waits until the command is over, and then replaces the dialog if it is still up (the command failed and `on_error = "show"` kept it). Asked for again meanwhile, it still waits as one request; another replacing dialog asked for meanwhile waits in its place. The same as `spot --replace`. **Whatever is showing is cancelled**, also a dialog a script waits on, which then reads status 1 as "no": bind it to launchers and menus |
 | `window` | `false` | Show it as a [normal window](#a-normal-window) instead of an overlay |
 | `layer` | `layer` in [daemon.toml](daemon.md), else `top` | The layer-shell layer: `top`, under fullscreen windows, or `overlay`, above them (a launcher or a menu over a game or a fullscreen video). A dialog opened from another, or with `--sub`, takes the layer of the one it covers unless it names its own `bottom` or `background` makes it a [desktop widget](#desktop-widgets). |
+| `placement` | | `under`, `above` or `reserve`: a [desktop widget](#desktop-widgets) and [where it is relative to windows](#windows-under-above-or-beside) |
+| `workspace` | all | Widget: the [workspaces](#workspaces) it is shown on, such as `6` or `[6, "web"]` |
+| `order` | `0` | Widget with `placement = "reserve"`: its place in the shared strip, lower first |
 | `monitor` | | Widgets only: a monitor's name (`DP-1`), or `all` for one on each |
 | `keyboard_release` | `keyboard_release` in [daemon.toml](daemon.md), else `false` | Hyprland: an `exclusive` dialog [lets the keyboard go](#letting-the-keyboard-go) while the pointer is on another monitor |
 | `keyboard` | `exclusive` | Layer-shell keyboard mode: `exclusive` (always has keys), `on-demand` (focus like a normal window), `none` |
@@ -185,7 +188,7 @@ where the pointer is; elsewhere the key does nothing.
 
 ### Desktop widgets
 
-`layer = "bottom"` (under the windows) or `"background"` (under those too) makes a config a widget:
+`placement`, or `layer = "bottom"` (under the windows) or `"background"` (under those too), makes a config a widget:
 
 - It is shown by a process of its own and stays until turned off: **asking for it again turns it off**. Esc,
   `--dismiss`, `replace` and clicks beside it do not touch it, and it does not fade.
@@ -197,11 +200,48 @@ where the pointer is; elsewhere the key does nothing.
 - Its layer namespace is `spot-widget-<config name>`, for the compositor's layer rules.
 - `spot.css` beside your configs, if there is one, is loaded first; the widget's `style` only says what differs.
 - `widgets = ["clock", "temps"]` in [daemon.toml](daemon.md) puts them up when the daemon starts.
+- It **follows its files**: when the config, a file it includes, its stylesheet or `spot.css` changes, it loads them
+  again by itself. A change that would not open (it does not parse, is not a widget any more, or a
+  [setup](#setups-approving-what-your-configs-run) has not approved it) leaves what is up as it is, says so in the log,
+  and is loaded once it would open, for example after `spot configs allow`. Asking for the widget turns it off
+  all the same, also with its file broken or gone. A widget with rows from stdin does not
+  reload.
 - Commands, stylesheets and backends are checked against a [setup's approval](#setups-approving-what-your-configs-run) as a dialog's are.
 
-While it cannot be seen it reads nothing on its `refresh`, and reads once as soon as it is seen again. On
-Hyprland that means a fullscreen window on its monitor, or the screen being off: windows that only lie over it do not
-count, as it may show through them. Other compositors decide this themselves. A clock and a watched file cost no
+#### Windows: under, above or beside
+
+| `placement` | The widget | `layer` |
+|---|---|---|
+| `"under"` | is below windows | `bottom` (default) or `background` |
+| `"above"` | stays over windows | `top` (default, fullscreen windows still cover it) or `overlay` |
+| `"reserve"` | has a strip of the monitor that windows are laid out around | `bottom` (default), or any |
+
+```toml
+placement = "reserve"
+anchor = "top right"   # the strip is on the right
+order = 1              # its place in the strip, lower first
+```
+
+Widgets with `placement = "reserve"` on the same monitor and edge **share one strip** and stack in it by `order`, then by
+file name. The strip is as wide as the widest of them, margins counted, so they need no hand-counted margins. A side
+in `anchor` makes it a column; else `top` or `bottom` makes it a row. `anchor = "bottom right"` stacks from the bottom.
+The strip takes the whole edge, and is given back when its last widget is hidden or turned off. Widgets that do not
+fit along it run off the screen, and the log says so.
+
+#### Workspaces
+
+`workspace = 6`, `workspace = "web"` or `workspace = [6, "web"]` shows the widget only while its monitor shows one of
+those workspaces; without `monitor` it follows them to whichever monitor does. Turning it on and off works as ever,
+also while it is hidden. With `placement = "reserve"`, windows are laid out again as it comes and goes. This needs
+Hyprland or Sway; elsewhere the widget shows on all workspaces and the log says so.
+
+#### While unseen
+
+While it cannot be seen it reads nothing on its `refresh`, and reads once as soon as it is seen again. On Hyprland
+that means: off its workspaces, the screen off, a fullscreen window on its monitor, or, for one under the windows,
+windows covering all of it. That last does not count while `decoration:active_opacity` or `inactive_opacity` is below
+1, as it shows through. A window that is see-through by itself (a terminal with a transparent background) is not
+known to be: the widget behind it holds the value it had. Other compositors decide what is covered themselves. A clock and a watched file cost no
 command and go on. For pushed values give it a
 [`[backend]`](#backend) or a mod. Example: [widget.toml](../examples/components/widget.toml).
 
@@ -282,6 +322,10 @@ GTK does not know is reported in the log, and nothing moves.
 
 It applies to a dialog opening, closing and taking another's place, to the pages of a menu, to [`tabs`](#tabs), and
 to the selected application's icon growing (`icon_size_selected`, timed as what comes in).
+
+Where one dialog takes another's place and both ways move, **the card resizes** from the old size to the new (not with
+`custom`, whose CSS says itself what moves). With `[animation.in]` on, the **rows of a list** and of a menu page ease in
+and slide to their new places as you type and as groups fold open and closed; a row that goes is gone at once.
 
 Nothing typed waits: what comes in has the keyboard from the start, and what leaves is a picture that takes no
 input. A dialog shown without the daemon ends the out `duration` later, once it has left. In a window and a widget

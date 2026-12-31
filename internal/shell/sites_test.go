@@ -23,6 +23,7 @@ var started = map[string]int{
 	"cmd/spot-mod-host/main.go":      1, // itself, once more
 	"internal/client/client.go":      2, // spot daemon; /usr/bin/systemctl start spot.service
 	"internal/daemon/widget.go":      1, // spot itself, for a widget of daemon.toml or of one more monitor
+	"internal/daemon/reload.go":      1, // spot itself, for a widget whose files changed
 	"mods_ask.go":                    1, // spot watch: itself again, the new binary once upgraded under it
 	"internal/modd/stale.go":         2, // /usr/bin/systemctl
 	"internal/provider/run.go":       2, // a mod's program, checked against its own approval
