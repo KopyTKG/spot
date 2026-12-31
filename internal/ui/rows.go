@@ -134,6 +134,14 @@ func (r *movingRows) laidOut(ms int) {
 	if !changed || before == nil {
 		return
 	}
+	// Where a row went that is no longer listed. One that is new there has taken
+	// its place, as a row read again with another value does: it does not come in.
+	gone := map[int]bool{}
+	for key, y := range before {
+		if _, listed := places[key]; !listed {
+			gone[y] = true
+		}
+	}
 	r.turn = !r.turn
 	turn := "a"
 	if r.turn {
@@ -142,7 +150,7 @@ func (r *movingRows) laidOut(ms int) {
 	for key, row := range rows {
 		was, there := before[key]
 		d := was - places[key]
-		if there && d == 0 {
+		if there && d == 0 || !there && gone[places[key]] {
 			continue
 		}
 		if !there {
