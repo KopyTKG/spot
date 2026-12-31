@@ -25,33 +25,45 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/manage"
 	"gitlab.com/KopyTKG/spot/internal/visible"
+	"gitlab.com/KopyTKG/spot/internal/widgetrun"
 )
 
 // managerCSS is the whole look of the window, the text view's apart.
 const managerCSS = `
-window.spot-manager { all: initial; color: #e8e8e8; background-color: #1c1c1c; font-family: sans-serif; font-size: 10pt; font-weight: normal; font-style: normal; }
+window.spot-manager { all: initial; color: #e6e8ee; background-color: #15161a; font-family: sans-serif; font-size: 10pt; font-weight: normal; font-style: normal; }
 .spot-manager * { all: unset; }
-.spot-manager headerbar { background-color: #262626; border-bottom: 1px solid #555555; padding: 4px 8px; min-height: 30px; }
-.spot-manager headerbar button { padding: 4px; border-radius: 4px; }
-.spot-manager .spot-manager-actions { padding-top: 6px; }
-.spot-manager button.spot-manager-action { padding: 4px 12px; margin-right: 8px; border-radius: 4px; background-color: #333333; border: 1px solid #666666; }
-.spot-manager button.spot-manager-action:hover, .spot-manager button.spot-manager-action:focus-visible { background-color: #3b5b8f; }
-.spot-manager headerbar button:hover, .spot-manager headerbar button:focus-visible { background-color: #3b5b8f; }
+.spot-manager headerbar { background-color: #1b1d23; border-bottom: 1px solid #2b2e37; padding: 6px 10px; min-height: 32px; }
+.spot-manager headerbar button { padding: 5px; border-radius: 6px; color: #9aa0ad; }
+.spot-manager headerbar button:hover, .spot-manager headerbar button:focus-visible { color: #ffffff; background-color: #2c303b; }
 .spot-manager .spot-manager-title { font-weight: bold; }
-.spot-manager .spot-manager-column { background-color: #222222; border-right: 1px solid #444444; }
-.spot-manager list row { padding: 4px 10px; }
-.spot-manager list row:selected { color: #ffffff; background-color: #2f4a75; }
-.spot-manager list row:focus { outline: 2px solid #8fb4ff; outline-offset: -2px; }
-.spot-manager .spot-manager-heading { padding: 8px 10px 2px 10px; color: #a0a0a0; font-weight: bold; font-size: 9pt; }
-.spot-manager .spot-manager-sub { color: #a0a0a0; font-size: 9pt; }
-.spot-manager .spot-manager-warn { color: #ffb0b0; font-weight: bold; }
-.spot-manager .spot-manager-header { padding: 8px 12px; border-bottom: 1px solid #444444; }
-.spot-manager .spot-manager-name { font-weight: bold; font-size: 12pt; }
-.spot-manager .spot-manager-keys { color: #a0a0a0; font-size: 9pt; padding-top: 4px; }
-.spot-manager scrollbar { background-color: #262626; }
-.spot-manager scrollbar slider { background-color: #808080; border-radius: 4px; margin: 2px; }
-.spot-manager scrollbar.vertical slider { min-width: 8px; min-height: 24px; }
-.spot-manager scrollbar.horizontal slider { min-height: 8px; min-width: 24px; }
+.spot-manager .spot-manager-column { background-color: #1b1d23; border-right: 1px solid #2b2e37; }
+.spot-manager .spot-manager-pages { background-color: #181a1f; }
+.spot-manager list { padding: 6px 0; }
+.spot-manager list row { margin: 1px 8px; padding: 6px 10px; border-radius: 8px; }
+.spot-manager list row:hover { background-color: #242731; }
+.spot-manager list row:selected { color: #ffffff; background-color: #303a57; }
+.spot-manager list row:focus-visible { outline: 2px solid #8aadf4; outline-offset: -2px; }
+.spot-manager .spot-manager-heading { padding: 14px 18px 4px 18px; color: #7d8494; font-weight: bold; font-size: 8pt; letter-spacing: 1px; }
+.spot-manager .spot-manager-dot { min-width: 8px; min-height: 8px; margin: 5px 10px 0 0; border-radius: 4px; background-color: #4b505d; }
+.spot-manager .spot-manager-dot.ok { background-color: #8bd5a0; }
+.spot-manager .spot-manager-dot.warn { background-color: #f2a0a8; }
+.spot-manager .spot-manager-sub { color: #8d94a3; font-size: 9pt; }
+.spot-manager .spot-manager-warn { color: #f2a0a8; }
+.spot-manager .spot-manager-header { padding: 16px 20px 14px 20px; }
+.spot-manager .spot-manager-name { font-weight: bold; font-size: 15pt; }
+.spot-manager .spot-manager-state { color: #c3c8d4; }
+.spot-manager .spot-manager-actions { padding-top: 12px; }
+.spot-manager button.spot-manager-action { padding: 6px 16px; margin-right: 8px; border-radius: 8px; background-color: #262a34; border: 1px solid #3a3f4d; }
+.spot-manager button.spot-manager-action:hover { background-color: #323746; }
+.spot-manager button.spot-manager-action:focus-visible { outline: 2px solid #8aadf4; outline-offset: 2px; }
+.spot-manager button.spot-manager-primary { color: #12141a; background-color: #8aadf4; border-color: #8aadf4; font-weight: bold; }
+.spot-manager button.spot-manager-primary:hover { background-color: #a6c1f8; }
+.spot-manager button.spot-manager-danger { color: #f2a0a8; }
+.spot-manager .spot-manager-body { margin: 0 20px; border: 1px solid #2b2e37; border-radius: 10px; }
+.spot-manager .spot-manager-keys { color: #7d8494; font-size: 9pt; padding: 8px 20px 10px 20px; }
+.spot-manager scrollbar slider { background-color: #4b505d; border-radius: 4px; margin: 2px; }
+.spot-manager scrollbar.vertical slider { min-width: 6px; min-height: 24px; }
+.spot-manager scrollbar.horizontal slider { min-height: 6px; min-width: 24px; }
 `
 
 // Overview is what the window shows, gathered anew on F5.
@@ -76,13 +88,13 @@ type managed struct {
 func (e managed) heading() string {
 	switch {
 	case e.waiting != nil:
-		return "Waiting for review"
+		return "WAITING FOR REVIEW"
 	case e.widget != nil:
-		return "Widgets"
+		return "WIDGETS"
 	case e.setup != nil:
-		return "Setups"
+		return "SETUPS"
 	}
-	return "Mods"
+	return "MODS"
 }
 
 // waits reports whether e is to be read and approved: changed, or never
@@ -157,7 +169,7 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 	m.win.SetTitle("spot manage")
 	m.win.SetDefaultSize(1200, 760)
 	bar := gtk.NewHeaderBar()
-	title := gtk.NewLabel("spot manage: widgets, mods and setups")
+	title := gtk.NewLabel("spot manage")
 	title.AddCSSClass("spot-manager-title")
 	bar.SetTitleWidget(title)
 	m.win.SetTitlebar(bar)
@@ -194,11 +206,15 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 	m.name, m.state, m.about = gtk.NewLabel(""), gtk.NewLabel(""), gtk.NewLabel("")
 	m.name.AddCSSClass("spot-manager-name")
 	m.about.AddCSSClass("spot-manager-sub")
-	header := gtk.NewBox(gtk.OrientationVertical, 2)
+	// Nothing to say takes no line.
+	m.about.SetVisible(false)
+	m.about.NotifyProperty("label", func() { m.about.SetVisible(m.about.Text() != "") })
+	m.state.AddCSSClass("spot-manager-state")
+	header := gtk.NewBox(gtk.OrientationVertical, 4)
 	header.AddCSSClass("spot-manager-header")
 	m.keys = gtk.NewLabel("")
 	m.keys.AddCSSClass("spot-manager-keys")
-	for _, l := range []*gtk.Label{m.name, m.state, m.about, m.keys} {
+	for _, l := range []*gtk.Label{m.name, m.state, m.about} {
 		l.SetXAlign(0)
 		l.SetWrap(true)
 		l.SetWrapMode(pango.WrapWordChar)
@@ -216,7 +232,14 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 	}
 	m.actions = m.actionList()
 	for _, a := range m.actions {
-		m.buttons = append(m.buttons, button(func() { m.press(a.key) }))
+		b := button(func() { m.press(a.key) })
+		switch a.key {
+		case "A":
+			b.AddCSSClass("spot-manager-primary")
+		case "R":
+			b.AddCSSClass("spot-manager-danger")
+		}
+		m.buttons = append(m.buttons, b)
 	}
 	m.cancel = button(func() { m.stop() })
 	m.cancel.SetLabel("Cancel (Esc)")
@@ -225,7 +248,16 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 	right := gtk.NewBox(gtk.OrientationVertical, 0)
 	right.SetHExpand(true)
 	right.Append(header)
-	right.Append(m.text.Widget())
+	frame := gtk.NewBox(gtk.OrientationVertical, 0)
+	frame.AddCSSClass("spot-manager-body")
+	frame.SetOverflow(gtk.OverflowHidden)
+	frame.SetVExpand(true)
+	frame.Append(m.text.Widget())
+	right.Append(frame)
+	m.keys.SetXAlign(0)
+	m.keys.SetWrap(true)
+	m.keys.SetWrapMode(pango.WrapWordChar)
+	right.Append(m.keys)
 
 	column := func(list *gtk.ListBox, width int) gtk.Widgetter {
 		s := gtk.NewScrolledWindow()
@@ -237,8 +269,10 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 		return s
 	}
 	body := gtk.NewBox(gtk.OrientationHorizontal, 0)
-	body.Append(column(m.items, 260))
-	body.Append(column(m.pages, 260))
+	pages := column(m.pages, 210)
+	gtk.BaseWidget(pages).AddCSSClass("spot-manager-pages")
+	body.Append(column(m.items, 270))
+	body.Append(pages)
 	body.Append(right)
 	m.win.SetChild(body)
 
@@ -298,7 +332,7 @@ func (m *Manager) reload() {
 			pick = i
 		}
 		title, sub, warn := m.describe(e)
-		m.items.Append(twoLines(title, sub, warn))
+		m.items.Append(itemRow(m.tone(e), title, sub, warn))
 	}
 	m.items.SelectRow(m.items.RowAtIndex(pick))
 }
@@ -347,6 +381,33 @@ func (m *Manager) describe(e managed) (title, sub string, warn bool) {
 	}
 	said := manage.SetupSaid(*e.setup)
 	return manage.SetupName(m.seen.Store.Home, *e.setup), said, e.setup.State != approval.Approved || !e.setup.Editing.IsZero()
+}
+
+// tone is the colour of a row's dot: what is to be looked at, what is well, or
+// neither. The row says it in words too.
+func (m *Manager) tone(e managed) string {
+	if _, _, warn := m.describe(e); warn {
+		return "warn"
+	}
+	switch {
+	case e.widget != nil && e.widget.State == widgetrun.Up,
+		e.mod != nil && e.mod.State == approval.Approved && !m.seen.ModOff[e.mod.Name],
+		e.setup != nil && e.note == "":
+		return "ok"
+	}
+	return "off"
+}
+
+// itemRow is a row of the first column: a dot, and the two lines.
+func itemRow(tone, title, sub string, warn bool) gtk.Widgetter {
+	dot := gtk.NewBox(gtk.OrientationHorizontal, 0)
+	dot.AddCSSClass("spot-manager-dot")
+	dot.AddCSSClass(tone)
+	dot.SetVAlign(gtk.AlignStart)
+	row := gtk.NewBox(gtk.OrientationHorizontal, 0)
+	row.Append(dot)
+	row.Append(twoLines(title, sub, warn))
+	return row
 }
 
 // twoLines is a row: a name, and below it what it is.

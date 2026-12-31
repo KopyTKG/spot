@@ -92,7 +92,7 @@ func bufferText(tv *TextView) string {
 func TestManagerListsModsAndSetups(t *testing.T) {
 	m := openManager(t)
 	got := strings.Join(labels(m.items), " | ")
-	for _, want := range []string{"Mods", "ch | provider · CHANGED", "fresh | provider · not approved", "ok | provider · approved", "Setups", "~/dots | not approved"} {
+	for _, want := range []string{"MODS", "ch | provider · CHANGED", "fresh | provider · not approved", "ok | provider · approved", "SETUPS", "~/dots | not approved"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in %q", want, got)
 		}
