@@ -92,6 +92,14 @@ func modsCommand(args []string) int {
 		if !mod.ValidName(name) {
 			return fail("%q is not a mod's name", args[0])
 		}
+		s, err := modStore()
+		if err != nil {
+			return fail("%v", err)
+		}
+		// One that is gone can still be taken off the list.
+		if st, err := os.Stat(filepath.Join(s.Mods, name)); (err != nil || !st.IsDir()) && !(verb == "enable" && disabled.Is(disabled.Mod, name)) {
+			return fail("there is no mod %s: see spot mods", name)
+		}
 		if err := disabled.Set(disabled.Mod, name, verb == "disable"); err != nil {
 			return fail("%v", err)
 		}

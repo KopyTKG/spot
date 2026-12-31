@@ -11,7 +11,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 )
 
 // The kinds of what can be switched off. A widget is named by the resolved path
@@ -56,13 +58,23 @@ func read(path string) (map[string]bool, error) {
 	return off, err
 }
 
+// entry is the list's line for it. A file name may hold a line break, which is
+// then written quoted: a widget is a full path and a mod's name is plain, so
+// neither is taken for the other.
+func entry(kind, name string) string {
+	if strings.Contains(name, "\n") {
+		name = strconv.Quote(name)
+	}
+	return kind + " " + name
+}
+
 // Is reports whether the widget or mod is switched off.
 func Is(kind, name string) bool {
 	if kind == Widget {
 		name = Resolve(name)
 	}
 	off, _ := read(Path())
-	return off[kind+" "+name]
+	return off[entry(kind, name)]
 }
 
 // Set switches it off, or on again.
@@ -74,20 +86,26 @@ func Set(kind, name string, off bool) error {
 	if kind == Widget {
 		name = Resolve(name)
 	}
-	if strings.ContainsAny(name, "\n") {
-		return errors.New("a name with a line break cannot be listed")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
 	}
-	list, err := read(path) // another process may have written meanwhile
+	// Read and written by one at a time, or one change undoes another.
+	lock, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close() // unlocks
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return err
+	}
+	list, err := read(path)
 	if err != nil {
 		return err
 	}
 	if off {
-		list[kind+" "+name] = true
+		list[entry(kind, name)] = true
 	} else {
-		delete(list, kind+" "+name)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
+		delete(list, entry(kind, name))
 	}
 	f, err := os.CreateTemp(filepath.Dir(path), "disabled-*.tmp")
 	if err != nil {

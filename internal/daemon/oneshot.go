@@ -170,7 +170,13 @@ func RunOneshot(req protocol.Request) protocol.Response {
 				app.Quit()
 			})
 		}
-		defer followFiles(req, j.Cfg, j.CSS, change)()
+		gone := func() {
+			onMain(func() {
+				sh.Sched.DismissAll()
+				app.Quit()
+			})
+		}
+		defer followFiles(req, j.Cfg, j.CSS, change, gone)()
 	}
 	app.ConnectActivate(func() {
 		sh.Init()

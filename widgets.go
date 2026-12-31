@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
@@ -26,7 +27,8 @@ const widgetsUsage = `usage: spot widgets [list] [--json]    every widget, and w
        spot widgets hide <name>        keep it running, out of sight
        spot widgets log <name>         what it said, and why it did not open
 
-<name> is a config's file name without .toml, or its path.
+<name> is a config's file name without .toml, or its path. After --, a name
+may start with -.
 `
 
 // widgetsCommand is `spot widgets ...` (#100).
@@ -37,7 +39,11 @@ func widgetsCommand(args []string) int {
 	}
 	asJSON := false
 	var rest []string
-	for _, a := range args {
+	for i, a := range args {
+		if a == "--" { // what follows is a name, whatever it looks like
+			rest = append(rest, args[i+1:]...)
+			break
+		}
 		switch a {
 		case "--json":
 			asJSON = true
@@ -92,10 +98,35 @@ func widgetsCommand(args []string) int {
 		fmt.Print(approval.Visible(string(b)))
 		return 0
 	}
+	// What it said before it was last started says nothing of this time.
+	starts := !widgetrun.Running(w.Path) && (verb == "show" && w.Enabled ||
+		verb == "enable" && w.AtStart && os.Getenv("WAYLAND_DISPLAY") != "")
+	if starts {
+		widgetrun.Forget(w.Path)
+	}
 	if err := switchWidget(w, verb); err != nil {
 		return modsError("%v", err)
 	}
+	if starts {
+		if err := cameUp(w.Path); err != nil {
+			return modsError("%v", err)
+		}
+	}
 	return 0
+}
+
+// cameUp waits for a widget just started to be up, or to say why it did not
+// open. One that says neither in time is left to it.
+func cameUp(path string) error {
+	for until := time.Now().Add(5 * time.Second); time.Now().Before(until); time.Sleep(50 * time.Millisecond) {
+		switch now := widgetrun.Now(path); now.State {
+		case widgetrun.Up, widgetrun.Hidden:
+			return nil
+		case widgetrun.Failed:
+			return errors.New(approval.Oneline(now.Reason))
+		}
+	}
+	return nil
 }
 
 // switchWidget does enable, disable, show or hide.
