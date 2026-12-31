@@ -181,6 +181,7 @@ Not tied to a release above:
 | 0.22.0 | `[animation]`: dialogs, menu pages and tabs slide or fade in; widgets stop reading while unseen and restart a dead per-monitor process ([#93](https://github.com/KopyTKG/spot/issues/93) to [#96](https://github.com/KopyTKG/spot/issues/96)) |
 | 0.23.0 | Animations out as well as in, set apart with `[animation.in]` and `[animation.out]`; `slide-up`, `slide-down`, `zoom` and custom CSS styles ([#93](https://github.com/KopyTKG/spot/issues/93)) |
 | 0.24.0 | Widgets under or above windows or reserving a shared strip, limited to chosen workspaces, reloading as their files change; cards resize and list rows move ([#93](https://github.com/KopyTKG/spot/issues/93), [#96](https://github.com/KopyTKG/spot/issues/96) to [#98](https://github.com/KopyTKG/spot/issues/98)) |
+| 0.24.1 | A reserve strip takes what bars and panels leave, instead of squeezing a bar ([#99](https://github.com/KopyTKG/spot/issues/99)) |
 
 ## Not planned
 
