@@ -3,8 +3,11 @@
 package ui
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,7 +65,7 @@ func openManager(t *testing.T) *Manager {
 	m := newManager(func() Overview {
 		mods, err := manage.Mods(s, nil)
 		return Overview{Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s)}
-	}, nil)
+	}, ManagerActions{})
 	m.win.Present()
 	t.Cleanup(m.win.Destroy)
 	if !pump(func() bool { return m.text.scroll.VAdjustment().PageSize() > 0 }) {
@@ -96,7 +99,7 @@ func TestManagerListsModsAndSetups(t *testing.T) {
 	}
 	// What waits for review comes first: the changed mod, the one never
 	// approved and the setup; not the approved one.
-	if m.name.Text() != "Waiting for review" || !strings.Contains(bufferText(m.text), "no way to approve them all at once") {
+	if m.name.Text() != "Waiting for review" || !strings.Contains(bufferText(m.text), "Nothing is approved by opening this window") {
 		t.Errorf("%q %q", m.name.Text(), bufferText(m.text))
 	}
 	w := bufferText(m.text)
@@ -229,71 +232,83 @@ window, window.spot-manager, .spot-manager, .spot-manager *, headerbar, list, ro
 	}
 }
 
-// A and R open a terminal for the one row chosen, and for nothing else: there
-// is no way to approve more than one thing at once, and nothing is approved in
-// the window (#61).
-func TestManagerApprovesOneThingAtATerminal(t *testing.T) {
-	m := openManager(t)
-	var calls [][]string
-	m.open = func(args ...string) error {
-		calls = append(calls, args)
-		return nil
+// fakeActions records what the window asks to have done. What asks for a
+// password waits until finish is called.
+type fakeActions struct {
+	calls     []string
+	finish    chan error
+	cancelled int
+}
+
+func (f *fakeActions) actions() ManagerActions {
+	run := func() (Run, error) {
+		done := make(chan error, 1)
+		f.finish = done
+		return Run{Wait: func() error { return <-done }, Cancel: func() { f.cancelled++; done <- errors.New("cancelled") }}, nil
 	}
-	m.focusItems()
-	// The row of what waits approves nothing, not even all of it.
-	m.key(gdk.KEY_a, 0)
-	if len(calls) != 0 {
-		t.Fatalf("the waiting row opened %v", calls)
-	}
-	m.items.SelectRow(m.items.RowAtIndex(1)) // ch
-	m.key(gdk.KEY_a, 0)
-	// Held, or pressed again before coming back: no second terminal.
-	m.key(gdk.KEY_a, 0)
-	m.key(gdk.KEY_a, 0)
-	if len(calls) != 1 || !strings.Contains(m.keys.Text(), "already open") {
-		t.Fatalf("repeated: %v %q", calls, m.keys.Text())
-	}
-	m.away = false                           // back in the window
-	m.items.SelectRow(m.items.RowAtIndex(4)) // the setup
-	m.key(gdk.KEY_A, 0)
-	m.away = false
-	m.items.SelectRow(m.items.RowAtIndex(3)) // ok
-	m.key(gdk.KEY_r, 0)
-	want := "approve mod ch | approve setup " + m.seen.Store.Home + "/dots | revoke mod ok"
-	var got []string
-	for _, c := range calls {
-		got = append(got, strings.Join(c, " "))
-	}
-	if strings.Join(got, " | ") != want {
-		t.Errorf("opened %q, want %q", strings.Join(got, " | "), want)
-	}
-	if !m.away || !strings.Contains(m.keys.Text(), "A terminal is open") {
-		t.Errorf("away %v, %q", m.away, m.keys.Text())
-	}
-	m.away = false
-	// Typed into the text view's search, a is a letter.
-	m.text.openSearch()
-	pump(func() bool { return m.text.typing() })
-	if m.key(gdk.KEY_a, 0) || len(calls) != 3 {
-		t.Error("a in the search opened a terminal")
-	}
-	// Ctrl+A is not A.
-	m.text.Focus()
-	if m.key(gdk.KEY_a, gdk.ControlMask); len(calls) != 3 {
-		t.Error("Ctrl+A opened a terminal")
+	return ManagerActions{
+		Approve: func(items []approval.Listed) (Run, error) {
+			var said []string
+			for _, i := range items {
+				said = append(said, i.Kind+" "+filepath.Base(i.Name))
+			}
+			f.calls = append(f.calls, "approve "+strings.Join(said, ", "))
+			return run()
+		},
+		Revoke: func(kind, name string) (Run, error) {
+			f.calls = append(f.calls, "revoke "+kind+" "+name)
+			return run()
+		},
+		Mod: func(name string, off bool) error {
+			f.calls = append(f.calls, fmt.Sprintf("mod %s off=%v", name, off))
+			return nil
+		},
 	}
 }
 
-// What the window can do is one row at a time: its list chooses one row, and
-// nothing in it acts on more.
-func TestManagerHasNoApproveAll(t *testing.T) {
+// A approves what the row lists, all of it at once on the row of what waits,
+// and one prompt is up at a time (#101).
+func TestManagerApprovesWhatItLists(t *testing.T) {
 	m := openManager(t)
-	if m.items.SelectionMode() != gtk.SelectionBrowse {
-		t.Error("the list can choose more than one row")
+	f := &fakeActions{}
+	m.do = f.actions()
+	m.focusItems()
+	m.key(gdk.KEY_a, 0)
+	// Held, or pressed again: no second prompt, and no other action.
+	m.key(gdk.KEY_a, 0)
+	m.key(gdk.KEY_r, 0)
+	if want := []string{"approve mod ch, mod fresh, setup dots"}; !slices.Equal(f.calls, want) {
+		t.Fatalf("%q", f.calls)
 	}
-	for _, l := range labels(m.win) {
-		if strings.Contains(strings.ToLower(l), "approve all") {
-			t.Errorf("label %q", l)
-		}
+	if m.name.Text() != "Waiting for your password or security key" || !m.cancel.Visible() {
+		t.Errorf("%q, cancel %v", m.name.Text(), m.cancel.Visible())
+	}
+	m.key(gdk.KEY_Escape, 0)
+	if !pump(func() bool { return m.running == nil }) || f.cancelled != 1 || !strings.Contains(m.keys.Text(), "cancelled") {
+		t.Fatalf("cancelled %d, %q", f.cancelled, m.keys.Text())
+	}
+	m.items.SelectRow(m.items.RowAtIndex(3)) // ok
+	m.key(gdk.KEY_a, 0)                      // approved: nothing to approve
+	m.key(gdk.KEY_e, 0)
+	m.key(gdk.KEY_r, 0)
+	f.finish <- nil
+	if !pump(func() bool { return m.running == nil }) {
+		t.Fatal("still waiting")
+	}
+	want := []string{"approve mod ch, mod fresh, setup dots", "mod ok off=true", "revoke mod ok"}
+	if !slices.Equal(f.calls, want) {
+		t.Errorf("%q, want %q", f.calls, want)
+	}
+	// Typed into the text view's search, a is a letter.
+	m.items.SelectRow(m.items.RowAtIndex(1))
+	m.text.openSearch()
+	pump(func() bool { return m.text.typing() })
+	if m.key(gdk.KEY_a, 0) || len(f.calls) != 3 {
+		t.Error("a in the search approved")
+	}
+	// Ctrl+A is not A.
+	m.text.Focus()
+	if m.key(gdk.KEY_a, gdk.ControlMask); len(f.calls) != 3 {
+		t.Error("Ctrl+A approved")
 	}
 }

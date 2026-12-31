@@ -121,7 +121,7 @@ type Manager struct {
 	empty string // where programs start
 
 	// Notify tells the user. A field so that tests can listen.
-	Notify func(title, body string)
+	Notify func(title, body string, on ...string) // on: the kind and name to show
 
 	mu     sync.Mutex
 	mods   map[string]*provider
@@ -140,13 +140,13 @@ func New(store approval.Store, host, runtime string) (*Manager, error) {
 	m := &Manager{store: store, host: host, empty: empty, mods: map[string]*provider{}, done: make(chan struct{})}
 	SetActions(store)
 	root.Ended = m.rootEnded
-	m.Notify = func(title, body string) {
+	m.Notify = func(title, body string, on ...string) {
 		conf, err := config.ModsConfig(store.Config)
 		if err != nil {
 			conf.Notify = nil
 		}
 		// What a mod did is read in spot manage: its log, its approval.
-		go notify.Review(notify.Command{Line: conf.Notify, File: conf.NotifyFile, Sum: conf.NotifySum}, title, body)
+		go notify.Review(notify.Command{Line: conf.Notify, File: conf.NotifyFile, Sum: conf.NotifySum}, title, body, on...)
 	}
 	return m, nil
 }
@@ -252,7 +252,7 @@ func (m *Manager) note(p *provider, title, body string) {
 		return // failing and recovering in turn must not flood
 	}
 	p.notes = append(p.notes, now)
-	m.Notify(title, approval.Oneline(body))
+	m.Notify(title, approval.Oneline(body), "mod", p.name)
 }
 
 // health records that what (a value, a request, "" the mod itself) works or not.

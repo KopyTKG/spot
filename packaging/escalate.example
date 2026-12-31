@@ -11,7 +11,7 @@
 #
 # Its whole job: say who asks, why and for exactly what, ask for the password
 # that time, run that one command, and end with its status. The requester is
-# "spot" (approving at a terminal) or a mod's name (its root command).
+# "spot" (approving) or a mod's name (its root command).
 #
 # -p above: bash reads no BASH_ENV and takes no functions from the environment.
 set -u

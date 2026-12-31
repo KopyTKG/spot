@@ -80,7 +80,7 @@ const limit = 3 * time.Second
 // approves at a terminal of their own choosing; with a notify command of
 // daemon.toml, it says so in the text. It waits while the notification is
 // shown: call it on a goroutine of its own.
-func Review(command Command, title, body string) {
+func Review(command Command, title, body string, on ...string) {
 	if os.Getenv(EnvOff) != "" {
 		return
 	}
@@ -97,7 +97,7 @@ func Review(command Command, title, body string) {
 	defer pending.Store(false)
 	switch chosen, err := offer(title, body); {
 	case chosen:
-		openManager()
+		openManager(on...)
 	case err != nil:
 		// A notify-send without --action: the notification still matters.
 		log.Printf("notify: no notification with an action (%v)", err)
@@ -127,13 +127,17 @@ var offer = func(title, body string) (bool, error) {
 }
 
 // openManager starts spot manage: this very program, not one found on PATH.
-var openManager = func() {
+var openManager = func(on ...string) {
 	self, err := os.Executable()
 	if err != nil {
 		log.Printf("notify: cannot open spot manage: %v", err)
 		return
 	}
-	c := exec.Command(self, "manage")
+	args := []string{"manage"}
+	if len(on) == 2 { // the kind and name of what it is about
+		args = append(args, "open", on[0], on[1])
+	}
+	c := exec.Command(self, args...)
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := c.Start(); err != nil {
 		log.Printf("notify: cannot open spot manage: %v", err)

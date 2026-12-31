@@ -36,7 +36,6 @@ var started = map[string]int{
 	// lists in full, run with no shell.
 	"internal/action/system/system.go": 1,
 	"internal/ui/command.go":           1, // wl-copy
-	"internal/ui/manager_terminal.go":  1, // xdg-terminal-exec with spot itself, to approve (#61)
 	"internal/shell/shell.go":          2, // /usr/bin/sh -c, the one place a shell starts
 }
 

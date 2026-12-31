@@ -235,6 +235,25 @@ those workspaces; without `monitor` it follows them to whichever monitor does. T
 also while it is hidden. With `placement = "reserve"`, windows are laid out again as it comes and goes. This needs
 Hyprland or Sway; elsewhere the widget shows on all workspaces and the log says so.
 
+#### Managing widgets
+
+`spot widgets` lists every widget: each config of the config folder that is one, and those of `widgets` in
+`daemon.toml`. It says whether each is up, off, hidden (and why) or failed (and why), and whether its setup's approval
+blocks it, and by which files. [`spot manage`](modding.md#the-manager) shows the same.
+
+```sh
+spot widgets                  # list; --json for scripts
+spot widgets disable clock    # off, and kept off: also at the next start
+spot widgets enable clock     # allowed again; one listed in daemon.toml starts
+spot widgets hide clock       # keep it running, out of sight
+spot widgets show clock       # bring it back, or put it up
+spot widgets log clock        # why it did not open, and what it said
+```
+
+A widget is named by its file without `.toml`, or by its path. What is disabled is kept in
+`~/.local/share/spot/disabled`, not in `daemon.toml`: that file may be part of an approved setup. `widgets` there says
+what is on by default.
+
 #### While unseen
 
 While it cannot be seen it reads nothing on its `refresh`, and reads once as soon as it is seen again. On Hyprland
@@ -546,7 +565,7 @@ Every file of the setup that reads as a config is listed, whatever it is called.
 values: no commands, but approving the setup approves them too.
 
 Type the setup folder's name to approve it. [`spot manage`](modding.md#the-manager) shows the same,
-and opens a terminal to approve one setup or mod at a time.
+and approves there with your password or security key, several at once.
 
 ### When its configs run
 

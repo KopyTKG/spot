@@ -304,7 +304,7 @@ on its own and nothing else of the setup is read again:
 ## The manager
 
 **Decided: build it. Built for 0.11** ([#60](https://github.com/KopyTKG/spot/issues/60), [#61](https://github.com/KopyTKG/spot/issues/61)): see [the manager](modding.md#the-manager). A window built into `spot` that shows every mod and setup, what is known about
-each, and takes approvals. Opened with `spot manage`.
+each, and takes approvals. Since [#101](https://github.com/KopyTKG/spot/issues/101) it approves in the window. Opened with `spot manage`.
 
 | It shows | |
 |---|---|
@@ -462,7 +462,7 @@ To hold before a level ships, each with a test.
 | F15 | spot runs no `sudo`, `doas` or `pkexec`; only `/etc/spot/escalate`, and only if it and every folder above it are root's and not writable by others |
 | F16 | The writer takes the user from the login uid, never from arguments or environment |
 | F17 | The writer reads user files with the user's rights, and runs nothing it reads |
-| F18 | What the writer records is what it read and printed itself; confirmation is typed at a terminal |
+| F18 | What the writer records is what it read itself. At a terminal it prints that and the confirmation is typed; from `spot manage` it records only what has the fingerprints listed to it, after the password or security key |
 | F19 | Editing mode is recorded by root, ends by itself, lasts at most 2 hours and covers one named setup |
 | F20 | There is no flag, variable or file in a home folder or repository that skips approval |
 
