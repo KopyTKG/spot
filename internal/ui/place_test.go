@@ -58,3 +58,15 @@ func TestShownSpaces(t *testing.T) {
 		t.Fatal("shows")
 	}
 }
+
+// A special workspace has a name and no id.
+func TestSpecialWorkspaceCovers(t *testing.T) {
+	monitors := []byte(`[{"name":"DP-1","activeWorkspace":{"id":6},"specialWorkspace":{"name":"special:x"}}]`)
+	clients := []byte(`[{"mapped":true,"at":[0,0],"size":[100,100],"fullscreen":2,"workspace":{"name":"special:x"}}]`)
+	if got := windowRects(monitors, clients, "DP-1"); len(got) != 1 {
+		t.Fatal("not over the monitor:", got)
+	}
+	if !widgetHidden(monitors, clients, "DP-1") {
+		t.Fatal("a fullscreen one does not hide")
+	}
+}

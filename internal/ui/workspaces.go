@@ -123,7 +123,10 @@ func hyprlandSpaces(reply []byte) (map[string][]string, error) {
 	for _, m := range monitors {
 		for _, w := range []space{m.ActiveWorkspace, m.SpecialWorkspace} {
 			if w.Name != "" {
-				now[m.Name] = append(now[m.Name], strconv.Itoa(w.ID), w.Name)
+				now[m.Name] = append(now[m.Name], w.Name)
+				if w.ID != 0 {
+					now[m.Name] = append(now[m.Name], strconv.Itoa(w.ID))
+				}
 			}
 		}
 	}

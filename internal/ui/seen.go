@@ -152,13 +152,13 @@ func windowRects(monitors, clients []byte, name string) []area {
 	var screens []struct {
 		Name             string
 		ActiveWorkspace  struct{ ID int }
-		SpecialWorkspace struct{ ID int }
+		SpecialWorkspace struct{ Name string }
 	}
 	var windows []struct {
 		Mapped    bool
 		Hidden    bool
 		At, Size  [2]int
-		Workspace struct{ ID int }
+		Workspace hyprlandSpace
 	}
 	if json.Unmarshal(monitors, &screens) != nil || json.Unmarshal(clients, &windows) != nil {
 		return nil
@@ -169,8 +169,7 @@ func windowRects(monitors, clients []byte, name string) []area {
 			continue
 		}
 		for _, w := range windows {
-			on := w.Workspace.ID == m.ActiveWorkspace.ID || m.SpecialWorkspace.ID != 0 && w.Workspace.ID == m.SpecialWorkspace.ID
-			if w.Mapped && !w.Hidden && on {
+			if w.Mapped && !w.Hidden && w.Workspace.on(m.ActiveWorkspace.ID, m.SpecialWorkspace.Name) {
 				rects = append(rects, area{w.At[0], w.At[1], w.Size[0], w.Size[1]})
 			}
 		}
@@ -199,19 +198,32 @@ func covered(at area, by []area) bool {
 	return false
 }
 
+// hyprlandSpace is a workspace as Hyprland names it. A special one has no id in
+// every version, only its name.
+type hyprlandSpace struct {
+	ID   int
+	Name string
+}
+
+// on reports whether it is the active workspace, or the special one over it.
+func (w hyprlandSpace) on(active int, special string) bool {
+	return w.ID != 0 && w.ID == active || special != "" && w.Name == special
+}
+
 // widgetHidden reads Hyprland's monitors and windows: whether the screen of the
 // monitor is off, or a fullscreen window is on the workspace it shows.
 func widgetHidden(monitors, clients []byte, name string) bool {
 	var screens []struct {
-		Name            string
-		DPMSStatus      *bool
-		ActiveWorkspace struct{ ID int }
+		Name             string
+		DPMSStatus       *bool
+		ActiveWorkspace  struct{ ID int }
+		SpecialWorkspace struct{ Name string }
 	}
 	var windows []struct {
 		Mapped     bool
 		Hidden     bool
 		Fullscreen int // 1 maximized, which leaves the bars and gaps; 2 fullscreen
-		Workspace  struct{ ID int }
+		Workspace  hyprlandSpace
 	}
 	if json.Unmarshal(monitors, &screens) != nil || json.Unmarshal(clients, &windows) != nil {
 		return false
@@ -224,7 +236,7 @@ func widgetHidden(monitors, clients []byte, name string) bool {
 			return true
 		}
 		for _, w := range windows {
-			if w.Mapped && !w.Hidden && w.Fullscreen >= 2 && w.Workspace.ID == m.ActiveWorkspace.ID {
+			if w.Mapped && !w.Hidden && w.Fullscreen >= 2 && w.Workspace.on(m.ActiveWorkspace.ID, m.SpecialWorkspace.Name) {
 				return true
 			}
 		}
