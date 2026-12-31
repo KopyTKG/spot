@@ -22,7 +22,7 @@ type heard struct {
 	notes []string
 }
 
-func (h *heard) add(title, body string) {
+func (h *heard) add(title, body string, _ ...string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.notes = append(h.notes, title+" | "+body)

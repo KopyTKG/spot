@@ -23,26 +23,26 @@ import (
 // where a stylesheet is chosen; the reset holds whatever another stylesheet
 // matches the view's widgets by.
 const textViewCSS = `
-.spot-textview { all: initial; color: #e8e8e8; background-color: #1c1c1c; font-family: monospace; font-size: 10pt; font-weight: normal; font-style: normal; }
+.spot-textview { all: initial; color: #e8e8e8; background-color: #17181d; font-family: monospace; font-size: 10pt; font-weight: normal; font-style: normal; }
 .spot-textview * { all: unset; }
-.spot-textview textview, .spot-textview textview text { color: #e8e8e8; background-color: #1c1c1c; }
-.spot-textview textview text { padding: 2px 4px; }
+.spot-textview textview, .spot-textview textview text { color: #e8e8e8; background-color: #17181d; }
+.spot-textview textview text { padding: 8px 10px; }
 .spot-textview text selection { color: #ffffff; background-color: #3b5b8f; }
-.spot-textview scrollbar { background-color: #262626; }
+.spot-textview scrollbar { background-color: #1b1d23; }
 .spot-textview scrollbar slider { background-color: #808080; border-radius: 4px; margin: 2px; }
 .spot-textview scrollbar.vertical slider { min-width: 8px; min-height: 24px; }
 .spot-textview scrollbar.horizontal slider { min-height: 8px; min-width: 24px; }
-.spot-textview .spot-textview-bar { padding: 4px 6px; background-color: #262626; border-top: 1px solid #555555; }
+.spot-textview .spot-textview-bar { padding: 4px 6px; background-color: #1b1d23; border-top: 1px solid #2b2e37; }
 .spot-textview entry { color: #e8e8e8; background-color: #111111; border: 1px solid #808080; padding: 2px 6px; min-width: 240px; caret-color: #e8e8e8; }
 .spot-textview entry:focus-within { border-color: #8fb4ff; }
 .spot-textview:focus-within { outline: 1px solid #8fb4ff; outline-offset: -1px; }
 .spot-textview .spot-textview-status { padding: 0 8px; }
-.spot-textview popover > contents { color: #e8e8e8; background-color: #262626; border: 1px solid #808080; border-radius: 6px; padding: 4px; }
-.spot-textview popover > arrow { background-color: #262626; border: 1px solid #808080; }
+.spot-textview popover > contents { color: #e8e8e8; background-color: #1b1d23; border: 1px solid #808080; border-radius: 6px; padding: 4px; }
+.spot-textview popover > arrow { background-color: #1b1d23; border: 1px solid #808080; }
 .spot-textview popover modelbutton { padding: 4px 12px; border-radius: 4px; }
 .spot-textview popover modelbutton:hover, .spot-textview popover modelbutton:focus { color: #ffffff; background-color: #3b5b8f; }
 .spot-textview popover modelbutton:disabled { color: #808080; }
-.spot-textview popover separator { min-height: 1px; margin: 4px 0; background-color: #555555; }
+.spot-textview popover separator { min-height: 1px; margin: 4px 0; background-color: #2b2e37; }
 `
 
 // The tags lines are drawn with, in order: a later one is drawn over an

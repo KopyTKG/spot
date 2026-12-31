@@ -1290,28 +1290,38 @@ Approvals made before 0.11 count for nothing: approve each mod again.
 
 #### The manager
 
-`spot manage` opens a window of every mod and setup: what each asks for, its state, its files, what
-changed since you approved it, and a mod's log and audit log. Its look is its own: no config or
-stylesheet of yours reaches it.
+`spot manage` opens a window of every widget, mod and setup: what each mod asks for, the state of each, their files,
+what changed since you approved them, and their logs. Its look is its own: no config or stylesheet of yours reaches it.
 
-What waits for review (changed, or never approved, as after cloning a setup) is listed first. Opening
-the window approves nothing. To approve, choose **one** row and press `A`: a terminal opens running
-`spot manage approve mod <name>` (or `setup <folder>`), which is `spot mods allow` or
-`spot configs allow` with a pause at the end, and the writer shows there what it read itself. `R`
-revokes the same way. The window reads everything again when you come back to it. There is no way to
-approve more than one thing at a time, and the window never asks for a password.
+What waits for review (changed, or never approved, as after cloning a setup) is listed first, with what changed in
+each. Opening the window approves nothing. `A` (or its button) approves the chosen mod or setup, and on the row of what
+waits **all of them at once**. It asks through your [escalator](#root-commands) with no terminal: your password in
+spot's popup, or a touch of your security key where PAM is set up for one, every time. The popup and the command it
+shows name what is approved, each with its fingerprint. Root's writer reads the files itself and records them **only if
+each is what the window listed**; if one changed meanwhile, nothing is recorded. `R` takes an approval back the same
+way.
+
+**This is weaker than approving at a terminal.** There the writer draws what it read; in the window spot draws it, as
+you. A program already running as you could show you one thing and have another listed. It still cannot approve
+without your password or touch, so read the command before you give it, or use `spot mods allow` and
+`spot configs allow`, which work as before.
+
+`E` disables or enables a widget or a mod, and `S` shows or hides a running widget. Neither asks for anything:
+disabling only takes away, and what is enabled again still has to be approved. The same from a script:
+`spot widgets` (see [desktop widgets](toml.md#managing-widgets)) and `spot mods disable|enable <name>`.
 
 | Key | In the manager |
 |---|---|
 | `↑` `↓` | Choose in a column |
 | `→`, `Enter` / `←`, `Esc` | A column on / back; `Esc` in the first closes |
-| `A` / `R` | Approve / revoke the chosen mod or setup, at a terminal |
+| `A` / `R` | Approve / revoke what is chosen |
+| `E` / `S` | Disable or enable / show or hide |
+| `Esc` while it asks | Cancel: nothing is changed |
 | `F5`, `Ctrl+R` | Read everything again |
 | `Ctrl+Q`, `Ctrl+W` | Close |
 
-The terminal is your desktop's default, opened with `xdg-terminal-exec`. When a mod or setup changes
-or fails, the notification offers **Open spot manage** (with `notify-send`; a `notify` command of
-your own in `daemon.toml` gets a line saying so instead).
+When a mod or setup changes or fails, the notification offers **Open spot manage** (with `notify-send`), which opens
+on the one concerned. A `notify` command of your own in `daemon.toml` gets a line saying so instead.
 
 #### The scanner
 

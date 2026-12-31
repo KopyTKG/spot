@@ -1,6 +1,6 @@
 // Package manage gathers what is known of each mod and setup, for `spot mods`
 // and for the window of `spot manage`, so that both say the same. It reads;
-// it approves and revokes nothing.
+// it approves and revokes nothing. Widgets are here too (#100).
 package manage
 
 import (

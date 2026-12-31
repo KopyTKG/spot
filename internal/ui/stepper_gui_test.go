@@ -68,7 +68,9 @@ format = "json"
 	if value() != "55" {
 		t.Errorf("the − button: %q", value())
 	}
-	for text, want := range map[string]string{"12 s": "12", " 20 ": "20"} {
+	// In this order: what follows expects the 20 typed last.
+	for _, typed := range [][2]string{{"12 s", "12"}, {" 20 ", "20"}} {
+		text, want := typed[0], typed[1]
 		e.SetText(text)
 		k.win.SetFocus(nil) // the keyboard leaving takes it
 		settleLoop()

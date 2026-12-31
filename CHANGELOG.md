@@ -3,6 +3,30 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.25.0 — unreleased
+
+Widgets and mods are managed in one place, and approving happens there too. The terminal commands work as before.
+If you installed `/etc/spot/escalate` from an older example without a password popup, update it from
+`/usr/share/spot/escalate.example`: approving in `spot manage` has no terminal to ask at.
+
+**New**
+
+- **Widgets in `spot manage`**, with their setup, monitor, workspace, placement and state: up, off, hidden or failed,
+  and what blocks them ([#100](https://github.com/KopyTKG/spot/issues/100)).
+- **Disable and enable** widgets and mods, show and hide widgets, and read a widget's log. Also
+  `spot widgets [list|enable|disable|show|hide|log]`, with `--json`, and `spot mods enable|disable`
+  ([#100](https://github.com/KopyTKG/spot/issues/100)).
+- **Approve and revoke inside `spot manage`**, with your password or security key, several at once. Root's writer
+  records only what has the fingerprints listed ([#101](https://github.com/KopyTKG/spot/issues/101)).
+
+**Changed**
+
+- `spot manage` no longer opens a terminal, and `spot manage approve|revoke` are gone: use `spot mods allow` and
+  `spot configs allow` there. Approving in the window gives up one guarantee, that root draws what you read: see
+  [the manager](docs/modding.md#the-manager).
+- A mod's root command cannot be `spot-approve`.
+- A notification about a changed mod or setup opens `spot manage` on it.
+
 ## 0.24.1 — 2026-12-31
 
 **Fixed**

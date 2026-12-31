@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -33,6 +34,9 @@ const usage = `usage: spot-approve mod <name>       approve a mod, as shown here
                                      setup, for 1 to 120 minutes
        spot-approve stop-editing <folder>
                                      end editing mode of a setup
+       spot-approve listed (mod|setup <name> <fingerprint>)...
+                                     approve all of these, as spot manage listed
+                                     them: none, unless each is what was listed
 
 It is started by spot, through /etc/spot/escalate: use spot mods allow <name>.
 `
@@ -59,6 +63,17 @@ func validArgs(args []string) bool {
 	}
 	verb, arg := args[0], args[1]
 	switch verb {
+	case "listed":
+		items, err := approval.ParseListed(args[1:])
+		if err != nil {
+			return false
+		}
+		for _, i := range items {
+			if i.Kind == "mod" && !mod.ValidName(i.Name) || i.Kind == "setup" && !setupPath(i.Name) {
+				return false
+			}
+		}
+		return true
 	case "mod":
 		return len(args) == 2 && mod.ValidName(arg)
 	case "revoke": // a record of a name spot now keeps for itself too
@@ -188,11 +203,20 @@ func run(verb, name string, rest []string) error {
 	if err != nil {
 		return err
 	}
-	tty, err := approval.Terminal()
-	if err != nil {
-		return err
+	// Taking an approval back, and approving what spot manage listed, ask
+	// nothing: the password or key that started this is the answer (#101).
+	// Everything else is asked at a terminal.
+	var tty, out *os.File
+	switch verb {
+	case "listed", "revoke", "revoke-setup":
+		out = os.Stderr
+	default:
+		if tty, err = approval.Terminal(); err != nil {
+			return err
+		}
+		defer tty.Close()
+		out = tty
 	}
-	defer tty.Close()
 
 	var store approval.Store
 	if err := as(p, func() (err error) { store, err = approval.ForUser(p.uid); return }); err != nil {
@@ -201,6 +225,12 @@ func run(verb, name string, rest []string) error {
 	store.Group = p.gid
 
 	switch verb {
+	case "listed":
+		items, err := approval.ParseListed(append([]string{name}, rest...))
+		if err != nil {
+			return err
+		}
+		return approveListed(out, func(f func() error) error { return as(p, f) }, store, items)
 	case "setup":
 		return approveSetup(tty, p, store, name)
 	case "edit-setup":
@@ -224,7 +254,7 @@ func run(verb, name string, rest []string) error {
 		if !had {
 			return fmt.Errorf("the setup %s was not approved", approval.Line(name))
 		}
-		fmt.Fprintf(tty, "the setup %s is no longer approved: its configs will not open\n", approval.Line(name))
+		fmt.Fprintf(out, "the setup %s is no longer approved: its configs will not open\n", approval.Line(name))
 		return nil
 	}
 
@@ -236,7 +266,7 @@ func run(verb, name string, rest []string) error {
 		if !had {
 			return fmt.Errorf("%s was not approved", name)
 		}
-		fmt.Fprintf(tty, "%s is no longer approved\n", name)
+		fmt.Fprintf(out, "%s is no longer approved\n", name)
 		return nil
 	}
 
@@ -276,6 +306,53 @@ func run(verb, name string, rest []string) error {
 		return err
 	}
 	fmt.Fprintln(tty, "Approved.")
+	return nil
+}
+
+// approveListed records each of items as read here, as the user, if it is what
+// was listed. All are read and checked first: one that differs, or cannot be
+// approved, and none is recorded (#101).
+func approveListed(out io.Writer, asUser func(func() error) error, store approval.Store, items []approval.Listed) error {
+	if err := store.Usable(); err != nil {
+		return err
+	}
+	var write []func() error
+	for _, i := range items {
+		shown := approval.Line(i.Name)
+		changed := fmt.Errorf("%s is not what was listed: it changed since. Nothing was approved", shown)
+		if i.Kind == "setup" {
+			var x *approval.Setup
+			if err := asUser(func() (err error) { x, err = store.ReadSetup(i.Name); return }); err != nil {
+				return fmt.Errorf("%w. Nothing was approved", err)
+			}
+			if x.Folder != i.Name || x.Hash != i.Hash {
+				return changed
+			}
+			write = append(write, func() error { return store.ApproveSetup(x) })
+			continue
+		}
+		var m *approval.Mod
+		if err := asUser(func() (err error) { m, err = store.Read(i.Name); return }); err != nil {
+			return fmt.Errorf("%w. Nothing was approved", err)
+		}
+		if m.Hash != i.Hash {
+			return changed
+		}
+		if why := m.Refused(); len(why) > 0 {
+			return fmt.Errorf("%s cannot be approved, its code would not be run. Nothing was approved:\n  %s", shown, strings.Join(why, "\n  "))
+		}
+		if err := asUser(func() error { return store.Grantable(m, nil, nil) }); err != nil {
+			return fmt.Errorf("%s cannot be approved: %w. Nothing was approved", shown, err)
+		}
+		write = append(write, func() error { return store.Approve(m) })
+	}
+	// What is written is what was read above: nothing is read again.
+	for n, f := range write {
+		if err := f(); err != nil {
+			return fmt.Errorf("%s: %w", approval.Line(items[n].Name), err)
+		}
+		fmt.Fprintf(out, "Approved %s\n", approval.Line(items[n].Name))
+	}
 	return nil
 }
 

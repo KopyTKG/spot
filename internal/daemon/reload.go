@@ -8,6 +8,7 @@ package daemon
 import (
 	"crypto/sha256"
 	"errors"
+	"io/fs"
 	"log"
 	"os"
 	"slices"
@@ -25,6 +26,9 @@ const (
 	// may have been approved since.
 	refusedEvery = 3 * time.Second
 	listEvery    = time.Second
+	// How many looks in a row find no config before the widget ends: an editor
+	// may move a file away and write it anew.
+	goneAfter = 6
 )
 
 var errNotWidget = errors.New("it is no widget any more: turn it off")
@@ -76,11 +80,12 @@ func (f *follower) look(now [sha256.Size]byte, at time.Time) bool {
 
 // followFiles calls reload once the widget's files changed to ones that open.
 // The function it returns stops it.
-func followFiles(req protocol.Request, cfg *config.Config, css string, reload func()) (stop func()) {
+func followFiles(req protocol.Request, cfg *config.Config, css string, reload, gone func()) (stop func()) {
+	reloads := true
 	for _, it := range cfg.Items {
 		if it.Type == "list" && it.Stdin { // what was piped in cannot be read again
 			log.Print("widget: its rows are from stdin: it does not reload")
-			return func() {}
+			reloads = false
 		}
 	}
 	files := append([]string{req.Config, css, config.BaseStyle()}, cfg.Files...)
@@ -98,12 +103,23 @@ func followFiles(req protocol.Request, cfg *config.Config, css string, reload fu
 	go func() {
 		tick := time.NewTicker(filesEvery)
 		defer tick.Stop()
+		missing := 0
 		for {
 			select {
 			case <-quit:
 				return
 			case at := <-tick.C:
-				if f.look(stamp(files), at) {
+				if _, err := os.Stat(req.Config); errors.Is(err, fs.ErrNotExist) {
+					missing++
+				} else {
+					missing = 0
+				}
+				if missing == goneAfter {
+					log.Printf("widget: %s is gone: closing", req.Config)
+					gone()
+					return
+				}
+				if missing == 0 && reloads && f.look(stamp(files), at) {
 					reload()
 					return
 				}

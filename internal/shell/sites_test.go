@@ -22,9 +22,10 @@ var started = map[string]int{
 	"cmd/spot-mod-host/supervise.go": 1, // itself
 	"cmd/spot-mod-host/main.go":      1, // itself, once more
 	"internal/client/client.go":      2, // spot daemon; /usr/bin/systemctl start spot.service
-	"internal/daemon/widget.go":      1, // spot itself, for a widget of daemon.toml or of one more monitor
+	"internal/daemon/widget.go":      2, // spot itself: a widget of daemon.toml or of one more monitor, and one switched on (#100)
 	"internal/daemon/reload.go":      1, // spot itself, for a widget whose files changed
 	"mods_ask.go":                    1, // spot watch: itself again, the new binary once upgraded under it
+	"manage.go":                      1, // spot itself: ends the asking for a password if spot manage is killed
 	"internal/modd/stale.go":         2, // /usr/bin/systemctl
 	"internal/provider/run.go":       2, // a mod's program, checked against its own approval
 	"internal/modhost/modhost.go":    1, // the mod host
@@ -36,7 +37,6 @@ var started = map[string]int{
 	// lists in full, run with no shell.
 	"internal/action/system/system.go": 1,
 	"internal/ui/command.go":           1, // wl-copy
-	"internal/ui/manager_terminal.go":  1, // xdg-terminal-exec with spot itself, to approve (#61)
 	"internal/shell/shell.go":          2, // /usr/bin/sh -c, the one place a shell starts
 }
 

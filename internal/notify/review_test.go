@@ -20,7 +20,7 @@ func TestAReviewOffersTheManager(t *testing.T) {
 	useFake(t, dir)
 	opened := 0
 	was := openManager
-	openManager = func() { opened++ }
+	openManager = func(...string) { opened++ }
 	t.Cleanup(func() { openManager = was })
 
 	Review(Command{}, "spot: mod x changed", "<read it>")

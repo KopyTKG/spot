@@ -204,8 +204,8 @@ where the pointer is; elsewhere the key does nothing.
   again by itself. A change that would not open (it does not parse, is not a widget any more, or a
   [setup](#setups-approving-what-your-configs-run) has not approved it) leaves what is up as it is, says so in the log,
   and is loaded once it would open, for example after `spot configs allow`. Asking for the widget turns it off
-  all the same, also with its file broken or gone. A widget with rows from stdin does not
-  reload.
+  all the same, also with its file broken or gone. A widget whose config stays gone for a
+  few seconds closes. A widget with rows from stdin does not reload.
 - Commands, stylesheets and backends are checked against a [setup's approval](#setups-approving-what-your-configs-run) as a dialog's are.
 
 #### Windows: under, above or beside
@@ -234,6 +234,25 @@ fit along it run off the screen, and the log says so.
 those workspaces; without `monitor` it follows them to whichever monitor does. Turning it on and off works as ever,
 also while it is hidden. With `placement = "reserve"`, windows are laid out again as it comes and goes. This needs
 Hyprland or Sway; elsewhere the widget shows on all workspaces and the log says so.
+
+#### Managing widgets
+
+`spot widgets` lists every widget: each config of the config folder that is one, and those of `widgets` in
+`daemon.toml`. It says whether each is up, off, hidden (and why) or failed (and why), and whether its setup's approval
+blocks it, and by which files. [`spot manage`](modding.md#the-manager) shows the same.
+
+```sh
+spot widgets                  # list; --json for scripts
+spot widgets disable clock    # off, and kept off: also at the next start
+spot widgets enable clock     # allowed again; one listed in daemon.toml starts
+spot widgets hide clock       # keep it running, out of sight
+spot widgets show clock       # bring it back, or put it up
+spot widgets log clock        # why it did not open, and what it said
+```
+
+A widget is named by its file without `.toml`, or by its path. What is disabled is kept in
+`~/.local/share/spot/disabled`, not in `daemon.toml`: that file may be part of an approved setup. `widgets` there says
+what is on by default.
 
 #### While unseen
 
@@ -546,7 +565,7 @@ Every file of the setup that reads as a config is listed, whatever it is called.
 values: no commands, but approving the setup approves them too.
 
 Type the setup folder's name to approve it. [`spot manage`](modding.md#the-manager) shows the same,
-and opens a terminal to approve one setup or mod at a time.
+and approves there with your password or security key, several at once.
 
 ### When its configs run
 

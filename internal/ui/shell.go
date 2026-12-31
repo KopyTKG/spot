@@ -46,9 +46,11 @@ type Shell struct {
 	raised    bool     // a dialog of its own process: always overlay, above the daemon's
 	// held: a password prompt is up, so the window is off the screen and away
 	// from the keyboard until it is gone (see prompt.go).
-	held     bool
-	keyboard string  // the keyboard mode of the dialog shown
-	prompt   *Prompt // the lock of the password prompt this process shows; nil without one
+	held       bool
+	userHidden bool    // the widget is hidden by the user (#100)
+	said       string  // what was last said of the widget
+	keyboard   string  // the keyboard mode of the dialog shown
+	prompt     *Prompt // the lock of the password prompt this process shows; nil without one
 
 	style *gtk.CSSProvider // the current dialog's stylesheet
 	shown *dialog          // whose widgets are in the window

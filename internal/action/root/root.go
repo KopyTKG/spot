@@ -285,6 +285,11 @@ func run(_ context.Context, c action.Checked) (any, error) {
 	if err := escalate.By.Program(prog); err != nil {
 		return notRun(fmt.Errorf("the program is not root's alone: %w", err))
 	}
+	// A mod does not start the writer of approvals: it records what it is told
+	// for whoever types the password (#101).
+	if filepath.Base(prog) == "spot-approve" {
+		return notRun(errors.New("spot-approve approves: a mod does not run it"))
+	}
 	// Nor may any file a word names lie where a mod may write (#36's rule).
 	if err := system.Planted(c.Asker, argv); err != nil {
 		return notRun(err)

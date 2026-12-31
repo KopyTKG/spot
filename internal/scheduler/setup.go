@@ -65,6 +65,7 @@ func (s *setupCheck) Command(line string, env []string, dir string) error {
 		return nil
 	}
 	why := err.Error()
+	on := refusedSetup(err)
 	s.mu.Lock()
 	first := !s.told[why] && len(s.told) < maxTold
 	if first {
@@ -73,9 +74,18 @@ func (s *setupCheck) Command(line string, env []string, dir string) error {
 	s.mu.Unlock()
 	log.Printf("not run: %v", err)
 	if first {
-		go notify.Review(notify.Daemon(), "spot: a command was not run", why)
+		go notify.Review(notify.Daemon(), "spot: a command was not run", why, on...)
 	}
 	return err
+}
+
+// refusedSetup is what spot manage is to show of err: the setup that refused.
+func refusedSetup(err error) []string {
+	var r *setupcheck.Refused
+	if errors.As(err, &r) && r.Folder != "" {
+		return []string{"setup", r.Folder}
+	}
+	return nil
 }
 
 // tellRefused says by a notification that a dialog opened from another did
@@ -83,6 +93,6 @@ func (s *setupCheck) Command(line string, env []string, dir string) error {
 func tellRefused(err error) {
 	var r *setupcheck.Refused
 	if errors.As(err, &r) {
-		go notify.Review(notify.Daemon(), "spot: a dialog did not open", err.Error())
+		go notify.Review(notify.Daemon(), "spot: a dialog did not open", err.Error(), refusedSetup(err)...)
 	}
 }
