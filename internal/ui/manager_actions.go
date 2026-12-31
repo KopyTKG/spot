@@ -5,7 +5,6 @@ package ui
 // and switch widgets and mods off and on, or widgets out of sight.
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -102,6 +101,8 @@ func (m *Manager) actionList() []managerAction {
 			switch {
 			case len(items) == 0:
 				return ""
+			case e.waiting != nil && len(items) > approval.MostListed:
+				return fmt.Sprintf("Approve first %d of %d", approval.MostListed, len(items))
 			case e.waiting != nil:
 				return fmt.Sprintf("Approve all %d", len(items))
 			case e.widget != nil:
@@ -151,6 +152,7 @@ func (m *Manager) press(key string) {
 	if !ok || m.running != nil {
 		return
 	}
+	m.note = ""
 	for _, a := range m.actions {
 		if a.key == key && a.label(e) != "" {
 			a.do(m, e)
@@ -200,6 +202,7 @@ func (m *Manager) wait(run Run, err error, what string) {
 		return
 	}
 	m.running = &run
+	m.keys.RemoveCSSClass("spot-manager-warn")
 	m.name.SetText("Waiting for your password or security key")
 	m.state.SetText(shortLine(what))
 	m.about.SetText("Type the password in the popup, or touch your key if it blinks. Touch it only for what is named above.")
@@ -221,12 +224,28 @@ func (m *Manager) done(err error) {
 	}
 }
 
-// say shows why something was not done.
+// say shows why something was not done. It stays for as long as its row is the
+// one chosen: the row is chosen again as the window is read anew and as focus
+// comes back to the list.
 func (m *Manager) say(err error) {
-	if err == nil {
-		err = errors.New("")
+	e, ok := m.chosen()
+	if err == nil || !ok {
+		return
 	}
-	m.keys.SetText(shortLine(err.Error()))
+	m.note, m.noteOn = shortLine(err.Error()), m.rowName(e)
+	m.showKeys(e)
+}
+
+// showKeys is the line below: what was last said of the row, or its keys.
+func (m *Manager) showKeys(e managed) {
+	if m.note != "" && m.noteOn == m.rowName(e) {
+		m.keys.AddCSSClass("spot-manager-warn")
+		m.keys.SetText(m.note)
+		return
+	}
+	m.note = ""
+	m.keys.RemoveCSSClass("spot-manager-warn")
+	m.keys.SetText(keysFor(e))
 }
 
 func (m *Manager) enable(e managed) {

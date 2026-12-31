@@ -2,8 +2,12 @@ package main
 
 import (
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/escalate"
@@ -63,5 +67,36 @@ func TestManageCancelsTheAsking(t *testing.T) {
 	run.Cancel()
 	if err := run.Wait(); err == nil || err.Error() != "cancelled" {
 		t.Fatal(err)
+	}
+}
+
+// The asking for a password ends with the process that asked, also when that one
+// could say nothing: its pipe closes.
+func TestAGroupEndsWithItsCaller(t *testing.T) {
+	for said, ends := range map[string]bool{"": true, "over\n": false} {
+		group := exec.Command("sleep", "30")
+		group.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		if err := group.Start(); err != nil {
+			t.Fatal(err)
+		}
+		w := exec.Command("/proc/self/exe", endWithArg, strconv.Itoa(group.Process.Pid))
+		w.Stdin = strings.NewReader(said)
+		if err := w.Run(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan struct{})
+		go func() { group.Wait(); close(done) }()
+		select {
+		case <-done:
+			if !ends {
+				t.Errorf("%q: the group was ended", said)
+			}
+		case <-time.After(time.Second):
+			if ends {
+				t.Errorf("%q: the group goes on", said)
+			}
+			group.Process.Kill()
+			<-done
+		}
 	}
 }

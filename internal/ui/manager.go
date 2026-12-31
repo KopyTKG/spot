@@ -13,6 +13,7 @@ package ui
 import (
 	"cmp"
 	"fmt"
+	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"io"
 	"slices"
 	"strings"
@@ -53,7 +54,7 @@ window.spot-manager { all: initial; color: #e6e8ee; background-color: #15161a; f
 .spot-manager .spot-manager-name { font-weight: bold; font-size: 15pt; }
 .spot-manager .spot-manager-state { color: #c3c8d4; }
 .spot-manager .spot-manager-actions { padding-top: 12px; }
-.spot-manager button.spot-manager-action { padding: 6px 16px; margin-right: 8px; border-radius: 8px; background-color: #262a34; border: 1px solid #3a3f4d; }
+.spot-manager button.spot-manager-action { padding: 6px 16px; margin: 0 8px 4px 0; border-radius: 8px; background-color: #262a34; border: 1px solid #3a3f4d; }
 .spot-manager button.spot-manager-action:hover { background-color: #323746; }
 .spot-manager button.spot-manager-action:focus-visible { outline: 2px solid #8aadf4; outline-offset: 2px; }
 .spot-manager button.spot-manager-primary { color: #12141a; background-color: #8aadf4; border-color: #8aadf4; font-weight: bold; }
@@ -61,6 +62,7 @@ window.spot-manager { all: initial; color: #e6e8ee; background-color: #15161a; f
 .spot-manager button.spot-manager-danger { color: #f2a0a8; }
 .spot-manager .spot-manager-body { margin: 0 20px; border: 1px solid #2b2e37; border-radius: 10px; }
 .spot-manager .spot-manager-keys { color: #7d8494; font-size: 9pt; padding: 8px 20px 10px 20px; }
+.spot-manager .spot-manager-keys.spot-manager-warn { color: #f2a0a8; font-size: 10pt; }
 .spot-manager scrollbar slider { background-color: #4b505d; border-radius: 4px; margin: 2px; }
 .spot-manager scrollbar.vertical slider { min-width: 6px; min-height: 24px; }
 .spot-manager scrollbar.horizontal slider { min-height: 6px; min-width: 24px; }
@@ -120,13 +122,15 @@ type Manager struct {
 	cancel  *gtk.Button
 	running *Run
 	keys    *gtk.Label
-	seen    Overview
-	items   *gtk.ListBox
-	pages   *gtk.ListBox
-	name    *gtk.Label
-	state   *gtk.Label
-	about   *gtk.Label
-	text    *TextView
+	// What was last said of the row noteOn, shown in place of its keys.
+	note, noteOn string
+	seen         Overview
+	items        *gtk.ListBox
+	pages        *gtk.ListBox
+	name         *gtk.Label
+	state        *gtk.Label
+	about        *gtk.Label
+	text         *TextView
 
 	rows  []managed
 	shown []manage.Page
@@ -185,6 +189,7 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 		h := gtk.NewLabel(m.rows[i].heading())
 		h.SetXAlign(0)
 		h.AddCSSClass("spot-manager-heading")
+		h.SetEllipsize(pango.EllipsizeEnd)
 		row.SetHeader(h)
 	})
 	m.items.ConnectRowSelected(func(row *gtk.ListBoxRow) {
@@ -226,6 +231,7 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 		b := gtk.NewButton()
 		b.AddCSSClass("spot-manager-action")
 		b.SetVisible(false)
+		b.SetHAlign(gtk.AlignStart)
 		b.ConnectClicked(clicked)
 		buttons.Append(b)
 		return b
@@ -271,10 +277,36 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 	body := gtk.NewBox(gtk.OrientationHorizontal, 0)
 	pages := column(m.pages, 210)
 	gtk.BaseWidget(pages).AddCSSClass("spot-manager-pages")
-	body.Append(column(m.items, 270))
+	list := column(m.items, 270)
+	body.Append(list)
 	body.Append(pages)
 	body.Append(right)
-	m.win.SetChild(body)
+	// Laid out by the width there is: a tiled window may be given little.
+	measure := gtk.NewDrawingArea()
+	measure.SetHExpand(true)
+	narrow := func(width int) {
+		items, between, stack := 270, 210, gtk.OrientationHorizontal
+		switch {
+		case width < 700:
+			items, between, stack = 150, 110, gtk.OrientationVertical
+		case width < 900:
+			items, between, stack = 190, 140, gtk.OrientationVertical
+		}
+		gtk.BaseWidget(list).SetSizeRequest(items, -1)
+		gtk.BaseWidget(pages).SetSizeRequest(between, -1)
+		buttons.SetOrientation(stack)
+	}
+	measure.ConnectResize(func(width, _ int) { coreglib.IdleAdd(func() { narrow(width) }) })
+	outer := gtk.NewBox(gtk.OrientationVertical, 0)
+	outer.Append(measure)
+	// What is laid out may be wider than the window for a moment, and the window
+	// narrower than that: else it would never be, nor be measured as such.
+	held := gtk.NewScrolledWindow()
+	held.SetPolicy(gtk.PolicyExternal, gtk.PolicyNever)
+	held.SetVExpand(true)
+	held.SetChild(body)
+	outer.Append(held)
+	m.win.SetChild(outer)
 
 	keys := gtk.NewEventControllerKey()
 	keys.ConnectKeyPressed(func(keyval, _ uint, state gdk.ModifierType) bool { return m.key(keyval, state) })
@@ -440,7 +472,7 @@ func (m *Manager) showItem(i int) {
 		return
 	}
 	m.about.SetText("")
-	m.keys.SetText(keysFor(e))
+	m.showKeys(e)
 	m.showButtons(e)
 	switch {
 	case e.waiting != nil:
@@ -562,6 +594,7 @@ func (m *Manager) key(keyval uint, state gdk.ModifierType) bool {
 	case ctrl && (keyval == gdk.KEY_q || keyval == gdk.KEY_w):
 		m.win.Close()
 	case keyval == gdk.KEY_F5 || ctrl && (keyval == gdk.KEY_r || keyval == gdk.KEY_R):
+		m.note = ""
 		m.reload()
 	case keyval == gdk.KEY_Right && m.in(m.items):
 		m.focusPages()
@@ -582,6 +615,8 @@ func (m *Manager) key(keyval uint, state gdk.ModifierType) bool {
 // keysFor is what can be done with row e, said under its header.
 func keysFor(e managed) string {
 	switch {
+	case e.waiting != nil && len(e.waiting) > approval.MostListed:
+		return fmt.Sprintf("Read the pages of what changed, then press A. One password or touch approves %d at most: press A again for the rest. F5: read again", approval.MostListed)
 	case e.waiting != nil:
 		return "Read the pages of what changed, then press A to approve all of them with one password or touch. F5: read again"
 	case e.note != "":

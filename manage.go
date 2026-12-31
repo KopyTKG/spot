@@ -3,7 +3,12 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -58,10 +63,37 @@ func manageCommand(args []string) int {
 		}
 		return ui.Overview{Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s), Widgets: widgets, ModOff: off}
 	}
+	if choose != nil {
+		if choose[1], err = chosenName(load(), choose[0], choose[1]); err != nil {
+			return modsError("%v", err)
+		}
+	}
 	if code := ui.RunManager(load, managerActions(s), choose); code != 0 {
 		return modsError("spot manage needs a desktop to open its window on")
 	}
 	return 0
+}
+
+// chosenName is the name the window knows the asked for row by: a mod's name, a
+// widget's path or a setup's folder.
+func chosenName(o ui.Overview, kind, name string) (string, error) {
+	switch kind {
+	case "mod":
+		if slices.ContainsFunc(o.Mods, func(m manage.Mod) bool { return m.Name == name }) {
+			return name, nil
+		}
+	case "widget":
+		w, err := oneWidget(o.Widgets, name)
+		return w.Path, err
+	case "setup":
+		full, _ := filepath.Abs(name)
+		for _, x := range o.Setups {
+			if x.Folder == name || x.Folder == full {
+				return x.Folder, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("there is no %s %s", kind, approval.Line(name))
 }
 
 // managerActions are what the window can have done.
@@ -121,10 +153,17 @@ func writerRun(reason string, after func(), args ...string) (ui.Run, error) {
 	if err := c.Start(); err != nil {
 		return ui.Run{}, err
 	}
+	over, err := endWithUs(c.Process.Pid)
+	if err != nil {
+		syscall.Kill(-c.Process.Pid, syscall.SIGTERM)
+		c.Wait()
+		return ui.Run{}, err
+	}
 	var cancelled atomic.Bool
 	return ui.Run{
 		Wait: func() error {
 			err := c.Wait()
+			over()
 			switch {
 			case cancelled.Load():
 				return errors.New("cancelled")
@@ -138,6 +177,51 @@ func writerRun(reason string, after func(), args ...string) (ui.Run, error) {
 			cancelled.Store(true)
 			syscall.Kill(-c.Process.Pid, syscall.SIGTERM)
 		},
+	}, nil
+}
+
+// endWithArg has spot be the one that ends the asking for a password, should
+// spot manage not live to (see endWithUs).
+const endWithArg = "--end-group-with-caller"
+
+// Before anything else is done, so that it is nothing but that.
+func init() {
+	if len(os.Args) == 3 && os.Args[1] == endWithArg {
+		endWithCaller(os.Args[2])
+		os.Exit(0)
+	}
+}
+
+// endWithCaller ends the process group unless a word comes first: a pipe that
+// closes without one is a caller that is gone.
+func endWithCaller(group string) {
+	n, err := strconv.Atoi(group)
+	if err != nil || n <= 1 { // never everyone's
+		return
+	}
+	if said, _ := os.Stdin.Read(make([]byte, 1)); said == 0 {
+		syscall.Kill(-n, syscall.SIGTERM)
+	}
+}
+
+// endWithUs ends the process group when this process ends first, also when it
+// is killed: a second spot waits on a pipe that only this one writes to, and
+// finds it closed. The function it returns, for when the group is done, has it
+// leave the group alone.
+func endWithUs(group int) (over func(), err error) {
+	w := exec.Command("/proc/self/exe", endWithArg, strconv.Itoa(group))
+	w.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	in, err := w.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := w.Start(); err != nil {
+		return nil, err
+	}
+	return func() {
+		io.WriteString(in, "over\n")
+		in.Close()
+		w.Wait()
 	}, nil
 }
 

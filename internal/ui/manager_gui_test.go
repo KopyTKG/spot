@@ -287,6 +287,13 @@ func TestManagerApprovesWhatItLists(t *testing.T) {
 	if !pump(func() bool { return m.running == nil }) || f.cancelled != 1 || !strings.Contains(m.keys.Text(), "cancelled") {
 		t.Fatalf("cancelled %d, %q", f.cancelled, m.keys.Text())
 	}
+	// The row is chosen again as focus comes back to the list: what was said
+	// stays.
+	m.showItem(m.items.SelectedRow().Index())
+	m.reload()
+	if !strings.Contains(m.keys.Text(), "cancelled") {
+		t.Errorf("%q", m.keys.Text())
+	}
 	m.items.SelectRow(m.items.RowAtIndex(3)) // ok
 	m.key(gdk.KEY_a, 0)                      // approved: nothing to approve
 	m.key(gdk.KEY_e, 0)
