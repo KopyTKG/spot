@@ -16,6 +16,10 @@ type Widget struct {
 	Monitor string // the connector's name; "" leaves it to the compositor
 	Name    string // the config's: the namespace is spot-widget-<name>, for layer rules
 	Changed func() // called at the start and as monitors come and go
+	// Hidden reports whether the user has hidden it (#100); Say is told as it
+	// comes to be seen and ceases to. Either may be nil.
+	Hidden func() bool
+	Say    func(state, reason string)
 }
 
 // AsWidget makes the shell show its dialog as a desktop widget: a surface of its
@@ -105,6 +109,9 @@ func (s *Shell) namespace() string {
 // monitor not there or showing none of its workspaces.
 func (s *Shell) widgetMonitor() (m *gdk.Monitor, ok bool) {
 	wanted := s.widget.Config.Workspaces()
+	if s.userHidden {
+		return nil, false
+	}
 	if s.widget.Monitor != "" {
 		m = monitorNamed(s.widget.Monitor)
 		return m, m != nil && (len(wanted) == 0 || s.spaces.shows(s.widget.Monitor, wanted))
@@ -124,10 +131,12 @@ func (s *Shell) widgetMonitor() (m *gdk.Monitor, ok bool) {
 // widgetShows puts the widget on its monitor and reports whether it is to be
 // seen.
 func (s *Shell) widgetShows() bool {
+	s.userHidden = s.widget.Hidden != nil && s.widget.Hidden()
 	m, ok := s.widgetMonitor()
 	if ok && m != nil {
 		gtk4layershell.SetMonitor(&s.win.Window, m)
 	}
+	s.say(ok)
 	return ok
 }
 
@@ -138,6 +147,7 @@ func (s *Shell) settle(monitorsChanged bool) {
 		return
 	}
 	m, ok := s.widgetMonitor()
+	s.say(ok)
 	moved := m != nil && s.win.IsVisible() && gtk4layershell.GetMonitor(&s.win.Window) != nil &&
 		gtk4layershell.GetMonitor(&s.win.Window).Connector() != m.Connector()
 	if !ok || moved || monitorsChanged && s.widget.Monitor != "" {
@@ -151,12 +161,50 @@ func (s *Shell) settle(monitorsChanged bool) {
 	}
 }
 
+// say tells whether the widget is seen, and if not why, when that changes.
+func (s *Shell) say(seen bool) {
+	if s.widget.Say == nil {
+		return
+	}
+	state, reason := "up", ""
+	switch {
+	case seen:
+	case s.userHidden:
+		state, reason = "hidden", "hidden by you"
+	case s.widget.Monitor != "" && monitorNamed(s.widget.Monitor) == nil:
+		state, reason = "hidden", "its monitor "+s.widget.Monitor+" is not connected"
+	default:
+		state, reason = "hidden", "none of its workspaces is shown"
+	}
+	if said := state + " " + reason; said != s.said {
+		s.said = said
+		s.widget.Say(state, reason)
+	}
+}
+
+// followHidden looks for the user hiding or showing the widget.
+func (s *Shell) followHidden() {
+	if s.widget.Hidden == nil {
+		return
+	}
+	coreglib.TimeoutAdd(userHiddenEvery, func() bool {
+		if hidden := s.widget.Hidden(); hidden != s.userHidden {
+			s.userHidden = hidden
+			s.settle(false)
+		}
+		return true
+	})
+}
+
+const userHiddenEvery = 300 // ms
+
 // followMonitors keeps the widget on its monitor and its workspaces, and back
 // with them.
 func (s *Shell) followMonitors() {
 	if len(s.widget.Config.Workspaces()) > 0 {
 		s.spaces = followWorkspaces(func() { s.settle(false) })
 	}
+	s.followHidden()
 	if s.widget.Config.Placement == config.PlaceReserve {
 		s.stackInStrip()
 	}

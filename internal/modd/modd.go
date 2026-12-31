@@ -28,6 +28,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/action/system"
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/disabled"
 	"gitlab.com/KopyTKG/spot/internal/mod"
 	"gitlab.com/KopyTKG/spot/internal/modhost"
 	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
@@ -350,6 +351,10 @@ func (m *Manager) ready(p *provider) error {
 	if !slices.Contains(conf.Enabled, name) {
 		p.forget()
 		return fmt.Errorf("%s is not enabled: list it in mods in %s/mods.toml", name, m.store.Config)
+	}
+	if disabled.Is(disabled.Mod, name) { // switched off, whatever is approved (#100)
+		p.forget()
+		return fmt.Errorf("%s is disabled: spot mods enable %s", name, name)
 	}
 	store := m.store
 	store.Mods = conf.Dir

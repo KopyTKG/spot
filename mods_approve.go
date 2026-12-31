@@ -12,6 +12,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/daemon"
+	"gitlab.com/KopyTKG/spot/internal/disabled"
 	"gitlab.com/KopyTKG/spot/internal/manage"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 )
@@ -154,7 +155,11 @@ func listMods() int {
 		case m.Err != nil:
 			fmt.Printf("%-20s broken: %s\n", m.Name, approval.Oneline(m.Err.Error()))
 		default:
-			fmt.Printf("%-20s %-9s %s%s\n", m.Name, m.Type, m.Said, m.Now)
+			off := ""
+			if disabled.Is(disabled.Mod, m.Name) {
+				off = ", disabled"
+			}
+			fmt.Printf("%-20s %-9s %s%s%s\n", m.Name, m.Type, m.Said, off, m.Now)
 		}
 	}
 	return 0

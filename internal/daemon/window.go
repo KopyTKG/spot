@@ -1,16 +1,14 @@
 package daemon
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"log"
 	"net"
 	"os"
-	"path/filepath"
-	"strconv"
 	"syscall"
 	"time"
+
+	"gitlab.com/KopyTKG/spot/internal/widgetrun"
 )
 
 // A window with toggle = true closes when it is asked for again, as the daemon's
@@ -18,29 +16,11 @@ import (
 // a socket named after the config file. A byte on it asks the window to close; a
 // connection without one only looks whether it is there.
 
-func windowSocket(cfgPath string) string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		dir = "/run/user/" + strconv.Itoa(os.Getuid())
-	}
-	if real, err := filepath.EvalSymlinks(cfgPath); err == nil {
-		cfgPath = real
-	}
-	sum := sha256.Sum256([]byte(cfgPath))
-	return filepath.Join(dir, "spot-window-"+hex.EncodeToString(sum[:8])+".sock")
-}
+func windowSocket(cfgPath string) string { return widgetrun.Socket(cfgPath) }
 
 // CloseWindow asks the window of the config to close, and reports whether there
 // was one to ask.
-func CloseWindow(cfgPath string) bool {
-	c, err := net.Dial("unix", windowSocket(cfgPath))
-	if err != nil {
-		return false
-	}
-	defer c.Close()
-	_, err = c.Write([]byte{1})
-	return err == nil
-}
+func CloseWindow(cfgPath string) bool { return widgetrun.Close(cfgPath) }
 
 // onWindowAsked calls again each time the window of the config is asked for
 // while this one is open, until stop is called. first is false when another

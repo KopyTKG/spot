@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"fmt"
+	"io"
+	"log"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -16,9 +18,11 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/client"
 	"gitlab.com/KopyTKG/spot/internal/config"
+	"gitlab.com/KopyTKG/spot/internal/disabled"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 	"gitlab.com/KopyTKG/spot/internal/scheduler"
 	"gitlab.com/KopyTKG/spot/internal/ui"
+	"gitlab.com/KopyTKG/spot/internal/widgetrun"
 )
 
 // appID builds the per-invocation GApplication ID for a config name. Every
@@ -83,6 +87,7 @@ func RunOneshot(req protocol.Request) protocol.Response {
 			}
 		}
 	}
+	var reload atomic.Bool
 	var closeOthers func() // the processes of a widget's other monitors
 	if j.Cfg.Widget() {
 		if ofMonitor == "" {
@@ -100,6 +105,23 @@ func RunOneshot(req protocol.Request) protocol.Response {
 				return protocol.Response{Code: protocol.ExitSubmitted}
 			}
 		}
+		if disabled.Is(disabled.Widget, req.Config) { // switched off (#100)
+			return protocol.Response{Code: protocol.ExitSubmitted}
+		}
+		if ofMonitor == "" {
+			if w, err := widgetrun.Log(req.Config); err == nil {
+				defer w.Close()
+				log.SetOutput(io.MultiWriter(os.Stderr, w))
+				defer log.SetOutput(os.Stderr)
+			}
+			// What is up says so itself; turned off, nothing is left.
+			defer func() {
+				if !reload.Load() {
+					widgetrun.Forget(req.Config)
+				}
+			}()
+			widgetrun.Say(req.Config, widgetrun.Status{State: widgetrun.Up})
+		}
 		monitor := j.Cfg.Monitor
 		if ofMonitor != "" {
 			monitor = ofMonitor
@@ -111,7 +133,13 @@ func RunOneshot(req protocol.Request) protocol.Response {
 				monitor = names[0]
 			}
 		}
-		w := ui.Widget{Config: j.Cfg, Monitor: monitor, Name: base}
+		w := ui.Widget{Config: j.Cfg, Monitor: monitor, Name: base,
+			Hidden: func() bool { return widgetrun.IsHidden(req.Config) }}
+		if ofMonitor == "" {
+			w.Say = func(state, reason string) {
+				widgetrun.Say(req.Config, widgetrun.Status{State: state, Reason: reason})
+			}
+		}
 		if all {
 			// A process for each other monitor, also for one plugged in later.
 			// Each ends with this one, also when this one is killed.
@@ -129,7 +157,6 @@ func RunOneshot(req protocol.Request) protocol.Response {
 		}
 		sh.AsWidget(w)
 	}
-	var reload atomic.Bool
 	if j.Cfg.Widget() && ofMonitor == "" { // the others are started anew with it
 		var change func()
 		change = func() {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"gitlab.com/KopyTKG/spot/internal/disabled"
 	"gitlab.com/KopyTKG/spot/internal/mod"
 	"gitlab.com/KopyTKG/spot/internal/modcheck"
 	"gitlab.com/KopyTKG/spot/internal/modd"
@@ -19,6 +20,8 @@ const modsUsage = `usage: spot mods                       every mod and whether 
        spot mods show <name>           its permissions and all its code
        spot mods diff <name>           what changed since you approved it
        spot mods revoke <name>         take the approval back
+       spot mods disable <name>        do not run it, approved or not
+       spot mods enable <name>         run it again, if it is approved
        spot mods log <name>            what it said, and how it failed
        spot mods audit <name>          what it ran, read, wrote and was refused
        spot mods reload [name]         start it anew
@@ -81,6 +84,19 @@ func modsCommand(args []string) int {
 			return printRecord(modd.LogPath(s, name), name)
 		}
 		return revokeMod(s, name)
+	case "enable", "disable":
+		if len(args) != 1 {
+			return usage()
+		}
+		name := strings.TrimSuffix(args[0], "/")
+		if !mod.ValidName(name) {
+			return fail("%q is not a mod's name", args[0])
+		}
+		if err := disabled.Set(disabled.Mod, name, verb == "disable"); err != nil {
+			return fail("%v", err)
+		}
+		reloadMods(name) // stops or starts it now
+		return 0
 	case "reload":
 		if len(args) > 1 {
 			return usage()

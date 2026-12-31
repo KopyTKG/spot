@@ -12,6 +12,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/client"
 	"gitlab.com/KopyTKG/spot/internal/config"
 	"gitlab.com/KopyTKG/spot/internal/daemon"
+	"gitlab.com/KopyTKG/spot/internal/disabled"
 	"gitlab.com/KopyTKG/spot/internal/notify"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 	"gitlab.com/KopyTKG/spot/internal/ui"
@@ -23,6 +24,7 @@ var version = "dev"
 const usage = `usage: spot [flags] <config>
        spot daemon
        spot manage
+       spot widgets [list|enable|disable|show|hide|log] [name]
        spot configs [allow|diff|revoke|edit] [setup]
        spot --dismiss | --quit | --status
 
@@ -34,8 +36,10 @@ Dialogs are shown by a background daemon (started on first use, or with
 "spot daemon"), so consecutive dialogs reuse one window instead of opening a
 new one each time. Without a usable daemon spot shows the dialog itself.
 
-spot manage opens a window of every mod and setup, to read them, their files
-and what changed since you approved them. Approving is at a terminal.
+spot manage opens a window of every widget, mod and setup: to read them, their
+files and what changed since you approved them, to approve or revoke them with
+your password or security key, and to switch widgets and mods off and on.
+spot widgets does the last of these for scripts and menus (--json).
 spot configs approves a setup: the folders of configs and scripts its
 setup.toml names, checked before spot runs them.
 
@@ -137,6 +141,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "mods" {
 		os.Exit(modsCommand(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "widgets" {
+		os.Exit(widgetsCommand(os.Args[2:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "manage" {
 		os.Exit(manageCommand(os.Args[2:]))
@@ -241,6 +248,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "spot: the widget is turned off; "+format+"\n", args...)
 			os.Exit(protocol.ExitSubmitted)
 		}
+		daemon.WidgetFailed(cfgPath, fmt.Sprintf(format, args...), false)
 		failDialog(cfgPath, format, args...)
 	}
 	data, err := config.ReadFile(cfgPath)
@@ -280,6 +288,13 @@ func main() {
 	if daemon.ToggleWidget(cfgPath) {
 		os.Exit(protocol.ExitSubmitted)
 	}
+	if cfg.Widget() && disabled.Is(disabled.Widget, cfgPath) {
+		// A start of the daemon's passes it by; asked for, it says why not.
+		if daemon.StartsOnly() {
+			os.Exit(protocol.ExitSubmitted)
+		}
+		failDialog(cfgPath, "the widget is disabled: spot widgets enable %s", strings.TrimSuffix(filepath.Base(cfgPath), ".toml"))
+	}
 	for _, it := range cfg.Items {
 		if it.Type == "list" && it.Stdin {
 			var b strings.Builder
@@ -308,6 +323,10 @@ func main() {
 		resp = r
 	} else {
 		resp = daemon.RunOneshot(req)
+	}
+
+	if resp.Fault && cfg.Widget() {
+		daemon.WidgetFailed(cfgPath, resp.Stderr, true)
 	}
 
 	os.Stdout.WriteString(resp.Stdout)
