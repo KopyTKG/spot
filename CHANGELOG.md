@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## 0.25.0 — unreleased
+## 0.25.0 — 2026-12-31
 
 Widgets and mods are managed in one place, and approving happens there too. The terminal commands work as before.
 If you installed `/etc/spot/escalate` from an older example without a password popup, update it from
@@ -26,6 +26,8 @@ If you installed `/etc/spot/escalate` from an older example without a password p
   [the manager](docs/modding.md#the-manager).
 - A mod's root command cannot be `spot-approve`.
 - A notification about a changed mod or setup opens `spot manage` on it.
+- `spot manage` has a new look and fits a narrow window.
+- A running widget whose config file is deleted now closes.
 
 ## 0.24.1 — 2026-12-31
 
