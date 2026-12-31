@@ -65,6 +65,7 @@ type stacked struct {
 	wrote  member
 	holder *gtk.Window
 	zone   int
+	over   bool // said already: it does not fit
 }
 
 func (s *Shell) stackInStrip() {
@@ -128,6 +129,17 @@ func (k *stacked) update() {
 		k.wrote = me
 	}
 	offset, thick, first := stripPlace(readStrip(dir), me)
+
+	room := mon.Geometry().Height()
+	if !column {
+		room = mon.Geometry().Width()
+	}
+	if over := offset+me.Long > room; over != k.over {
+		k.over = over
+		if over {
+			log.Printf("widget: reserve: the strip at the %s of %s has no room for it: part of it is off the screen", k.edge, mon.Connector())
+		}
+	}
 
 	// Into the strip from beside it, and along it past those before.
 	win := &s.win.Window
