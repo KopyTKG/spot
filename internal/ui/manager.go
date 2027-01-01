@@ -396,13 +396,17 @@ func (m *Manager) rowName(e managed) string {
 	return "setup " + e.setup.Folder
 }
 
+// inUse reports whether the theme of that name is the one in use: a folder of
+// the user's own named "none" is not, when none is.
+func (m *Manager) inUse(name string) bool { return name == m.seen.Theme && name != theme.None }
+
 // describeTheme is describe for a theme.
 func (m *Manager) describeTheme(x manage.Theme) (title, sub string, warn bool) {
 	sub = manage.ThemeSaid(x)
-	if x.Name == m.seen.Theme {
+	if m.inUse(x.Name) {
 		sub = "in use · " + sub
 	}
-	return visible.Line(x.Name), sub, x.Err != nil || x.Own != nil && x.State != approval.Approved
+	return visible.Line(x.Name), sub, x.Err != nil || x.Broken != nil || x.Own != nil && x.State != approval.Approved
 }
 
 // describe is a row's name and what it is in a few words, and whether those
@@ -449,7 +453,7 @@ func (m *Manager) tone(e managed) string {
 	case e.widget != nil && e.widget.State == widgetrun.Up,
 		e.mod != nil && e.mod.State == approval.Approved && !m.seen.ModOff[e.mod.Name],
 		e.setup != nil && e.note == "",
-		e.theme != nil && e.theme.Name == m.seen.Theme:
+		e.theme != nil && m.inUse(e.theme.Name):
 		return "ok"
 	}
 	return "off"
@@ -712,6 +716,11 @@ func (m *Manager) waitingPages(rows []managed) []manage.Page {
 		changes := slices.DeleteFunc(slices.Clone(pages), func(p manage.Page) bool { return !p.Diff })
 		if len(changes) == 0 {
 			changes = pages[:1]
+			// A theme is its files, and they are all read here: its review
+			// says nothing of what is in them.
+			if e.theme != nil {
+				changes = pages
+			}
 		}
 		for _, p := range changes {
 			p.Title = visible.Line(name) + ": " + p.Title

@@ -84,7 +84,7 @@ func source(name string, data, css []byte) (*Source, error) {
 
 // readFile reads a plain file of a bounded size, never waiting on a pipe.
 func readFile(path string) ([]byte, error) {
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -118,8 +118,17 @@ func Read(dir, name string) (*Source, error) {
 		if n := e.Name(); n != Colours && n != Style {
 			return nil, fmt.Errorf("theme %s: %q is no file of a theme: only %s and %s", name, n, Colours, Style)
 		}
+		// What a link leads to is no part of the theme, and would be copied
+		// where every user reads it.
+		if e.Type()&fs.ModeSymlink != 0 {
+			return nil, fmt.Errorf("theme %s: %s is a link: a theme's files are files of its own", name, e.Name())
+		}
 	}
 	data, err := readFile(filepath.Join(folder, Colours))
+	if errors.Is(err, fs.ErrNotExist) {
+		// Not fs.ErrNotExist: the theme is there, and is not whole.
+		return nil, fmt.Errorf("theme %s: there is no %s", name, Colours)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("theme %s: %w", name, err)
 	}

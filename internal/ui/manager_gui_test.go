@@ -350,6 +350,18 @@ func TestManagerListsThemes(t *testing.T) {
 			t.Errorf("no %q in %q", want, got)
 		}
 	}
+	// What waits shows the files that approving all would install.
+	var titles []string
+	for _, e := range m.rows {
+		if e.waiting != nil {
+			for _, p := range m.waitingPages(e.waiting) {
+				titles = append(titles, p.Title)
+			}
+		}
+	}
+	if !slices.Contains(titles, "mine: "+theme.Colours) {
+		t.Errorf("the theme's file is not shown with what waits: %q", titles)
+	}
 	m.Choose("theme", "paper")
 	m.key(gdk.KEY_a, 0) // comes with spot: nothing to approve
 	m.key(gdk.KEY_r, 0) // nor to remove

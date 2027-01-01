@@ -60,7 +60,8 @@ itself with `@define-color`.
 
 ## Your own
 
-A folder in `~/.config/spot/themes`, named in small letters, digits and `-`, with these files and no others:
+A folder in `~/.config/spot/themes`, named in small letters, digits and `-`, with these files and no others.
+They are files of their own: a link to one elsewhere is refused (the folder itself may be a link).
 
 ```
 ~/.config/spot/themes/mine/
@@ -110,4 +111,7 @@ theme_hook = 'hyprctl keyword general:col.active_border "rgb(${SPOT_THEME_ACCENT
 ```
 
 Where `daemon.toml` is part of a [setup](toml.md#setups-approving-what-your-configs-run), the hook runs only as
-approved. It is waited for at most 30 seconds.
+approved.
+
+`spot theme <name>` waits for the hook, at most 30 seconds. A switch from a button, an entry or `spot manage`
+does not wait, so a slow hook may still be running at the next switch.

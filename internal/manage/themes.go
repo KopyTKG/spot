@@ -2,7 +2,9 @@ package manage
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +21,8 @@ type Theme struct {
 	Shipped   bool
 	Installed *theme.Source // nil when not
 	Own       *theme.Source // the user's own copy, nil without a usable one
-	Err       error         // why their copy cannot be installed
+	Err       error         // why their copy cannot be installed or is not used
+	Broken    error         // why the installed one does not count
 	State     approval.State
 }
 
@@ -39,11 +42,18 @@ func Themes(s approval.Store) []Theme {
 		x := Theme{Name: name, State: approval.NotApproved}
 		if t, err := theme.Load(name); err == nil && t.Shipped {
 			x.Shipped, x.State = true, approval.Approved
+			if _, err := os.Lstat(filepath.Join(ThemesDir(s), name)); err == nil {
+				x.Err = fmt.Errorf("your folder themes/%s is not used: spot brings a theme of that name", name)
+			}
 			out = append(out, x)
 			continue
 		}
-		if in, err := theme.Installed(name); err == nil && theme.ValidName(name) {
-			x.Installed, x.State = in, approval.Approved
+		if slices.Contains(theme.InstalledNames(), name) {
+			if in, err := theme.Installed(name); err == nil {
+				x.Installed, x.State = in, approval.Approved
+			} else {
+				x.Broken = err
+			}
 		}
 		own, err := theme.Read(ThemesDir(s), name)
 		switch {
@@ -63,8 +73,12 @@ func Themes(s approval.Store) []Theme {
 // ThemeSaid says how a theme stands.
 func ThemeSaid(x Theme) string {
 	switch {
+	case x.Shipped && x.Err != nil:
+		return "comes with spot; your folder of that name is not used"
 	case x.Shipped:
 		return "comes with spot"
+	case x.Broken != nil:
+		return "installed, but does not count"
 	case x.Err != nil && x.Installed == nil:
 		return "cannot be installed"
 	case x.Err != nil:
@@ -82,11 +96,17 @@ func ThemeSaid(x Theme) string {
 func ThemePages(x Theme) []Page {
 	var b strings.Builder
 	b.WriteString("State: " + ThemeSaid(x) + "\n")
-	if x.Err != nil {
-		b.WriteString(visible.Line(x.Err.Error()) + "\n")
+	for _, err := range []error{x.Broken, x.Err} {
+		if err != nil {
+			b.WriteString(visible.Line(err.Error()) + "\n")
+		}
 	}
-	if !x.Shipped {
-		b.WriteString("\nApproving copies these files to " + filepath.Join(theme.Folder, x.Name) + ", which only root can\nchange. Every user of this machine can then switch to it.\n")
+	switch to := filepath.Join(theme.Folder, x.Name); {
+	case x.Shipped:
+	case x.Installed != nil && x.State == approval.Approved:
+		b.WriteString("\nInstalled in " + to + ", which only root can change.\n")
+	case x.Own != nil:
+		b.WriteString("\nApproving copies these files to " + to + ", which only root can\nchange. Every user of this machine can then switch to it.\n")
 	}
 	out := []Page{{Title: "Review", Text: b.String()}}
 	src := x.Own

@@ -64,7 +64,7 @@ func manageCommand(args []string) int {
 		for _, m := range mods {
 			off[m.Name] = disabled.Is(disabled.Mod, m.Name)
 		}
-		return ui.Overview{Themes: manage.Themes(s), Theme: theme.Current(), Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s), Widgets: widgets, ModOff: off}
+		return ui.Overview{Themes: manage.Themes(s), Theme: theme.Applied(), Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s), Widgets: widgets, ModOff: off}
 	}
 	if choose != nil {
 		if choose[1], err = chosenName(load(), choose[0], choose[1]); err != nil {
@@ -117,7 +117,7 @@ func managerActions(s approval.Store) ui.ManagerActions {
 					case i.Kind == "mod":
 						reloadMods(i.Name)
 					case i.Kind == "theme" && i.Name == theme.Current():
-						themeswitch.To(i.Name) // its colours may be others now
+						themeswitch.Start(i.Name) // its colours may be others now
 					}
 				}
 			}, append([]string{"listed"}, approval.Args(items)...)...)
@@ -135,12 +135,12 @@ func managerActions(s approval.Store) ui.ManagerActions {
 				case "mod":
 					reloadMods(name) // stops it now
 				case "theme":
-					dropTheme(name)
+					dropTheme(name, themeswitch.Start)
 				}
 			}, verb, name)
 		},
 		Widget: switchWidget,
-		Theme:  themeswitch.To,
+		Theme:  themeswitch.Start,
 		Mod: func(name string, off bool) error {
 			if err := disabled.Set(disabled.Mod, name, off); err != nil {
 				return err

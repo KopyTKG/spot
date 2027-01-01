@@ -1,6 +1,8 @@
 package theme
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,6 +66,18 @@ func TestOwnThemeIsInstalledWhole(t *testing.T) {
 		if _, err := Read(d+"/own", name); err == nil {
 			t.Error(css, "was taken")
 		}
+	}
+	write("linked", Colours, colours)
+	if err := os.Symlink(d+"/own/extra-target", d+"/own/linked/"+Style); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(d+"/own/extra-target", []byte("window { }"), 0o600)
+	if _, err := Read(d+"/own", "linked"); err == nil {
+		t.Error("a link was taken")
+	}
+	write("bare", Style, "window { }")
+	if _, err := Read(d+"/own", "bare"); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Error("without its colours:", err) // it is there, and not whole
 	}
 	write("extra", Colours, colours)
 	write("extra", "picture.png", "x")

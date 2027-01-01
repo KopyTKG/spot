@@ -92,7 +92,7 @@ func revocable(e managed) (kind, name string) {
 	switch {
 	case e.waiting != nil || e.note != "" || e.widget != nil:
 	case e.theme != nil:
-		if e.theme.Installed != nil {
+		if e.theme.Installed != nil || e.theme.Broken != nil {
 			return "theme", e.theme.Name
 		}
 	case e.mod != nil:

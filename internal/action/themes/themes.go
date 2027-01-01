@@ -21,14 +21,14 @@ func init() {
 		About: "switch the theme of everything spot shows",
 	}, func(_ context.Context, c action.Checked) (any, error) {
 		if name, ok := c.Values["name"].(string); ok {
-			return nil, themeswitch.To(name)
+			return nil, themeswitch.Start(name)
 		}
 		back := c.Values["step"] == "prev"
 		next, err := beside(theme.All(), theme.Current(), back)
 		if err != nil {
 			return nil, err
 		}
-		return nil, themeswitch.To(next)
+		return nil, themeswitch.Start(next)
 	})
 }
 

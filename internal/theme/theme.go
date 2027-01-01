@@ -135,6 +135,19 @@ func Current() string {
 	return None
 }
 
+// Applied is the theme that is drawn with: Current, or None when that one
+// cannot be used any more.
+func Applied() string {
+	name := Current()
+	if name == None {
+		return None
+	}
+	if _, err := Load(name); err != nil {
+		return None
+	}
+	return name
+}
+
 // Used, when set, is told that this process has switched: what draws in it
 // changes at once, not at its next look.
 var Used func()
