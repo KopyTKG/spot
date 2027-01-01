@@ -6,6 +6,7 @@ import (
 	"github.com/diamondburned/gotk4-layer-shell/pkg/gtk4layershell"
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
+	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
 	"github.com/KopyTKG/spot/internal/config"
 )
@@ -44,6 +45,15 @@ func monitorNamed(name string) *gdk.Monitor {
 		if m, ok := list.Item(i).Cast().(*gdk.Monitor); ok && m.Connector() == name {
 			return m
 		}
+	}
+	return nil
+}
+
+// layerMonitor is the monitor the window was given, nil when it was given none:
+// the binding wraps that too, around no object.
+func layerMonitor(win *gtk.Window) *gdk.Monitor {
+	if m := gtk4layershell.GetMonitor(win); m != nil && m.Object != nil {
+		return m
 	}
 	return nil
 }
@@ -148,8 +158,8 @@ func (s *Shell) settle(monitorsChanged bool) {
 	}
 	m, ok := s.widgetMonitor()
 	s.say(ok)
-	moved := m != nil && s.win.IsVisible() && gtk4layershell.GetMonitor(&s.win.Window) != nil &&
-		gtk4layershell.GetMonitor(&s.win.Window).Connector() != m.Connector()
+	on := layerMonitor(&s.win.Window)
+	moved := m != nil && s.win.IsVisible() && on != nil && on.Connector() != m.Connector()
 	if !ok || moved || monitorsChanged && s.widget.Monitor != "" {
 		s.win.SetVisible(false)
 	}
