@@ -1,4 +1,5 @@
-# The app center: which applications the launcher shows (docs/launcher.md#app-center).
+# The app center: which applications the launcher shows (docs/launcher.md#app-center), by
+# hiding some or by picking them.
 #
 #   spot examples/os/app-center.toml
 #

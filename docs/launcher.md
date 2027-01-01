@@ -290,6 +290,19 @@ apps item with `manage = true`; Enter or a click switches, and it stays open. In
 or Ctrl+Delete, removes that application (with text after the cursor in the search box, Ctrl+Delete deletes that
 text, as usual).
 
-Nothing is uninstalled and no `.desktop` file changes. The removed ids are kept in
-`~/.local/share/spot/hidden-apps`, one a line. A newly installed application is shown. "Open with"
-(`rank = "mime"`) still offers everything, and `[apps] hideable = false` makes a list ignore the file.
+The choice at the top says how the launcher is chosen (Shift+Tab from the search box reaches it):
+
+- **Hide what I switch off** (the start): the launcher shows every application but those switched off. A newly
+  installed one is shown.
+- **Show only what I pick**: the launcher shows the switched-on ones and no other, in a search too. With nothing
+  picked it shows every application. A newly installed one is not shown; the app center lists it first, marked
+  *New*, the next time it is opened. Removing a row in the launcher un-picks it; the last picked one is not offered
+  for removal.
+
+Each way keeps its own list, so switching back and forth loses nothing. A launcher that stays up, as a widget or
+a window, takes up a change within a second.
+
+Nothing is uninstalled and no `.desktop` file changes. The lists are in `~/.local/share/spot`, ids one a line:
+`hidden-apps` and `picked-apps`, with `apps-mode` saying which is in use and `seen-apps` what is not new any more.
+They are yours: changing them needs no approval. "Open with" (`rank = "mime"`) and default applications still offer
+everything, and `[apps] hideable = false` makes a list ignore the choice.

@@ -64,10 +64,16 @@
 
 .spot-root switch { background: @raised; border: 1px solid @line; }
 .spot-root switch:checked { background: @accent; border-color: @accent; }
-.spot-root switch slider { background: @muted; }
+.spot-root switch slider { background: @muted; border-color: transparent; box-shadow: none; }
 .spot-root switch:checked slider { background: @bg; }
 .spot-root checkbutton check { background: @bg; border: 1px solid @line; color: @bg; box-shadow: none; }
 .spot-root checkbutton check:checked { background: @accent; border-color: @accent; }
+
+/* On the chosen row, which is the accent, a switch is drawn the other way round. */
+.spot-root .spot-list row:selected switch { background: transparent; border-color: @bg; }
+.spot-root .spot-list row:selected switch slider { background: @bg; }
+.spot-root .spot-list row:selected switch:checked { background: @bg; }
+.spot-root .spot-list row:selected switch:checked slider { background: @accent; }
 
 .spot-scale trough, .spot-meter trough { background: @raised; border: none; min-height: 6px; }
 .spot-scale highlight, .spot-meter progress { min-height: 6px; }

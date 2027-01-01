@@ -5,10 +5,12 @@ Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64
 
 ## 0.26.0 — unreleased
 
-Themes: switch the look of everything spot shows, live.
+Themes: switch the look of everything spot shows, live. And a launcher of only what you pick.
 
 **New**
 
+- **Pick what the launcher shows** (#104): the app center has a second way, "Show only what I pick", beside hiding
+  what is switched off. What is installed later is marked new there. Both lists are kept.
 - **Seven themes** come with spot: graphite, ember, redline, paper, phosphor, glacier and block.
   `spot theme <name>` switches dialogs and widgets that are up without restarting them; `spot theme none` goes
   back ([#102](https://github.com/KopyTKG/spot/issues/102)).

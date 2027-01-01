@@ -10,4 +10,11 @@
 
 /* The chosen row is tinted, not filled. */
 .spot-list row:selected { background: alpha(@accent, 0.18); color: @accent; }
-.spot-list row:selected .spot-list-row, .spot-list row:selected label { color: @accent; }
+.spot-list row:selected .spot-list-row, .spot-list row:selected label, .spot-list row:selected .spot-app-name,
+.spot-list row:selected .spot-menu-value { color: @accent; }
+.spot-list row:selected .spot-app-comment { color: @text; }
+/* A switch on a tinted row is drawn as anywhere else. */
+.spot-root .spot-list row:selected switch { background: @raised; border-color: @line; }
+.spot-root .spot-list row:selected switch slider { background: @muted; }
+.spot-root .spot-list row:selected switch:checked { background: @accent; border-color: @accent; }
+.spot-root .spot-list row:selected switch:checked slider { background: @bg; }
