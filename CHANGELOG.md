@@ -3,6 +3,12 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.26.2 — 2027-01-01
+
+- **Apply placement in one step** ([#106](https://github.com/KopyTKG/spot/issues/106)): in `spot manage`, switching a
+  widget's workspaces or monitor now only stages the change, marked as unsaved. **Apply** moves the widget once,
+  **Discard** drops it, and closing the window asks before losing it. `spot widgets place` still applies at once.
+
 ## 0.26.1 — 2027-01-01
 
 Move a widget to other workspaces or another monitor without editing its config.

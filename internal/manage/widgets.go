@@ -36,6 +36,9 @@ type Widget struct {
 	State      string   `json:"state"`                // up, off, hidden or failed
 	Reason     string   `json:"reason,omitempty"`     // of hidden and failed
 	Log        string   `json:"log"`
+	// What the config itself says of where it is, placed or not.
+	ConfigMonitor    string   `json:"-"`
+	ConfigWorkspaces []string `json:"-"`
 }
 
 // Said is the widget's state in a few words, and whether it is one to look at.
@@ -109,6 +112,7 @@ func Widgets(s approval.Store) ([]Widget, error) {
 		w.State, w.Reason = now.State, now.Reason
 		cfg, cfgErr := widgetConfig(path)
 		if cfg != nil {
+			w.ConfigMonitor, w.ConfigWorkspaces = cfg.Monitor, cfg.Workspaces()
 			placed := placement.Of(path)
 			placed.Apply(cfg)
 			w.Placed = !placed.None()
