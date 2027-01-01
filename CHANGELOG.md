@@ -3,13 +3,13 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
-## 0.26.0 — unreleased
+## 0.26.0 — 2027-01-01
 
 Themes: switch the look of everything spot shows, live. And a launcher of only what you pick.
 
 **New**
 
-- **Pick what the launcher shows** (#104): the app center has a second way, "Show only what I pick", beside hiding
+- **Pick what the launcher shows** ([#104](https://github.com/KopyTKG/spot/issues/104)): the app center has a second way, "Show only what I pick", beside hiding
   what is switched off. What is installed later is marked new there. Both lists are kept.
 - **Seven themes** come with spot: graphite, ember, redline, paper, phosphor, glacier and block.
   `spot theme <name>` switches dialogs and widgets that are up without restarting them; `spot theme none` goes
@@ -26,6 +26,9 @@ Themes: switch the look of everything spot shows, live. And a launcher of only w
 - A config's own `style` and `spot.css` still win over the theme. Write them with the colour names (`@accent`,
   `@surface`, …) to have them follow it.
 - A folder `themes` in spot's config folder is read as themes, not looked through for widgets.
+- A launcher kept up as a widget or window takes up within a second what is hidden or picked meanwhile.
+- An app center with `icons = false` has switches too.
+- In `hidden-apps` a comment needs a space after `#`.
 
 ## 0.25.0 — 2026-12-31
 

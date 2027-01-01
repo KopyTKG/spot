@@ -183,6 +183,7 @@ Not tied to a release above:
 | 0.24.0 | Widgets under or above windows or reserving a shared strip, limited to chosen workspaces, reloading as their files change; cards resize and list rows move ([#93](https://github.com/KopyTKG/spot/issues/93), [#96](https://github.com/KopyTKG/spot/issues/96) to [#98](https://github.com/KopyTKG/spot/issues/98)) |
 | 0.24.1 | A reserve strip takes what bars and panels leave, instead of squeezing a bar ([#99](https://github.com/KopyTKG/spot/issues/99)) |
 | 0.25.0 | Widgets and mods managed in spot manage and with spot widgets, and approving inside the window ([#100](https://github.com/KopyTKG/spot/issues/100), [#101](https://github.com/KopyTKG/spot/issues/101)) |
+| 0.26.0 | Themes switched live, your own installed from spot manage ([#102](https://github.com/KopyTKG/spot/issues/102)), and a launcher of only what you pick ([#104](https://github.com/KopyTKG/spot/issues/104)) |
 
 ## Not planned
 
