@@ -67,6 +67,8 @@ window.spot-manager { all: initial; color: #e6e8ee; background-color: #15161a; f
 .spot-manager button.spot-manager-choice:hover { background-color: #323746; }
 .spot-manager button.spot-manager-choice:focus-visible { outline: 2px solid #8aadf4; outline-offset: 1px; }
 .spot-manager button.spot-manager-choice.spot-manager-on { color: #ffffff; background-color: #303a57; border-color: #8aadf4; }
+.spot-manager button.spot-manager-choice.spot-manager-primary { color: #12141a; background-color: #8aadf4; border-color: #8aadf4; font-weight: bold; }
+.spot-manager button.spot-manager-choice:disabled { opacity: 0.4; }
 .spot-manager .spot-manager-body { margin: 0 20px; border: 1px solid #2b2e37; border-radius: 10px; }
 .spot-manager .spot-manager-keys { color: #7d8494; font-size: 9pt; padding: 8px 20px 10px 20px; }
 .spot-manager .spot-manager-keys.spot-manager-warn { color: #f2a0a8; font-size: 10pt; }
@@ -135,6 +137,7 @@ type Manager struct {
 	buttons []*gtk.Button
 	cancel  *gtk.Button
 	place   *placing
+	staged  map[string]staged // of widgets, by path: switched and not applied
 	running *Run
 	keys    *gtk.Label
 	// What was last said of the row noteOn, shown in place of its keys.
@@ -182,7 +185,7 @@ func RunManager(load func() Overview, do ManagerActions, choose []string) int {
 
 func newManager(load func() Overview, do ManagerActions) *Manager {
 	guardBuiltIn()
-	m := &Manager{load: load, do: do}
+	m := &Manager{load: load, do: do, staged: map[string]staged{}}
 	m.win = gtk.NewWindow()
 	m.win.AddCSSClass("spot-manager")
 	m.win.SetTitle("spot manage")
@@ -330,6 +333,9 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 	m.win.AddController(keys)
 	// Closed while a password is asked for, the asking ends with it.
 	m.win.ConnectCloseRequest(func() bool {
+		if m.running == nil && m.keepOpen() {
+			return true
+		}
 		m.stop()
 		return false
 	})
@@ -430,6 +436,9 @@ func (m *Manager) describe(e managed) (title, sub string, warn bool) {
 		return m.describeTheme(*e.theme)
 	case e.widget != nil:
 		said, warn := e.widget.Said()
+		if m.unsaved(*e.widget) {
+			said, warn = said+" · unsaved", true
+		}
 		return visible.Line(e.widget.Name), visible.Line(cmp.Or(e.widget.Placement, "?") + " · " + said), warn
 	case e.mod != nil:
 		x := e.mod

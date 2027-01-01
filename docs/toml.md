@@ -274,7 +274,9 @@ it does when its files change. One that cannot right now (its changed files are 
 whose rows come from stdin when it is started next.
 
 In [`spot manage`](modding.md#the-manager) the chosen widget has a switch for each workspace, several at once, and for
-the monitor, with **As the config says** to take it back. `spot widgets` marks such a widget `placed by you`, and
+the monitor. Switching only stages the change, marked as unsaved: **Apply** writes it and moves the widget once,
+**Discard** drops it. **As the config says** stages taking it back. What is staged stays with its widget while you look
+at others, and closing the window asks once before losing it. The command line applies at once. `spot widgets` marks such a widget `placed by you`, and
 `--json` has `placed`.
 
 #### While unseen
