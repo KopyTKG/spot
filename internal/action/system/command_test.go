@@ -25,18 +25,32 @@ func TestACommandEndsWithItsTime(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, systemctl), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	// The time is up once the child is there: a fixed one ran out before the
+	// script got that far, on a machine under load.
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	var up time.Time
+	over := make(chan struct{})
+	go func() {
+		defer close(over)
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			if b, err := os.ReadFile(pidFile); err == nil && strings.HasSuffix(string(b), "\n") {
+				break
+			}
+		}
+		up = time.Now()
+		cancel()
+	}()
 	var out bounded
 	out.max = 1 << 10
 	c := command(ctx, systemctl)
 	c.Stdout = &out
-	start := time.Now()
 	if err := c.Run(); err == nil {
 		t.Error("no error")
 	}
-	if took := time.Since(start); took > 2*time.Second {
-		t.Errorf("took %v", took)
+	<-over
+	if took := time.Since(up); took > 2*time.Second {
+		t.Errorf("took %v past its time", took)
 	}
 	b, err := os.ReadFile(pidFile)
 	if err != nil {
@@ -63,7 +77,7 @@ func TestACommandEndsWithItsTime(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, systemctl), []byte(script), 0o755)
 	c = command(context.Background(), systemctl)
 	c.Stdout = &out
-	start = time.Now()
+	start := time.Now()
 	c.Run()
 	if took := time.Since(start); took > waitDelay+time.Second {
 		t.Errorf("waited %v on what the program left", took)
