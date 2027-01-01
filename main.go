@@ -25,6 +25,7 @@ const usage = `usage: spot [flags] <config>
        spot daemon
        spot manage
        spot widgets [list|enable|disable|show|hide|log] [name]
+       spot theme [name|none] [--json]
        spot configs [allow|diff|revoke|edit] [setup]
        spot --dismiss | --quit | --status
 
@@ -40,6 +41,7 @@ spot manage opens a window of every widget, mod and setup: to read them, their
 files and what changed since you approved them, to approve or revoke them with
 your password or security key, and to switch widgets and mods off and on.
 spot widgets does the last of these for scripts and menus (--json).
+spot theme switches the look of everything spot shows, live.
 spot configs approves a setup: the folders of configs and scripts its
 setup.toml names, checked before spot runs them.
 
@@ -144,6 +146,9 @@ func main() {
 	}
 	if len(os.Args) > 1 && os.Args[1] == "widgets" {
 		os.Exit(widgetsCommand(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "theme" {
+		os.Exit(themeCommand(os.Args[2:]))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "manage" {
 		os.Exit(manageCommand(os.Args[2:]))

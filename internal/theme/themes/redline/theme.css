@@ -1,0 +1,9 @@
+/* redline: cold black, signal red, sharp corners. Shape only: the colours are in theme.toml, the rest in base.css. */
+.spot-root { border-radius: 3px; }
+.spot-field, .spot-password, .spot-search, .spot-select, .spot-text-scroll, .spot-tile,
+.spot-list row, .spot-button, .spot-back, .spot-action, .spot-actions-popup > contents { border-radius: 1px; }
+.spot-cursor { border-radius: 1px; }
+.spot-segmented > :first-child { border-radius: 1px 0 0 1px; }
+.spot-segmented > :last-child { border-radius: 0 1px 1px 0; }
+.spot-root switch, .spot-root switch slider, .spot-scale slider, .spot-scale trough, .spot-scale highlight,
+.spot-meter trough, .spot-meter progress { border-radius: 2px; }

@@ -1,0 +1,13 @@
+description = "terminal green, square, no rounding"
+
+[colors]
+bg      = "#050805"
+surface = "#0a100a"
+raised  = "#142416"
+line    = "#2a5a34"
+text    = "#c9f5c6"
+muted   = "#7cab7f"
+accent  = "#5cf27a"
+ok      = "#5cf27a"
+warn    = "#e8d36a"
+err     = "#ff7a6b"

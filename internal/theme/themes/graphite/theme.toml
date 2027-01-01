@@ -1,0 +1,13 @@
+description = "neutral greys, white selection, colour only for state"
+
+[colors]
+bg      = "#0e0e10"
+surface = "#161618"
+raised  = "#26262a"
+line    = "#303036"
+text    = "#ededef"
+muted   = "#9d9da6"
+accent  = "#ededef"
+ok      = "#93c49a"
+warn    = "#dcb873"
+err     = "#ee7b83"

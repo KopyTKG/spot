@@ -1,0 +1,13 @@
+description = "thick borders, hard offset shadow, yellow"
+
+[colors]
+bg      = "#000000"
+surface = "#0d0d0d"
+raised  = "#262626"
+line    = "#f2f2f2"
+text    = "#ffffff"
+muted   = "#b8b8b8"
+accent  = "#ffd60a"
+ok      = "#6ee787"
+warn    = "#ffa62b"
+err     = "#ff6b6b"

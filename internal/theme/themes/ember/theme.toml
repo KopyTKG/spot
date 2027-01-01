@@ -1,0 +1,13 @@
+description = "warm, one amber accent, rounded"
+
+[colors]
+bg      = "#12100e"
+surface = "#1b1815"
+raised  = "#2b2520"
+line    = "#3b332b"
+text    = "#f4eee6"
+muted   = "#ac9f90"
+accent  = "#f2a24a"
+ok      = "#a9c487"
+warn    = "#e8cd7a"
+err     = "#ee7468"

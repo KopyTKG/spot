@@ -1,0 +1,151 @@
+// Package theme is the looks spot can be switched between (#102): a theme is ten
+// named colours and CSS of its own. The one in use is the user's choice, kept as
+// spot's own state and read by everything that draws. No GTK.
+package theme
+
+import (
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/pelletier/go-toml/v2"
+)
+
+//go:embed base.css themes
+var shipped embed.FS
+
+// Names are the colours every theme gives, in the order they are said.
+var Names = []string{"bg", "surface", "raised", "line", "text", "muted", "accent", "ok", "warn", "err"}
+
+// None is the choice of no theme: each config looks as its own style says.
+const None = "none"
+
+// Theme is one look.
+type Theme struct {
+	Name        string            `json:"name" toml:"-"`
+	Description string            `json:"description,omitempty" toml:"description"`
+	Colors      map[string]string `json:"colors" toml:"colors"`
+	css         string
+}
+
+// A colour is written as #rrggbb, so that it is one to anything that reads it.
+var colour = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// Parse reads a theme from its two files.
+func Parse(name string, data, css []byte) (Theme, error) {
+	t := Theme{Name: name, css: string(css)}
+	if err := toml.Unmarshal(data, &t); err != nil {
+		return t, fmt.Errorf("theme %s: %w", name, err)
+	}
+	for _, n := range Names {
+		if !colour.MatchString(t.Colors[n]) {
+			return t, fmt.Errorf("theme %s: colour %s must be #rrggbb", name, n)
+		}
+	}
+	return t, nil
+}
+
+// Load is the theme of that name.
+func Load(name string) (Theme, error) {
+	if name == "" || name != filepath.Base(name) {
+		return Theme{}, fmt.Errorf("there is no theme %q", name)
+	}
+	data, err := shipped.ReadFile("themes/" + name + "/theme.toml")
+	if err != nil {
+		return Theme{}, fmt.Errorf("there is no theme %q", name)
+	}
+	css, err := shipped.ReadFile("themes/" + name + "/theme.css")
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return Theme{}, err
+	}
+	return Parse(name, data, css)
+}
+
+// All are the themes there are, by name.
+func All() []Theme {
+	entries, _ := shipped.ReadDir("themes")
+	var out []Theme
+	for _, e := range entries {
+		if t, err := Load(e.Name()); err == nil {
+			out = append(out, t)
+		}
+	}
+	slices.SortFunc(out, func(a, b Theme) int { return strings.Compare(a.Name, b.Name) })
+	return out
+}
+
+// CSS is the whole stylesheet of the theme: its colours by name, what all themes
+// share, then its own.
+func (t Theme) CSS() string {
+	var b strings.Builder
+	for _, n := range Names {
+		fmt.Fprintf(&b, "@define-color %s %s;\n", n, t.Colors[n])
+	}
+	base, _ := shipped.ReadFile("base.css")
+	b.Write(base)
+	b.WriteString(t.css)
+	return b.String()
+}
+
+// Path is $XDG_DATA_HOME/spot/theme, the name of the one in use. It is no file
+// of a setup, so switching blocks nothing.
+func Path() string {
+	dir := os.Getenv("XDG_DATA_HOME")
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(home, ".local", "share")
+	}
+	return filepath.Join(dir, "spot", "theme")
+}
+
+// Current is the name of the theme in use, None when none is.
+func Current() string {
+	data, err := os.ReadFile(Path())
+	if name := strings.TrimSpace(string(data)); err == nil && name != "" {
+		return name
+	}
+	return None
+}
+
+// Use makes name the theme in use: None, or one there is.
+func Use(name string) error {
+	path := Path()
+	if path == "" {
+		return errors.New("no home directory to keep the choice in")
+	}
+	if name == None {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if _, err := Load(name); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	// Whole or not at all: it is read while it is written.
+	f, err := os.CreateTemp(filepath.Dir(path), "theme-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name()) // gone already after the rename
+	_, err = f.WriteString(name + "\n")
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}

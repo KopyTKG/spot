@@ -1,0 +1,13 @@
+description = "deep navy, ice cyan, extra round"
+
+[colors]
+bg      = "#0f1721"
+surface = "#172333"
+raised  = "#223449"
+line    = "#324a68"
+text    = "#e7f1f9"
+muted   = "#98adc3"
+accent  = "#82d6ea"
+ok      = "#98d6a8"
+warn    = "#e9c989"
+err     = "#f08a93"
