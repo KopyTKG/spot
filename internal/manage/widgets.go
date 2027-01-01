@@ -15,6 +15,7 @@ import (
 	"github.com/KopyTKG/spot/internal/approval"
 	"github.com/KopyTKG/spot/internal/config"
 	"github.com/KopyTKG/spot/internal/disabled"
+	"github.com/KopyTKG/spot/internal/placement"
 	"github.com/KopyTKG/spot/internal/visible"
 	"github.com/KopyTKG/spot/internal/widgetrun"
 )
@@ -27,6 +28,7 @@ type Widget struct {
 	Monitor    string   `json:"monitor,omitempty"`
 	Workspaces []string `json:"workspaces,omitempty"`
 	Placement  string   `json:"placement"`
+	Placed     bool     `json:"placed"`   // monitor or workspaces are the user's, not the config's
 	AtStart    bool     `json:"at_start"` // in daemon.toml's widgets
 	Enabled    bool     `json:"enabled"`
 	Blocked    bool     `json:"blocked"`              // its setup is not approved as it is
@@ -107,6 +109,9 @@ func Widgets(s approval.Store) ([]Widget, error) {
 		w.State, w.Reason = now.State, now.Reason
 		cfg, cfgErr := widgetConfig(path)
 		if cfg != nil {
+			placed := placement.Of(path)
+			placed.Apply(cfg)
+			w.Placed = !placed.None()
 			w.Monitor, w.Workspaces = cfg.Monitor, cfg.Workspaces()
 			w.Placement = cfg.Placement
 			if w.Placement == "" {
@@ -182,6 +187,9 @@ func WidgetPages(w Widget) []Page {
 	line("Placement", w.Placement)
 	line("Monitor", w.Monitor)
 	line("Workspaces", strings.Join(w.Workspaces, ", "))
+	if w.Placed {
+		line("Placed", "by you, not as the config says: spot widgets place "+w.Name+" --reset")
+	}
 	if w.AtStart {
 		line("At start", "yes, listed in daemon.toml")
 	} else {

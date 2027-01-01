@@ -85,7 +85,7 @@ func (k *stacked) update() {
 		k.leave()
 		return
 	}
-	mon := gtk4layershell.GetMonitor(&s.win.Window)
+	mon := layerMonitor(&s.win.Window)
 	if mon == nil { // the compositor chose
 		mon = gtk.BaseWidget(s.win).Display().MonitorAtSurface(surface)
 	}

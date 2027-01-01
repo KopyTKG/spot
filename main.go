@@ -24,7 +24,7 @@ var version = "dev"
 const usage = `usage: spot [flags] <config>
        spot daemon
        spot manage
-       spot widgets [list|enable|disable|show|hide|log] [name]
+       spot widgets [list|enable|disable|show|hide|log|place] [name]
        spot theme [name|none] [--json]
        spot configs [allow|diff|revoke|edit] [setup]
        spot --dismiss | --quit | --status

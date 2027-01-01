@@ -13,6 +13,7 @@ import (
 
 	"github.com/KopyTKG/spot/internal/approval"
 	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/placement"
 	"github.com/KopyTKG/spot/internal/theme"
 	"github.com/KopyTKG/spot/internal/visible"
 	"github.com/KopyTKG/spot/internal/widgetrun"
@@ -31,7 +32,10 @@ type ManagerActions struct {
 	Revoke  func(kind, name string) (Run, error)
 	Widget  func(w manage.Widget, verb string) error // enable, disable, show or hide
 	Mod     func(name string, off bool) error
-	Theme   func(name string) error // switch to it, theme.None for none
+	// Place puts a widget on workspaces and a monitor; an empty change gives
+	// that back to its config.
+	Place func(w manage.Widget, change placement.Place) error
+	Theme func(name string) error // switch to it, theme.None for none
 }
 
 // action is one button of the window: what it says for the row chosen, "" when
@@ -194,6 +198,7 @@ func (m *Manager) showButtons(e managed) {
 		}
 	}
 	m.cancel.SetVisible(m.running != nil)
+	m.place.show(m, e)
 }
 
 func (m *Manager) approve(items []approval.Listed) {

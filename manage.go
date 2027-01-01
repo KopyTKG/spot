@@ -19,6 +19,7 @@ import (
 	"github.com/KopyTKG/spot/internal/disabled"
 	"github.com/KopyTKG/spot/internal/escalate"
 	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/placement"
 	"github.com/KopyTKG/spot/internal/protocol"
 	"github.com/KopyTKG/spot/internal/theme"
 	"github.com/KopyTKG/spot/internal/themeswitch"
@@ -140,7 +141,13 @@ func managerActions(s approval.Store) ui.ManagerActions {
 			}, verb, name)
 		},
 		Widget: switchWidget,
-		Theme:  themeswitch.Start,
+		Place: func(w manage.Widget, change placement.Place) error {
+			if change.None() {
+				return placement.Reset(w.Path)
+			}
+			return placement.Set(w.Path, change)
+		},
+		Theme: themeswitch.Start,
 		Mod: func(name string, off bool) error {
 			if err := disabled.Set(disabled.Mod, name, off); err != nil {
 				return err

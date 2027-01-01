@@ -61,6 +61,12 @@ window.spot-manager { all: initial; color: #e6e8ee; background-color: #15161a; f
 .spot-manager button.spot-manager-primary { color: #12141a; background-color: #8aadf4; border-color: #8aadf4; font-weight: bold; }
 .spot-manager button.spot-manager-primary:hover { background-color: #a6c1f8; }
 .spot-manager button.spot-manager-danger { color: #f2a0a8; }
+.spot-manager .spot-manager-place { padding-top: 6px; }
+.spot-manager flowboxchild { padding: 0; }
+.spot-manager button.spot-manager-choice { padding: 3px 10px; margin: 0 4px 4px 0; border-radius: 6px; background-color: #22252e; border: 1px solid #3a3f4d; color: #9aa0ad; }
+.spot-manager button.spot-manager-choice:hover { background-color: #323746; }
+.spot-manager button.spot-manager-choice:focus-visible { outline: 2px solid #8aadf4; outline-offset: 1px; }
+.spot-manager button.spot-manager-choice.spot-manager-on { color: #ffffff; background-color: #303a57; border-color: #8aadf4; }
 .spot-manager .spot-manager-body { margin: 0 20px; border: 1px solid #2b2e37; border-radius: 10px; }
 .spot-manager .spot-manager-keys { color: #7d8494; font-size: 9pt; padding: 8px 20px 10px 20px; }
 .spot-manager .spot-manager-keys.spot-manager-warn { color: #f2a0a8; font-size: 10pt; }
@@ -128,6 +134,7 @@ type Manager struct {
 	actions []managerAction
 	buttons []*gtk.Button
 	cancel  *gtk.Button
+	place   *placing
 	running *Run
 	keys    *gtk.Label
 	// What was last said of the row noteOn, shown in place of its keys.
@@ -258,6 +265,8 @@ func newManager(load func() Overview, do ManagerActions) *Manager {
 	m.cancel = button(func() { m.stop() })
 	m.cancel.SetLabel("Cancel (Esc)")
 	header.Append(buttons)
+	m.place = newPlacing()
+	header.Append(m.place.box)
 	m.text = NewTextView()
 	right := gtk.NewBox(gtk.OrientationVertical, 0)
 	right.SetHExpand(true)
@@ -518,6 +527,8 @@ func (m *Manager) showItem(i int) {
 		m.name.SetText("Widget " + visible.Line(w.Name))
 		m.state.SetText(visible.Line(said))
 		m.about.SetText(shortLine(w.Reason))
+		// Its line stays: a switch that hides the widget moves none below.
+		m.about.SetVisible(true)
 		m.shown = widgetPages(*w)
 	case e.mod != nil:
 		x := e.mod

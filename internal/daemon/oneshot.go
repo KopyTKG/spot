@@ -19,6 +19,7 @@ import (
 	"github.com/KopyTKG/spot/internal/client"
 	"github.com/KopyTKG/spot/internal/config"
 	"github.com/KopyTKG/spot/internal/disabled"
+	"github.com/KopyTKG/spot/internal/placement"
 	"github.com/KopyTKG/spot/internal/protocol"
 	"github.com/KopyTKG/spot/internal/scheduler"
 	"github.com/KopyTKG/spot/internal/ui"
@@ -86,6 +87,11 @@ func RunOneshot(req protocol.Request) protocol.Response {
 				return protocol.Response{Code: protocol.ExitCancelled}
 			}
 		}
+	}
+	var placed placement.Place // where the user has put it (#105)
+	if j.Cfg.Widget() {
+		placed = placement.Of(req.Config)
+		placed.Apply(j.Cfg)
 	}
 	var reload atomic.Bool
 	var closeOthers func() // the processes of a widget's other monitors
@@ -176,7 +182,7 @@ func RunOneshot(req protocol.Request) protocol.Response {
 				app.Quit()
 			})
 		}
-		defer followFiles(req, j.Cfg, j.CSS, change, gone)()
+		defer followFiles(req, j.Cfg, j.CSS, placed.String(), change, gone)()
 	}
 	app.ConnectActivate(func() {
 		sh.Init()

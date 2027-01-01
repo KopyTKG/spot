@@ -1310,6 +1310,9 @@ without your password or touch, so read the command before you give it, or use `
 disabling only takes away, and what is enabled again still has to be approved. The same from a script:
 `spot widgets` (see [desktop widgets](toml.md#managing-widgets)) and `spot mods disable|enable <name>`.
 
+A widget also has switches for the workspaces it is shown on and for its monitor
+([placing a widget](toml.md#placing-a-widget)).
+
 | Key | In the manager |
 |---|---|
 | `↑` `↓` | Choose in a column |

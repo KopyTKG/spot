@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/placement"
 	"github.com/KopyTKG/spot/internal/protocol"
 	"github.com/KopyTKG/spot/internal/scheduler"
 )
@@ -34,8 +35,9 @@ const (
 var errNotWidget = errors.New("it is no widget any more: turn it off")
 
 // stamp is what the files hold now.
-func stamp(files []string) [sha256.Size]byte {
+func stamp(files []string, placed string) [sha256.Size]byte {
 	h := sha256.New()
+	h.Write([]byte(placed))
 	for _, f := range files {
 		data, err := config.ReadFile(f)
 		sum := sha256.Sum256(data)
@@ -78,9 +80,11 @@ func (f *follower) look(now [sha256.Size]byte, at time.Time) bool {
 	return true
 }
 
-// followFiles calls reload once the widget's files changed to ones that open.
+// followFiles calls reload once the widget's files changed to ones that open,
+// or it was placed elsewhere (#105). placed is what the user had said of it when
+// it opened.
 // The function it returns stops it.
-func followFiles(req protocol.Request, cfg *config.Config, css string, reload, gone func()) (stop func()) {
+func followFiles(req protocol.Request, cfg *config.Config, css, placed string, reload, gone func()) (stop func()) {
 	reloads := true
 	for _, it := range cfg.Items {
 		if it.Type == "list" && it.Stdin { // what was piped in cannot be read again
@@ -97,7 +101,7 @@ func followFiles(req protocol.Request, cfg *config.Config, css string, reload, g
 		}
 		return err
 	}}
-	f.loaded = stamp(files)
+	f.loaded = stamp(files, placed)
 	f.seen = f.loaded
 	quit := make(chan struct{})
 	go func() {
@@ -119,7 +123,7 @@ func followFiles(req protocol.Request, cfg *config.Config, css string, reload, g
 					gone()
 					return
 				}
-				if missing == 0 && reloads && f.look(stamp(files), at) {
+				if missing == 0 && reloads && f.look(stamp(files, placement.Of(req.Config).String()), at) {
 					reload()
 					return
 				}

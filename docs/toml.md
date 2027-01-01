@@ -230,6 +230,8 @@ fit along it run off the screen, and the log says so.
 
 #### Workspaces
 
+To change it without editing the config, [place the widget](#placing-a-widget).
+
 `workspace = 6`, `workspace = "web"` or `workspace = [6, "web"]` shows the widget only while its monitor shows one of
 those workspaces; without `monitor` it follows them to whichever monitor does. Turning it on and off works as ever,
 also while it is hidden. With `placement = "reserve"`, windows are laid out again as it comes and goes. This needs
@@ -253,6 +255,27 @@ spot widgets log clock        # why it did not open, and what it said
 A widget is named by its file without `.toml`, or by its path. What is disabled is kept in
 `~/.local/share/spot/disabled`, not in `daemon.toml`: that file may be part of an approved setup. `widgets` there says
 what is on by default.
+
+#### Placing a widget
+
+Where a widget sits can be changed without editing its config, which may be part of an approved setup:
+
+```sh
+spot widgets place clock 6 8             # on workspaces 6 and 8
+spot widgets place clock all             # on every workspace
+spot widgets place clock --monitor DP-3  # a monitor's name; all: one on each; any: none named
+spot widgets place clock --reset         # back to what the config says
+```
+
+Workspaces and monitor are changed each on its own, and take numbers and plain names only. What is said stands in place
+of [`workspace` and `monitor`](#workspaces) until it is reset, is kept in `~/.local/share/spot/placement.json`, and
+needs no approval: it changes nothing of what the widget runs. A widget that is up moves by itself, by opening anew as
+it does when its files change. One that cannot right now (its changed files are not approved) moves once it can, and one
+whose rows come from stdin when it is started next.
+
+In [`spot manage`](modding.md#the-manager) the chosen widget has a switch for each workspace, several at once, and for
+the monitor, with **As the config says** to take it back. `spot widgets` marks such a widget `placed by you`, and
+`--json` has `placed`.
 
 #### While unseen
 
