@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -38,5 +40,16 @@ func TestListChange(t *testing.T) {
 	added, removed := listChange([]string{"a", "b"}, []string{"b", "c"})
 	if !slices.Equal(added, []string{"c"}) || !slices.Equal(removed, []string{"a"}) {
 		t.Fatal(added, removed)
+	}
+}
+
+// A widget placed elsewhere is read anew, with no file of its changed (#105).
+func TestStampOfPlacement(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "w.toml")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if stamp([]string{file}, "{}") == stamp([]string{file}, `{"monitor":"DP-1"}`) {
+		t.Fatal("a placement changed and the stamp did not")
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/KopyTKG/spot/internal/daemon"
 	"github.com/KopyTKG/spot/internal/disabled"
 	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/placement"
 	"github.com/KopyTKG/spot/internal/protocol"
 	"github.com/KopyTKG/spot/internal/visible"
 	"github.com/KopyTKG/spot/internal/widgetrun"
@@ -26,6 +27,10 @@ const widgetsUsage = `usage: spot widgets [list] [--json]    every widget, and w
        spot widgets show <name>        put it up, or bring back a hidden one
        spot widgets hide <name>        keep it running, out of sight
        spot widgets log <name>         what it said, and why it did not open
+       spot widgets place <name> [<workspace>...|all] [--monitor <monitor>|all|any]
+                                       put it there, whatever its config says
+       spot widgets place <name> --reset
+                                       back to what its config says
 
 <name> is a config's file name without .toml, or its path. After --, a name
 may start with -.
@@ -37,9 +42,11 @@ func widgetsCommand(args []string) int {
 		fmt.Fprint(os.Stderr, widgetsUsage)
 		return protocol.ExitUsage
 	}
-	asJSON := false
+	asJSON, reset := false, false
+	var monitor *string
 	var rest []string
-	for i, a := range args {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		if a == "--" { // what follows is a name, whatever it looks like
 			rest = append(rest, args[i+1:]...)
 			break
@@ -47,6 +54,13 @@ func widgetsCommand(args []string) int {
 		switch a {
 		case "--json":
 			asJSON = true
+		case "--reset":
+			reset = true
+		case "--monitor":
+			if i++; i == len(args) {
+				return usage()
+			}
+			monitor = &args[i]
 		case "-h", "--help", "help":
 			fmt.Print(widgetsUsage)
 			return 0
@@ -69,7 +83,15 @@ func widgetsCommand(args []string) int {
 		}
 		fmt.Fprintf(os.Stderr, "spot: %v\n", err)
 	}
+	if (reset || monitor != nil) && verb != "place" {
+		return usage()
+	}
 	switch verb {
+	case "place":
+		if len(rest) == 0 || asJSON {
+			return usage()
+		}
+		return placeWidget(all, rest[0], rest[1:], monitor, reset)
 	case "list":
 		if len(rest) != 0 {
 			return usage()
@@ -111,6 +133,44 @@ func widgetsCommand(args []string) int {
 		if err := cameUp(w.Path); err != nil {
 			return modsError("%v", err)
 		}
+	}
+	return 0
+}
+
+// placeWidget is `spot widgets place` (#105). A widget that is up moves by
+// itself.
+func placeWidget(all []manage.Widget, name string, workspaces []string, monitor *string, reset bool) int {
+	var change placement.Place
+	if len(workspaces) > 0 {
+		names, err := placement.Workspaces(workspaces)
+		if err != nil {
+			return modsError("%v", err)
+		}
+		change.Workspaces = &names
+	}
+	if monitor != nil {
+		named, err := placement.Monitor(*monitor)
+		if err != nil {
+			return modsError("%v", err)
+		}
+		change.Monitor = &named
+	}
+	// One of the two: to place it, or to take that back.
+	if reset != change.None() {
+		fmt.Fprint(os.Stderr, widgetsUsage)
+		return protocol.ExitUsage
+	}
+	w, err := oneWidget(all, name)
+	if err != nil {
+		return modsError("%v", err)
+	}
+	if reset {
+		err = placement.Reset(w.Path)
+	} else {
+		err = placement.Set(w.Path, change)
+	}
+	if err != nil {
+		return modsError("%v", err)
 	}
 	return 0
 }
@@ -224,6 +284,9 @@ func listWidgets(s approval.Store, all []manage.Widget, asJSON bool) int {
 		}
 		if len(w.Workspaces) > 0 {
 			line += ", workspace " + visible.Line(strings.Join(w.Workspaces, " "))
+		}
+		if w.Placed {
+			line += " (placed by you)"
 		}
 		if w.Reason != "" {
 			line += ": " + approval.Oneline(w.Reason)
