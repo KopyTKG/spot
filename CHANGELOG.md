@@ -15,6 +15,8 @@ Themes: switch the look of everything spot shows, live.
 - **Your own themes**, a folder with ten colours and a stylesheet. `spot manage` shows every file, and on your
   password or security key installs them into `/etc/spot/themes`, which only root can write
   ([themes](docs/themes.md#your-own)).
+- **Switch from spot itself:** the built-in action `theme.set` for buttons and menu entries
+  ([`examples/themes.toml`](examples/themes.toml)).
 - **The rest of your desktop can follow:** `theme_hook` in `daemon.toml`, and `spot theme --json`.
 
 **Changed**

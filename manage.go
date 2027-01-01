@@ -21,6 +21,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/manage"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
 	"gitlab.com/KopyTKG/spot/internal/theme"
+	"gitlab.com/KopyTKG/spot/internal/themeswitch"
 	"gitlab.com/KopyTKG/spot/internal/ui"
 )
 
@@ -116,7 +117,7 @@ func managerActions(s approval.Store) ui.ManagerActions {
 					case i.Kind == "mod":
 						reloadMods(i.Name)
 					case i.Kind == "theme" && i.Name == theme.Current():
-						switchTheme(i.Name) // its colours may be others now
+						themeswitch.To(i.Name) // its colours may be others now
 					}
 				}
 			}, append([]string{"listed"}, approval.Args(items)...)...)
@@ -139,7 +140,7 @@ func managerActions(s approval.Store) ui.ManagerActions {
 			}, verb, name)
 		},
 		Widget: switchWidget,
-		Theme:  switchTheme,
+		Theme:  themeswitch.To,
 		Mod: func(name string, off bool) error {
 			if err := disabled.Set(disabled.Mod, name, off); err != nil {
 				return err

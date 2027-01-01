@@ -307,6 +307,7 @@ func TestSeparator(t *testing.T) {
 
 // Every shipped example must stay valid, so the docs never rot.
 func TestExamplesParse(t *testing.T) {
+	checkWith(t)
 	files, err := filepath.Glob("../../examples/*.toml")
 	if err != nil {
 		t.Fatal(err)

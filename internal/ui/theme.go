@@ -51,6 +51,10 @@ func followTheme() {
 		gtk.StyleContextAddProviderForDisplay(display, loaded, uint(themePriority))
 	}
 	look()
+	// A button or an entry of this process switches on another goroutine.
+	theme.Used = func() {
+		coreglib.IdleAdd(func() { look() })
+	}
 	coreglib.TimeoutAdd(themeEvery, func() bool {
 		look()
 		return true

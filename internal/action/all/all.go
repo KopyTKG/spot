@@ -13,4 +13,5 @@ import (
 	_ "gitlab.com/KopyTKG/spot/internal/action/hyprland"
 	_ "gitlab.com/KopyTKG/spot/internal/action/root"
 	_ "gitlab.com/KopyTKG/spot/internal/action/system"
+	_ "gitlab.com/KopyTKG/spot/internal/action/themes"
 )

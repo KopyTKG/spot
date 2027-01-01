@@ -135,6 +135,10 @@ func Current() string {
 	return None
 }
 
+// Used, when set, is told that this process has switched: what draws in it
+// changes at once, not at its next look.
+var Used func()
+
 // Use makes name the theme in use: None, or one there is.
 func Use(name string) error {
 	path := Path()
@@ -145,6 +149,7 @@ func Use(name string) error {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
+		told()
 		return nil
 	}
 	if _, err := Load(name); err != nil {
@@ -166,5 +171,15 @@ func Use(name string) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	if err := os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	told()
+	return nil
+}
+
+func told() {
+	if Used != nil {
+		Used()
+	}
 }

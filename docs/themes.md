@@ -10,6 +10,26 @@ spot theme none         # no theme: each config looks as its own style says
 
 In `spot manage`, **U** on a theme switches to it.
 
+## From your own dialogs
+
+A button or a menu entry switches with the [built-in action](toml.md#built-in-actions) `theme.set`, no command
+involved, and what is up changes at once:
+
+```toml
+action = { do = "theme.set", name = "ember" }   # or "none"
+action = { do = "theme.set", step = "next" }    # or "prev"
+```
+
+A [button](toml.md#button) keeps its dialog up, so you see each one as you pick it:
+[`examples/themes.toml`](../examples/themes.toml). For a menu page listing all there are, your own installed ones
+too, `spot theme --rows` prints a `LABEL<TAB>KEY` line for each:
+
+```toml
+[page.themes]
+run  = "spot theme --rows"
+exec = 'spot theme "$SPOT_VALUE"'
+```
+
 spot brings seven: `graphite`, `ember`, `redline`, `paper`, `phosphor`, `glacier` and `block`.
 
 The password popup takes its look only from `/etc/spot/askpass.css`, and `spot manage` has a look of its own.
