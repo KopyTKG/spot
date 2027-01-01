@@ -3,6 +3,16 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.26.1 — 2027-01-01
+
+Move a widget to other workspaces or another monitor without editing its config.
+
+- **Place widgets** ([#105](https://github.com/KopyTKG/spot/issues/105)): `spot widgets place <name> 6 8`, `all`,
+  `--monitor <name>` and `--reset`, and switches for each in `spot manage`. A widget that is up moves by itself, and no
+  new approval is needed ([placing a widget](docs/toml.md#placing-a-widget)).
+- **Fixed:** widgets with `placement = "reserve"` and no `monitor` shared one strip's bookkeeping across all monitors,
+  and logged GTK errors.
+
 ## 0.26.0 — 2027-01-01
 
 Themes: switch the look of everything spot shows, live. And a launcher of only what you pick.
