@@ -112,8 +112,11 @@ func managerActions(s approval.Store) ui.ManagerActions {
 			}
 			return writerRun("approve "+strings.Join(names, ", "), func() {
 				for _, i := range items {
-					if i.Kind == "mod" {
+					switch {
+					case i.Kind == "mod":
 						reloadMods(i.Name)
+					case i.Kind == "theme" && i.Name == theme.Current():
+						switchTheme(i.Name) // its colours may be others now
 					}
 				}
 			}, append([]string{"listed"}, approval.Args(items)...)...)
@@ -136,7 +139,7 @@ func managerActions(s approval.Store) ui.ManagerActions {
 			}, verb, name)
 		},
 		Widget: switchWidget,
-		Theme:  theme.Use,
+		Theme:  switchTheme,
 		Mod: func(name string, off bool) error {
 			if err := disabled.Set(disabled.Mod, name, off); err != nil {
 				return err

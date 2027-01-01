@@ -126,6 +126,10 @@
       "description": "Where the daemon listens.",
       "type": "string"
     },
+    "theme_hook": {
+      "description": "Command run each time the theme is switched.",
+      "type": "string"
+    },
     "widgets": {
       "description": "Widgets the daemon puts up when it starts: config paths or names.",
       "items": {

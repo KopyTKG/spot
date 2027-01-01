@@ -27,6 +27,9 @@ type DaemonConfig struct {
 	Chain  *int    `toml:"chain"`                 // ms an answered --chain dialog stays up (default chainMs)
 	Notify *string `toml:"notify" spot:"command"` // command reporting a failure nobody would see; "" = off (default notify-send)
 	Layer  string  `toml:"layer"`                 // layer of dialogs that name none: "top" (default) or "overlay"
+	// Run each time the theme is switched (#102), so that the rest of the
+	// desktop can follow.
+	ThemeHook string `toml:"theme_hook" spot:"command"`
 	// keyboard_release of dialogs that say nothing of it (#90).
 	Release bool `toml:"keyboard_release"`
 	// Configs of desktop widgets the daemon puts up when it starts (#91).

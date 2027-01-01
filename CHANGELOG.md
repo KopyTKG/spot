@@ -3,6 +3,26 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.26.0 — unreleased
+
+Themes: switch the look of everything spot shows, live.
+
+**New**
+
+- **Seven themes** come with spot: graphite, ember, redline, paper, phosphor, glacier and block.
+  `spot theme <name>` switches dialogs and widgets that are up without restarting them; `spot theme none` goes
+  back ([#102](https://github.com/KopyTKG/spot/issues/102)).
+- **Your own themes**, a folder with ten colours and a stylesheet. `spot manage` shows every file, and on your
+  password or security key installs them into `/etc/spot/themes`, which only root can write
+  ([themes](docs/themes.md#your-own)).
+- **The rest of your desktop can follow:** `theme_hook` in `daemon.toml`, and `spot theme --json`.
+
+**Changed**
+
+- A config's own `style` and `spot.css` still win over the theme. Write them with the colour names (`@accent`,
+  `@surface`, …) to have them follow it.
+- A folder `themes` in spot's config folder is read as themes, not looked through for widgets.
+
 ## 0.25.0 — 2026-12-31
 
 Widgets and mods are managed in one place, and approving happens there too. The terminal commands work as before.

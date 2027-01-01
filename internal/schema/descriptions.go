@@ -12,6 +12,7 @@ var descriptions = map[string]string{
 	"Config.workspace":              "Widget: the workspaces it is shown on, a number, a name or a list, such as 6 or [6, \"web\"]. Hyprland and Sway.",
 	"Config.monitor":                "Widget: the monitor's name, such as \"DP-1\", or \"all\" for one on each.",
 	"DaemonConfig.widgets":          "Widgets the daemon puts up when it starts: config paths or names.",
+	"DaemonConfig.theme_hook":       "Command run each time the theme is switched.",
 	"Config.keyboard_release":       "Hyprland: let the keyboard go while the pointer is on another monitor. Default: daemon.toml, else false.",
 	"DaemonConfig.keyboard_release": "keyboard_release of dialogs that say nothing of it.",
 	"Item.file":                     "image: the picture to show; ~/ or relative to the config's folder.",
