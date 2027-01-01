@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 func TestHidden(t *testing.T) {

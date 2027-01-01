@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/theme"
 )
 
 func TestThemeSet(t *testing.T) {

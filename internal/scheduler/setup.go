@@ -5,10 +5,10 @@ import (
 	"log"
 	"sync"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/notify"
-	"gitlab.com/KopyTKG/spot/internal/setupcheck"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/notify"
+	"github.com/KopyTKG/spot/internal/setupcheck"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // maxStyle is the largest stylesheet read.

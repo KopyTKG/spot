@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action"
 )
 
 // audio: PipeWire's outputs (its sinks), and which one is the default. What

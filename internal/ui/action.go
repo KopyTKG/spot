@@ -6,8 +6,8 @@ import (
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // A config that names a built-in action (#36) is checked when it opens, with

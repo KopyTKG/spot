@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 func TestDefaultRun(t *testing.T) {

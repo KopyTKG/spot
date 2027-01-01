@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // Icon fonts, such as Nerd Fonts, use private-use characters. They are what a

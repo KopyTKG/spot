@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 // A stream that cannot be trusted ends the host.

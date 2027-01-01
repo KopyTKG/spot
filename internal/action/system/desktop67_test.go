@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action"
 )
 
 // notify.mode reads mako's modes, turns one on or off, or the other way, and

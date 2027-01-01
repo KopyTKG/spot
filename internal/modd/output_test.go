@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/action/root"
-	"gitlab.com/KopyTKG/spot/internal/action/system"
-	"gitlab.com/KopyTKG/spot/internal/escalate"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/action/root"
+	"github.com/KopyTKG/spot/internal/action/system"
+	"github.com/KopyTKG/spot/internal/escalate"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // What a root command whose entry says output = true prints reaches the mod

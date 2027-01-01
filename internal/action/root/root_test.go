@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/action/system"
-	"gitlab.com/KopyTKG/spot/internal/escalate"
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action/system"
+	"github.com/KopyTKG/spot/internal/escalate"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // entry is an approved [[permissions.root]] of the firewall's mod.

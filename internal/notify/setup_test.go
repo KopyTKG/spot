@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
-	"gitlab.com/KopyTKG/spot/internal/setupcheck"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/setupcheck"
 )
 
 // A notify command of a daemon.toml in a setup runs only as approved: else

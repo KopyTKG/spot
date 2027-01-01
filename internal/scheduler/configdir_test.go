@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 func TestConfigDir(t *testing.T) {

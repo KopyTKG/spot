@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action"
 )
 
 // What Hyprland 0.57 says, as far as spot reads it.

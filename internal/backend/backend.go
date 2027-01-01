@@ -19,9 +19,9 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // Protocol is the version of what is said here, which the backend states in its

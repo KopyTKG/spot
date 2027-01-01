@@ -3,7 +3,7 @@ package scheduler
 import (
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 func TestTheWaitingLineHasAnEnd(t *testing.T) {

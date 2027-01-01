@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/theme"
 )
 
 // A switch from what draws does not wait for the hook; the command line does

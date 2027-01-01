@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/modhost"
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/modhost"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 func host(t *testing.T) string {
@@ -23,7 +23,7 @@ func host(t *testing.T) string {
 		t.Skipf("Landlock ABI %d here, %d needed", sandbox.ABI(), sandbox.MinABI)
 	}
 	bin := filepath.Join(t.TempDir(), "spot-mod-host")
-	c := exec.Command("go", "build", "-o", bin, "gitlab.com/KopyTKG/spot/cmd/spot-mod-host")
+	c := exec.Command("go", "build", "-o", bin, "github.com/KopyTKG/spot/cmd/spot-mod-host")
 	c.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("building the host: %v\n%s", err, out)

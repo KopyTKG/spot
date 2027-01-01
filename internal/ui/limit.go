@@ -1,6 +1,6 @@
 package ui
 
-import "gitlab.com/KopyTKG/spot/internal/config"
+import "github.com/KopyTKG/spot/internal/config"
 
 // readSmall is config.ReadSmall: what a config names as a stylesheet or an
 // image is read by the daemon.

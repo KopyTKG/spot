@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 const firewall = `

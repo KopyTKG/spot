@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 // object is a JSON object; encoding/json writes its keys sorted, so the files

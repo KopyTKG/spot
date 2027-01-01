@@ -5,8 +5,8 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gio/v2"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/launcher"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/launcher"
 )
 
 // usesRows is whether a key press acts on a list's rows, not on the text of its

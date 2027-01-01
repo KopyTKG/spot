@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"gitlab.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/modperm"
 )
 
 // The kernel already confines the host. These checks add what it cannot: no

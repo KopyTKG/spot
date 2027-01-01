@@ -3,7 +3,7 @@ package daemon
 import (
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // Accepted goes only to a client that asks for it (#36 review): another, a

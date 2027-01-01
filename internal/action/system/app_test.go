@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action"
 )
 
 // app.launch starts only a listed entry, found where desktop entries are, by

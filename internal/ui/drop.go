@@ -8,7 +8,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // Moving a list's row or a tile onto a tile: dragged with the mouse, or picked up

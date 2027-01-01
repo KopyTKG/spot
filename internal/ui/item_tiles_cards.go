@@ -8,7 +8,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // A card is a tile with more in it: a picture a command of the config names, and

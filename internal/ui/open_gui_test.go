@@ -10,9 +10,9 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/scheduler"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/scheduler"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // What a menu entry and a tile ask the shell for; the menu itself stays.

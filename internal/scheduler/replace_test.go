@@ -3,8 +3,8 @@ package scheduler
 import (
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 func replacing(r *protocol.Request) { r.Replace = true }

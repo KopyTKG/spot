@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // newSetup is a home with a setup in it: configs, a script, and a folder that

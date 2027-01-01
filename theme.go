@@ -8,12 +8,12 @@ import (
 	"os"
 	"os/exec"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/manage"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
-	"gitlab.com/KopyTKG/spot/internal/theme"
-	"gitlab.com/KopyTKG/spot/internal/themeswitch"
-	"gitlab.com/KopyTKG/spot/internal/visible"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/themeswitch"
+	"github.com/KopyTKG/spot/internal/visible"
 )
 
 const themeUsage = `usage: spot theme [--json]       the themes, and which is in use

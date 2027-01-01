@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 const prompt = "It will run, as root:\n  /usr/bin/ufw delete allow 22/tcp\n\nAsked by firewall, to: delete a rule\nYour password, if you asked for this:"

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/disabled"
-	"gitlab.com/KopyTKG/spot/internal/visible"
-	"gitlab.com/KopyTKG/spot/internal/widgetrun"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/disabled"
+	"github.com/KopyTKG/spot/internal/visible"
+	"github.com/KopyTKG/spot/internal/widgetrun"
 )
 
 // Widget is one widget, and what is known of it.

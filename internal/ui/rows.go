@@ -14,7 +14,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // rowCSS holds the keyframes of rows, made as distances come up.

@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/notify"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/notify"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // A dialog that did not open is notified of only where stderr is not seen.

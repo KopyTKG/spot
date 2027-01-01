@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
-	"gitlab.com/KopyTKG/spot/internal/setupcheck"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/setupcheck"
 )
 
 // A dialog's backend feeds its items before it is drawn, and may not have the

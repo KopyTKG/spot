@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 func openWith(t *testing.T, mime, def string) (*Results, string) {

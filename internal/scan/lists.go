@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 // What is known to be used for harm and has honest uses too. The list is spot's:

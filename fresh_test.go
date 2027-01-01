@@ -7,7 +7,7 @@ import (
 	"os"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // askOf runs `spot <verb> args` against a daemon that answers resp.

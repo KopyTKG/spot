@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 const colours = `[colors]

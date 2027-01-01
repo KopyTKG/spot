@@ -17,8 +17,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/wrap"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/wrap"
 )
 
 // Command is one command of a config, and where it is written.

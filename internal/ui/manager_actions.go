@@ -11,11 +11,11 @@ import (
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/manage"
-	"gitlab.com/KopyTKG/spot/internal/theme"
-	"gitlab.com/KopyTKG/spot/internal/visible"
-	"gitlab.com/KopyTKG/spot/internal/widgetrun"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/visible"
+	"github.com/KopyTKG/spot/internal/widgetrun"
 )
 
 // Run is something started that asks for a password: Wait returns how it ended,

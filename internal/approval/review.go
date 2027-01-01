@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/scan"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/scan"
 )
 
 // Item is one permission as the review shows it.

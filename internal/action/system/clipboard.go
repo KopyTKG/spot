@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action"
 )
 
 // clipboard: set it to one line of text, or read the text on it. Through

@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/disabled"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
-	"gitlab.com/KopyTKG/spot/internal/widgetrun"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/disabled"
+	"github.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/widgetrun"
 )
 
 func TestWidgets(t *testing.T) {

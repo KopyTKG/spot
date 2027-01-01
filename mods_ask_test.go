@@ -6,7 +6,7 @@ import (
 	"testing"
 	"unicode"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 func TestTextOutputCannotForgeAndStaysJSON(t *testing.T) {

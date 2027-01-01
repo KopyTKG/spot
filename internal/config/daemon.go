@@ -14,7 +14,8 @@ import (
 	"sync"
 
 	"github.com/pelletier/go-toml/v2"
-	"gitlab.com/KopyTKG/spot/internal/modsconf"
+
+	"github.com/KopyTKG/spot/internal/modsconf"
 )
 
 // DaemonConfig is ~/.config/spot/daemon.toml. Every key is optional. The

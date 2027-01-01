@@ -16,10 +16,10 @@ import (
 
 	coreglib "github.com/diamondburned/gotk4/pkg/core/glib"
 
-	"gitlab.com/KopyTKG/spot/internal/capture"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/launcher"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/capture"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/launcher"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // fill puts shell-quoted values into a command template.

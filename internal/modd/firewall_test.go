@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/action/root"
-	"gitlab.com/KopyTKG/spot/internal/action/system"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/escalate"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/action/root"
+	"github.com/KopyTKG/spot/internal/action/system"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/escalate"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // The firewall example through its real host, with ufw's files in a folder of

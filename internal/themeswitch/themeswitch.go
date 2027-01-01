@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/setupcheck"
-	"gitlab.com/KopyTKG/spot/internal/shell"
-	"gitlab.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/setupcheck"
+	"github.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/theme"
 )
 
 // To switches to name, theme.None for none, and waits for the hook: for the

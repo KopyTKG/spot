@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/widgetrun"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/widgetrun"
 )
 
 const (

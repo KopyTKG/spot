@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	"gitlab.com/KopyTKG/spot/internal/visible"
+	"github.com/KopyTKG/spot/internal/visible"
 )
 
 // What a text view shows, worked out before any widget is made: every line

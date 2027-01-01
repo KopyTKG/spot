@@ -16,8 +16,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 // fakes puts programs that record how they were run in a folder of their own

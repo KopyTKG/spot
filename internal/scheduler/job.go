@@ -15,14 +15,14 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/backend"
-	"gitlab.com/KopyTKG/spot/internal/capture"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/launcher"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
-	"gitlab.com/KopyTKG/spot/internal/setupcheck"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/backend"
+	"github.com/KopyTKG/spot/internal/capture"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/launcher"
+	"github.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/setupcheck"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // Check reads and checks the config of req as BuildJob does, and runs nothing

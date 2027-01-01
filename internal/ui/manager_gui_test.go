@@ -15,10 +15,10 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/manage"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
-	"gitlab.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/theme"
 )
 
 // managedHome is a home with an approved mod, a changed one, one never

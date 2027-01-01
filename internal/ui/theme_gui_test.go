@@ -8,8 +8,8 @@ import (
 
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
-	_ "gitlab.com/KopyTKG/spot/internal/action/themes" // theme.set
-	"gitlab.com/KopyTKG/spot/internal/theme"
+	_ "github.com/KopyTKG/spot/internal/action/themes" // theme.set
+	"github.com/KopyTKG/spot/internal/theme"
 )
 
 // A button of the shipped picker switches the theme, and the dialog that stays

@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/disabled"
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/modcheck"
-	"gitlab.com/KopyTKG/spot/internal/modd"
-	"gitlab.com/KopyTKG/spot/internal/modhost"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/disabled"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/modcheck"
+	"github.com/KopyTKG/spot/internal/modd"
+	"github.com/KopyTKG/spot/internal/modhost"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 const modsUsage = `usage: spot mods                       every mod and whether it is approved

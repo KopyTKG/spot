@@ -5,8 +5,8 @@ import (
 
 	"github.com/diamondburned/gotk4-layer-shell/pkg/gtk4layershell"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/scheduler"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/scheduler"
 )
 
 // The layer: the dialog's own, else the daemon's, else top; a dialog of its own

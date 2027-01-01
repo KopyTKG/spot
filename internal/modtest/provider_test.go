@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/modhost"
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
-	"gitlab.com/KopyTKG/spot/internal/modload"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/modhost"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/modload"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 var hostBin string
@@ -31,7 +31,7 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	hostBin = filepath.Join(dir, "spot-mod-host")
-	c := exec.Command("go", "build", "-o", hostBin, "gitlab.com/KopyTKG/spot/cmd/spot-mod-host")
+	c := exec.Command("go", "build", "-o", hostBin, "github.com/KopyTKG/spot/cmd/spot-mod-host")
 	c.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := c.CombinedOutput(); err != nil {
 		panic(fmt.Sprintf("building the host: %v\n%s", err, out))

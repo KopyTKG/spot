@@ -7,7 +7,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
-	"gitlab.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/theme"
 )
 
 // The theme lies over GTK's look and spot's defaults, and under spot.css and a

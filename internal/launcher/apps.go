@@ -17,10 +17,10 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/match"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/match"
+	"github.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // The apps module: spot as an application launcher framework. `type = "apps"`

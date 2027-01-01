@@ -3,7 +3,7 @@ package ui
 import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // placeRoot puts the dialog where the config says; in a window it has all of it.

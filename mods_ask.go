@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode"
 
-	"gitlab.com/KopyTKG/spot/internal/client"
-	"gitlab.com/KopyTKG/spot/internal/modd"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/client"
+	"github.com/KopyTKG/spot/internal/modd"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 const askUsage = `usage: spot get <mod.value> [--json|--waybar] [--fresh]   print a value of a mod

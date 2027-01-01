@@ -48,10 +48,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/action/system"
-	"gitlab.com/KopyTKG/spot/internal/escalate"
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action/system"
+	"github.com/KopyTKG/spot/internal/escalate"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 func init() {

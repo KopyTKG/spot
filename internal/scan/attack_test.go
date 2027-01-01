@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 // Attempts to get something past the reader of a scan. want is what has to be

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"gitlab.com/KopyTKG/spot/internal/escalate"
+	"github.com/KopyTKG/spot/internal/escalate"
 )
 
 // writer is what the escalator is asked to run to approve: root's writer of

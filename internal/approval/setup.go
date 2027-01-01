@@ -20,8 +20,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"gitlab.com/KopyTKG/spot/internal/commands"
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/commands"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 // SetupFile names a setup: the folder that holds it is the setup.

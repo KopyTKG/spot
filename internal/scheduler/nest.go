@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // A menu entry or a tile with dialog = "other.toml" opens that config in the

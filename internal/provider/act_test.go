@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
 )
 
 // spot.act passes the arguments on as JSON, faithfully and bounded, and gives

@@ -16,7 +16,7 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
-	"gitlab.com/KopyTKG/spot/internal/visible"
+	"github.com/KopyTKG/spot/internal/visible"
 )
 
 // textViewCSS is the whole look of the view. Its own class names are only

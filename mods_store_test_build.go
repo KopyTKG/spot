@@ -5,9 +5,9 @@ package main
 import (
 	"os"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/daemon"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/daemon"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 func init() { daemon.ModStore = modStore }

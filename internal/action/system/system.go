@@ -22,9 +22,9 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 // binDir is where the programs below are: never the caller's PATH. Tests

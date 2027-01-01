@@ -6,9 +6,9 @@ import (
 	"context"
 	"errors"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/theme"
-	"gitlab.com/KopyTKG/spot/internal/themeswitch"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/themeswitch"
 )
 
 func init() {

@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/capture"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/capture"
+	"github.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // wlCopy is the program that copies: the system's, never one found on PATH.

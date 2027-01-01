@@ -14,9 +14,9 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/notify"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/notify"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // ViaDaemon shows req through the daemon, starting one if none is running.

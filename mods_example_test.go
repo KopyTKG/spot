@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/scan"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/scan"
 )
 
 // The example's dialog must stay a valid config.

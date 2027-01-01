@@ -3,8 +3,8 @@ package system
 import (
 	"context"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/notify"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/notify"
 )
 
 // notify: a notification, its title always begun with the name of the mod

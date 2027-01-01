@@ -17,8 +17,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/modperm"
 )
 
 // service: start, stop and restart a user service, and the state of any user

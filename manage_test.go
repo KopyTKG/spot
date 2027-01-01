@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/escalate"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/escalate"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // fakeWriterRun stands in for /etc/spot/escalate and the writer: nothing here

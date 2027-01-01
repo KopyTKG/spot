@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/shell"
-	"gitlab.com/KopyTKG/spot/internal/wrap"
+	"github.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/wrap"
 )
 
 // What approval shows as a plain program, the check before a command takes

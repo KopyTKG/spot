@@ -11,8 +11,8 @@ import (
 	"strings"
 	"syscall"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 // open: a page in the browser, of a host listed in [permissions.open]. The

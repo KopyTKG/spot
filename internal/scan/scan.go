@@ -20,7 +20,7 @@ import (
 	"github.com/yuin/gopher-lua/ast"
 	"github.com/yuin/gopher-lua/parse"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 // Verdict is what to say when there is nothing to point at. Said after findings

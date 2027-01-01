@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/widgetrun"
+	"github.com/KopyTKG/spot/internal/widgetrun"
 )
 
 // A window with toggle = true closes when it is asked for again, as the daemon's

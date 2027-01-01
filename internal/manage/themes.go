@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/theme"
-	"gitlab.com/KopyTKG/spot/internal/visible"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/visible"
 )
 
 // Theme is one theme: one spot brings, one installed, or one of the user's own

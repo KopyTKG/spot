@@ -10,8 +10,8 @@ import (
 
 	"github.com/diamondburned/gotk4/pkg/gdk/v4"
 
-	"gitlab.com/KopyTKG/spot/internal/backend"
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/backend"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // A dialog stays open when its backend ends, and says why; F5 starts it again,

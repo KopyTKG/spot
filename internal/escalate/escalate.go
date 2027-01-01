@@ -18,7 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // Where the escalator is, and whose it must be. Variables for the tests

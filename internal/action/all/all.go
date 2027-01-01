@@ -6,12 +6,12 @@
 //
 // A new kind adds its package here, as a blank import:
 //
-//	import _ "gitlab.com/KopyTKG/spot/internal/action/<kind>"
+//	import _ "github.com/KopyTKG/spot/internal/action/<kind>"
 package all
 
 import (
-	_ "gitlab.com/KopyTKG/spot/internal/action/hyprland"
-	_ "gitlab.com/KopyTKG/spot/internal/action/root"
-	_ "gitlab.com/KopyTKG/spot/internal/action/system"
-	_ "gitlab.com/KopyTKG/spot/internal/action/themes"
+	_ "github.com/KopyTKG/spot/internal/action/hyprland"
+	_ "github.com/KopyTKG/spot/internal/action/root"
+	_ "github.com/KopyTKG/spot/internal/action/system"
+	_ "github.com/KopyTKG/spot/internal/action/themes"
 )

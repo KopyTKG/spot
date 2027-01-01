@@ -23,11 +23,11 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/manage"
-	"gitlab.com/KopyTKG/spot/internal/theme"
-	"gitlab.com/KopyTKG/spot/internal/visible"
-	"gitlab.com/KopyTKG/spot/internal/widgetrun"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/visible"
+	"github.com/KopyTKG/spot/internal/widgetrun"
 )
 
 // managerCSS is the whole look of the window, the text view's apart.

@@ -22,11 +22,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
-	"gitlab.com/KopyTKG/spot/internal/modsconf"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
-	"gitlab.com/KopyTKG/spot/internal/scan"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/modsconf"
+	"github.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/scan"
 )
 
 const (

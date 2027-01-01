@@ -18,7 +18,7 @@ import (
 	"strings"
 	"syscall"
 
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // Where the installed themes are, and whose they must be. Variables for the

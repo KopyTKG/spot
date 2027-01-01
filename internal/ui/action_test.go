@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	_ "gitlab.com/KopyTKG/spot/internal/action/root"
-	"gitlab.com/KopyTKG/spot/internal/config"
+	_ "github.com/KopyTKG/spot/internal/action/root"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // Where the menus are shown, a config's actions are checked when it opens,

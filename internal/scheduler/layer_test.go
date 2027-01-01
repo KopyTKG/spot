@@ -3,7 +3,7 @@ package scheduler
 import (
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/config"
 )
 
 // A dialog shown on top of another takes that one's layer unless it names its

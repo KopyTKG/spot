@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
-	"gitlab.com/KopyTKG/spot/internal/theme"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/theme"
 )
 
 // A theme that cannot be used says why, whichever copy is at fault (#102).

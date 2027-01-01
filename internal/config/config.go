@@ -14,7 +14,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"gitlab.com/KopyTKG/spot/internal/match"
+	"github.com/KopyTKG/spot/internal/match"
 )
 
 type Config struct {

@@ -11,8 +11,8 @@ import (
 
 	lua "github.com/yuin/gopher-lua"
 
-	"gitlab.com/KopyTKG/spot/internal/luaenv"
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/luaenv"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 func parserOf(name, returns, source string, uses ...string) mod.Mod {

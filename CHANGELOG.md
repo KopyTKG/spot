@@ -29,6 +29,7 @@ Themes: switch the look of everything spot shows, live. And a launcher of only w
 - A launcher kept up as a widget or window takes up within a second what is hidden or picked meanwhile.
 - An app center with `icons = false` has switches too.
 - In `hidden-apps` a comment needs a space after `#`.
+- The Go module is `github.com/KopyTKG/spot`, where the repository is.
 
 ## 0.25.0 — 2026-12-31
 

@@ -20,10 +20,10 @@ import (
 	"time"
 	"unsafe"
 
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
-	"gitlab.com/KopyTKG/spot/internal/parser"
-	"gitlab.com/KopyTKG/spot/internal/provider"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/parser"
+	"github.com/KopyTKG/spot/internal/provider"
+	"github.com/KopyTKG/spot/internal/sandbox"
 	"golang.org/x/sys/unix"
 )
 

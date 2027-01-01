@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/mod"
 )
 
 // What can hide notifications, spot's own among them, is said at review;

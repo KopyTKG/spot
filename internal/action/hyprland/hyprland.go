@@ -28,7 +28,7 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action"
 )
 
 // Kind is the permissions table of these actions.

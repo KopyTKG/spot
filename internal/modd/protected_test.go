@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/approval"
 )
 
 // spot's own folders are protected as the approvals place them (under

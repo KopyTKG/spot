@@ -3,7 +3,7 @@ package scheduler
 import (
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // A replacing key pressed again and again while the dialog on screen runs its

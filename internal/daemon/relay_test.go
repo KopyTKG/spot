@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/modd"
+	"github.com/KopyTKG/spot/internal/modd"
 )
 
 // A dialog's watch gets the newest value, not a queue, and ends when told.

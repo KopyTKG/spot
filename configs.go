@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/commands"
-	"gitlab.com/KopyTKG/spot/internal/daemon"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/commands"
+	"github.com/KopyTKG/spot/internal/daemon"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 const configsUsage = `usage: spot configs [setup]             whether the setup is approved, and what its configs run

@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/modd"
-	"gitlab.com/KopyTKG/spot/internal/modhost"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/modd"
+	"github.com/KopyTKG/spot/internal/modhost"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // mods is made at the first request about a mod: a daemon nobody asks does

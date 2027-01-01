@@ -12,9 +12,9 @@ import (
 	"encoding/json"
 	"errors"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 // MaxMessage is the longest line either side reads.

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 type heard struct {
@@ -51,7 +51,7 @@ func newFixture(t *testing.T) fixture {
 	bin := os.Getenv("SPOT_TEST_HOST")
 	if bin == "" {
 		bin = d + "/spot-mod-host"
-		c := exec.Command("go", "build", "-o", bin, "gitlab.com/KopyTKG/spot/cmd/spot-mod-host")
+		c := exec.Command("go", "build", "-o", bin, "github.com/KopyTKG/spot/cmd/spot-mod-host")
 		c.Env = append(os.Environ(), "CGO_ENABLED=0")
 		if out, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("building the host: %v\n%s", err, out)

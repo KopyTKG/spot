@@ -17,10 +17,10 @@ import (
 	"time"
 	"unsafe"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
-	"gitlab.com/KopyTKG/spot/internal/setupcheck"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/setupcheck"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // EnvOff turns notifications off for one call, whatever daemon.toml says.

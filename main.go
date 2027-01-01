@@ -7,15 +7,15 @@ import (
 	"path/filepath"
 	"strings"
 
-	_ "gitlab.com/KopyTKG/spot/internal/action/all" // every kind of built-in action (#36)
-	"gitlab.com/KopyTKG/spot/internal/askpass"
-	"gitlab.com/KopyTKG/spot/internal/client"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/daemon"
-	"gitlab.com/KopyTKG/spot/internal/disabled"
-	"gitlab.com/KopyTKG/spot/internal/notify"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
-	"gitlab.com/KopyTKG/spot/internal/ui"
+	_ "github.com/KopyTKG/spot/internal/action/all" // every kind of built-in action (#36)
+	"github.com/KopyTKG/spot/internal/askpass"
+	"github.com/KopyTKG/spot/internal/client"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/daemon"
+	"github.com/KopyTKG/spot/internal/disabled"
+	"github.com/KopyTKG/spot/internal/notify"
+	"github.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/ui"
 )
 
 // version is set at build time: -ldflags "-X main.version=0.2.0".

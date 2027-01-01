@@ -5,9 +5,9 @@ package scheduler
 import (
 	"slices"
 
-	"gitlab.com/KopyTKG/spot/internal/backend"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/backend"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 // Job is one request on its way through the daemon.

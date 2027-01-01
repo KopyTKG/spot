@@ -8,8 +8,8 @@ import (
 	"syscall"
 	"testing"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // home is a home folder with an approval store of its own.

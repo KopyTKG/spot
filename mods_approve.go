@@ -9,12 +9,12 @@ import (
 	"os/exec"
 	"strings"
 
-	"gitlab.com/KopyTKG/spot/internal/approval"
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/daemon"
-	"gitlab.com/KopyTKG/spot/internal/disabled"
-	"gitlab.com/KopyTKG/spot/internal/manage"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/approval"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/daemon"
+	"github.com/KopyTKG/spot/internal/disabled"
+	"github.com/KopyTKG/spot/internal/manage"
+	"github.com/KopyTKG/spot/internal/protocol"
 )
 
 func modsError(format string, a ...any) int {

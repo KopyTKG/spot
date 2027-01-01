@@ -27,7 +27,7 @@ func TestTheWriterLinksNoMoreThanItNeeds(t *testing.T) {
 	}
 	allowed := map[string]bool{"commands": true, "config": true, "match": true, "approval": true, "mod": true, "modperm": true, "modsconf": true, "rootonly": true, "sandbox": true, "scan": true, "theme": true, "visible": true, "wrap": true}
 	for _, p := range strings.Fields(string(out)) {
-		if rest, ok := strings.CutPrefix(p, "gitlab.com/KopyTKG/spot/internal/"); ok && !allowed[rest] {
+		if rest, ok := strings.CutPrefix(p, "github.com/KopyTKG/spot/internal/"); ok && !allowed[rest] {
 			t.Errorf("the writer links %s", rest)
 		}
 		if p == "os/exec" {

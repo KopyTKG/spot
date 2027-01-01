@@ -1,4 +1,4 @@
-module gitlab.com/KopyTKG/spot
+module github.com/KopyTKG/spot
 
 go 1.26.10
 

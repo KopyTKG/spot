@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"gitlab.com/KopyTKG/spot/internal/modhost"
-	"gitlab.com/KopyTKG/spot/internal/modload"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/modhost"
+	"github.com/KopyTKG/spot/internal/modload"
+	"github.com/KopyTKG/spot/internal/sandbox"
 )
 
 // Without a systemd user session there is no scope to kill: the supervisor has

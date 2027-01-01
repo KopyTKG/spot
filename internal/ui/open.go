@@ -6,9 +6,9 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"gitlab.com/KopyTKG/spot/internal/launcher"
-	"gitlab.com/KopyTKG/spot/internal/scheduler"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/launcher"
+	"github.com/KopyTKG/spot/internal/scheduler"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // detached starts a command left to run on its own; a test puts in a fake.

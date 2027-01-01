@@ -17,10 +17,10 @@ import (
 
 	lua "github.com/yuin/gopher-lua"
 
-	"gitlab.com/KopyTKG/spot/internal/luaenv"
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
-	"gitlab.com/KopyTKG/spot/internal/parser"
+	"github.com/KopyTKG/spot/internal/luaenv"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/parser"
 )
 
 const (

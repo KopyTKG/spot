@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"gitlab.com/KopyTKG/spot/internal/action"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/modperm"
 )
 
 // terminalForMods is why a config cannot name terminal.open.

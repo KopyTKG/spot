@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"gitlab.com/KopyTKG/spot/internal/action"
+	"github.com/KopyTKG/spot/internal/action"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,13 +19,13 @@ import (
 	"time"
 	"unicode"
 
-	"gitlab.com/KopyTKG/spot/internal/mod"
-	"gitlab.com/KopyTKG/spot/internal/modhost"
-	"gitlab.com/KopyTKG/spot/internal/modhost/channel"
-	"gitlab.com/KopyTKG/spot/internal/modload"
-	"gitlab.com/KopyTKG/spot/internal/modperm"
-	"gitlab.com/KopyTKG/spot/internal/sandbox"
-	"gitlab.com/KopyTKG/spot/internal/scan"
+	"github.com/KopyTKG/spot/internal/mod"
+	"github.com/KopyTKG/spot/internal/modhost"
+	"github.com/KopyTKG/spot/internal/modhost/channel"
+	"github.com/KopyTKG/spot/internal/modload"
+	"github.com/KopyTKG/spot/internal/modperm"
+	"github.com/KopyTKG/spot/internal/sandbox"
+	"github.com/KopyTKG/spot/internal/scan"
 )
 
 const (

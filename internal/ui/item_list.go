@@ -10,10 +10,10 @@ import (
 	"github.com/diamondburned/gotk4/pkg/gtk/v4"
 	"github.com/diamondburned/gotk4/pkg/pango"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/launcher"
-	"gitlab.com/KopyTKG/spot/internal/match"
-	"gitlab.com/KopyTKG/spot/internal/shell"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/launcher"
+	"github.com/KopyTKG/spot/internal/match"
+	"github.com/KopyTKG/spot/internal/shell"
 )
 
 // list is a searchable list: plain, multi-select, collapsible, or the app launcher.

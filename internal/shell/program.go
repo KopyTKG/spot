@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"gitlab.com/KopyTKG/spot/internal/wrap"
+	"github.com/KopyTKG/spot/internal/wrap"
 )
 
 // What a line starts can be told only when it starts with a plain word: a

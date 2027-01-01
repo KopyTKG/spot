@@ -29,9 +29,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"gitlab.com/KopyTKG/spot/internal/config"
-	"gitlab.com/KopyTKG/spot/internal/protocol"
-	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"github.com/KopyTKG/spot/internal/config"
+	"github.com/KopyTKG/spot/internal/protocol"
+	"github.com/KopyTKG/spot/internal/rootonly"
 )
 
 // Name is the file name spot is run by as the popup.
