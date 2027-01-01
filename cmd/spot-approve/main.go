@@ -22,6 +22,7 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/mod"
+	"gitlab.com/KopyTKG/spot/internal/theme"
 )
 
 const usage = `usage: spot-approve mod <name>       approve a mod, as shown here
@@ -34,7 +35,9 @@ const usage = `usage: spot-approve mod <name>       approve a mod, as shown here
                                      setup, for 1 to 120 minutes
        spot-approve stop-editing <folder>
                                      end editing mode of a setup
-       spot-approve listed (mod|setup <name> <fingerprint>)...
+       spot-approve theme-remove <name>
+                                     take an installed theme out
+       spot-approve listed (mod|setup|theme <name> <fingerprint>)...
                                      approve all of these, as spot manage listed
                                      them: none, unless each is what was listed
 
@@ -69,13 +72,15 @@ func validArgs(args []string) bool {
 			return false
 		}
 		for _, i := range items {
-			if i.Kind == "mod" && !mod.ValidName(i.Name) || i.Kind == "setup" && !setupPath(i.Name) {
+			if i.Kind == "mod" && !mod.ValidName(i.Name) || i.Kind == "setup" && !setupPath(i.Name) || i.Kind == "theme" && !theme.ValidName(i.Name) {
 				return false
 			}
 		}
 		return true
 	case "mod":
 		return len(args) == 2 && mod.ValidName(arg)
+	case "theme-remove":
+		return len(args) == 2 && theme.ValidName(arg)
 	case "revoke": // a record of a name spot now keeps for itself too
 		return len(args) == 2 && mod.RecordName(arg)
 	case "setup", "revoke-setup", "stop-editing":
@@ -180,6 +185,8 @@ func as(p person, f func() error) (err error) {
 func run(verb, name string, rest []string) error {
 	if syscall.Getuid() != 0 || syscall.Geteuid() != 0 {
 		switch verb {
+		case "theme-remove":
+			return fmt.Errorf("it writes what only root may: use spot theme remove %s", name)
 		case "edit-setup":
 			return fmt.Errorf("it writes what only root may: use spot configs edit %s", approval.Line(name))
 		case "stop-editing":
@@ -208,7 +215,7 @@ func run(verb, name string, rest []string) error {
 	// Everything else is asked at a terminal.
 	var tty, out *os.File
 	switch verb {
-	case "listed", "revoke", "revoke-setup":
+	case "listed", "revoke", "revoke-setup", "theme-remove":
 		out = os.Stderr
 	default:
 		if tty, err = approval.Terminal(); err != nil {
@@ -225,6 +232,16 @@ func run(verb, name string, rest []string) error {
 	store.Group = p.gid
 
 	switch verb {
+	case "theme-remove":
+		had, err := theme.Remove(name)
+		if err != nil {
+			return err
+		}
+		if !had {
+			return fmt.Errorf("the theme %s is not installed", name)
+		}
+		fmt.Fprintf(out, "the theme %s is removed; your own copy stays\n", name)
+		return nil
 	case "listed":
 		items, err := approval.ParseListed(append([]string{name}, rest...))
 		if err != nil {
@@ -329,6 +346,17 @@ func approveListed(out io.Writer, asUser func(func() error) error, store approva
 				return changed
 			}
 			write = append(write, func() error { return store.ApproveSetup(x) })
+			continue
+		}
+		if i.Kind == "theme" {
+			var x *theme.Source
+			if err := asUser(func() (err error) { x, err = theme.Read(filepath.Join(store.Config, "themes"), i.Name); return }); err != nil {
+				return fmt.Errorf("%w. Nothing was approved", err)
+			}
+			if x.Hash != i.Hash {
+				return changed
+			}
+			write = append(write, func() error { return theme.Install(x) })
 			continue
 		}
 		var m *approval.Mod

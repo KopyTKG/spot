@@ -31,6 +31,7 @@ type Theme struct {
 	Name        string            `json:"name" toml:"-"`
 	Description string            `json:"description,omitempty" toml:"description"`
 	Colors      map[string]string `json:"colors" toml:"colors"`
+	Shipped     bool              `json:"shipped" toml:"-"`
 	css         string
 }
 
@@ -51,32 +52,50 @@ func Parse(name string, data, css []byte) (Theme, error) {
 	return t, nil
 }
 
-// Load is the theme of that name.
+// Load is the theme of that name: one spot brings, or one installed.
 func Load(name string) (Theme, error) {
+	none := fmt.Errorf("there is no theme %q", name)
 	if name == "" || name != filepath.Base(name) {
-		return Theme{}, fmt.Errorf("there is no theme %q", name)
+		return Theme{}, none
 	}
 	data, err := shipped.ReadFile("themes/" + name + "/theme.toml")
 	if err != nil {
-		return Theme{}, fmt.Errorf("there is no theme %q", name)
+		if !ValidName(name) {
+			return Theme{}, none
+		}
+		src, err := Installed(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			return Theme{}, none
+		}
+		if err != nil {
+			return Theme{}, fmt.Errorf("theme %s: %w", name, err)
+		}
+		return Parse(name, src.Data, src.Style)
 	}
 	css, err := shipped.ReadFile("themes/" + name + "/theme.css")
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Theme{}, err
 	}
-	return Parse(name, data, css)
+	th, err := Parse(name, data, css)
+	th.Shipped = true
+	return th, err
 }
 
-// All are the themes there are, by name.
+// All are the themes that can be switched to, by name.
 func All() []Theme {
 	entries, _ := shipped.ReadDir("themes")
-	var out []Theme
+	var names []string
 	for _, e := range entries {
-		if t, err := Load(e.Name()); err == nil {
+		names = append(names, e.Name())
+	}
+	names = append(names, InstalledNames()...)
+	slices.Sort(names)
+	var out []Theme
+	for _, name := range slices.Compact(names) {
+		if t, err := Load(name); err == nil {
 			out = append(out, t)
 		}
 	}
-	slices.SortFunc(out, func(a, b Theme) int { return strings.Compare(a.Name, b.Name) })
 	return out
 }
 

@@ -20,11 +20,13 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/escalate"
 	"gitlab.com/KopyTKG/spot/internal/manage"
 	"gitlab.com/KopyTKG/spot/internal/protocol"
+	"gitlab.com/KopyTKG/spot/internal/theme"
 	"gitlab.com/KopyTKG/spot/internal/ui"
 )
 
 const manageUsage = `usage: spot manage                            a window of every widget, mod and setup
-       spot manage open mod|setup|widget <name>   the same, on that one
+       spot manage open mod|setup|widget|theme <name>
+                                           the same, on that one
 
 In the window A approves what is shown, R takes an approval back, E disables or
 enables a widget or mod, S shows or hides a widget. Approving asks for your
@@ -41,7 +43,7 @@ func manageCommand(args []string) int {
 	}
 	var choose []string
 	switch {
-	case len(args) == 3 && args[0] == "open" && (args[1] == "mod" || args[1] == "setup" || args[1] == "widget"):
+	case len(args) == 3 && args[0] == "open" && (args[1] == "mod" || args[1] == "setup" || args[1] == "widget" || args[1] == "theme"):
 		choose = args[1:]
 	case len(args) != 0:
 		fmt.Fprint(os.Stderr, manageUsage)
@@ -61,7 +63,7 @@ func manageCommand(args []string) int {
 		for _, m := range mods {
 			off[m.Name] = disabled.Is(disabled.Mod, m.Name)
 		}
-		return ui.Overview{Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s), Widgets: widgets, ModOff: off}
+		return ui.Overview{Themes: manage.Themes(s), Theme: theme.Current(), Store: s, Mods: mods, ModsErr: err, Setups: manage.Setups(s), Widgets: widgets, ModOff: off}
 	}
 	if choose != nil {
 		if choose[1], err = chosenName(load(), choose[0], choose[1]); err != nil {
@@ -80,6 +82,10 @@ func chosenName(o ui.Overview, kind, name string) (string, error) {
 	switch kind {
 	case "mod":
 		if slices.ContainsFunc(o.Mods, func(m manage.Mod) bool { return m.Name == name }) {
+			return name, nil
+		}
+	case "theme":
+		if slices.ContainsFunc(o.Themes, func(x manage.Theme) bool { return x.Name == name }) {
 			return name, nil
 		}
 	case "widget":
@@ -113,17 +119,24 @@ func managerActions(s approval.Store) ui.ManagerActions {
 			}, append([]string{"listed"}, approval.Args(items)...)...)
 		},
 		Revoke: func(kind, name string) (ui.Run, error) {
-			verb := "revoke"
-			if kind == "setup" {
+			verb, said := "revoke", "revoke the "+kind+" "+name
+			switch kind {
+			case "setup":
 				verb = "revoke-setup"
+			case "theme":
+				verb, said = "theme-remove", "remove the theme "+name
 			}
-			return writerRun("revoke the "+kind+" "+name, func() {
-				if kind == "mod" {
+			return writerRun(said, func() {
+				switch kind {
+				case "mod":
 					reloadMods(name) // stops it now
+				case "theme":
+					dropTheme(name)
 				}
 			}, verb, name)
 		},
 		Widget: switchWidget,
+		Theme:  theme.Use,
 		Mod: func(name string, off bool) error {
 			if err := disabled.Set(disabled.Mod, name, off); err != nil {
 				return err

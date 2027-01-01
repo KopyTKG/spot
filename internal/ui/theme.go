@@ -20,28 +20,34 @@ const themeEvery = 500 // ms
 // switches, while what is shown stays up.
 func followTheme() {
 	var loaded *gtk.CSSProvider
-	name := theme.None
+	shown, said := "", ""
 	look := func() {
-		now := theme.Current()
-		if now == name {
+		// By what it says, not by its name: a theme may be installed anew.
+		css := ""
+		if name := theme.Current(); name != theme.None {
+			t, err := theme.Load(name)
+			switch {
+			case err == nil:
+				css = t.CSS()
+			case err.Error() != said:
+				said = err.Error()
+				log.Printf("theme: %v", err)
+			}
+		}
+		if css == shown {
 			return
 		}
-		name = now
+		shown = css
 		display := gdk.DisplayGetDefault()
 		if loaded != nil {
 			gtk.StyleContextRemoveProviderForDisplay(display, loaded)
 			loaded = nil
 		}
-		if now == theme.None {
-			return
-		}
-		t, err := theme.Load(now)
-		if err != nil {
-			log.Printf("theme: %v", err)
+		if css == "" {
 			return
 		}
 		loaded = gtk.NewCSSProvider()
-		loaded.LoadFromString(t.CSS())
+		loaded.LoadFromString(css)
 		gtk.StyleContextAddProviderForDisplay(display, loaded, uint(themePriority))
 	}
 	look()

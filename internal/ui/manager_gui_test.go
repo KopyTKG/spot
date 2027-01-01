@@ -18,6 +18,7 @@ import (
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/manage"
 	"gitlab.com/KopyTKG/spot/internal/rootonly"
+	"gitlab.com/KopyTKG/spot/internal/theme"
 )
 
 // managedHome is a home with an approved mod, a changed one, one never
@@ -318,4 +319,47 @@ func TestManagerApprovesWhatItLists(t *testing.T) {
 	if m.key(gdk.KEY_a, gdk.ControlMask); len(f.calls) != 3 {
 		t.Error("Ctrl+A approved")
 	}
+}
+
+// A theme of the user's own waits for review and is approved as it was listed;
+// one spot brings is switched to with U (#102).
+func TestManagerListsThemes(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	was := theme.Folder
+	theme.Folder = t.TempDir() + "/installed"
+	t.Cleanup(func() { theme.Folder = was })
+	m := openManager(t)
+	s := m.seen.Store
+	dir := filepath.Join(manage.ThemesDir(s), "mine")
+	os.MkdirAll(dir, 0o700)
+	colours := "[colors]\n"
+	for _, n := range theme.Names {
+		colours += n + " = \"#123456\"\n"
+	}
+	if err := os.WriteFile(filepath.Join(dir, theme.Colours), []byte(colours), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeActions{}
+	m.do = f.actions()
+	m.do.Theme = func(name string) error { f.calls = append(f.calls, "use "+name); return nil }
+	m.load = func() Overview { return Overview{Store: s, Themes: manage.Themes(s), Theme: theme.Current()} }
+	m.reload()
+	got := strings.Join(labels(m.items), " | ")
+	for _, want := range []string{"THEMES", "mine | not installed", "paper | comes with spot"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in %q", want, got)
+		}
+	}
+	m.Choose("theme", "paper")
+	m.key(gdk.KEY_a, 0) // comes with spot: nothing to approve
+	m.key(gdk.KEY_r, 0) // nor to remove
+	m.key(gdk.KEY_u, 0)
+	m.Choose("theme", "mine")
+	m.key(gdk.KEY_u, 0) // not installed: not to be used
+	m.key(gdk.KEY_a, 0)
+	if want := []string{"use paper", "approve theme mine"}; !slices.Equal(f.calls, want) {
+		t.Errorf("%q, want %q", f.calls, want)
+	}
+	f.finish <- nil
+	pump(func() bool { return m.running == nil })
 }
