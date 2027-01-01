@@ -1,0 +1,20 @@
+/* ember: warm, one amber accent, rounded. Shape only: the colours are in theme.toml, the rest in base.css. */
+.spot-root { border-radius: 12px; }
+.spot-field, .spot-password, .spot-search, .spot-select, .spot-text-scroll, .spot-tile,
+.spot-list row, .spot-button, .spot-back, .spot-action, .spot-actions-popup > contents { border-radius: 8px; }
+.spot-cursor { border-radius: 8px; }
+.spot-segmented > :first-child { border-radius: 8px 0 0 8px; }
+.spot-segmented > :last-child { border-radius: 0 8px 8px 0; }
+.spot-root switch, .spot-root switch slider, .spot-scale slider, .spot-scale trough, .spot-scale highlight,
+.spot-meter trough, .spot-meter progress { border-radius: 14px; }
+
+/* The chosen row is tinted, not filled. */
+.spot-list row:selected { background: alpha(@accent, 0.18); color: @accent; }
+.spot-list row:selected .spot-list-row, .spot-list row:selected label, .spot-list row:selected .spot-app-name,
+.spot-list row:selected .spot-menu-value { color: @accent; }
+.spot-list row:selected .spot-app-comment { color: @text; }
+/* A switch on a tinted row is drawn as anywhere else. */
+.spot-root .spot-list row:selected switch { background: @raised; border-color: @line; }
+.spot-root .spot-list row:selected switch slider { background: @muted; }
+.spot-root .spot-list row:selected switch:checked { background: @accent; border-color: @accent; }
+.spot-root .spot-list row:selected switch:checked slider { background: @bg; }

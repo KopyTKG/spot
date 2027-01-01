@@ -13,6 +13,7 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/manage"
+	"gitlab.com/KopyTKG/spot/internal/theme"
 	"gitlab.com/KopyTKG/spot/internal/visible"
 	"gitlab.com/KopyTKG/spot/internal/widgetrun"
 )
@@ -30,6 +31,7 @@ type ManagerActions struct {
 	Revoke  func(kind, name string) (Run, error)
 	Widget  func(w manage.Widget, verb string) error // enable, disable, show or hide
 	Mod     func(name string, off bool) error
+	Theme   func(name string) error // switch to it, theme.None for none
 }
 
 // action is one button of the window: what it says for the row chosen, "" when
@@ -52,6 +54,12 @@ func listed(e managed) []approval.Listed {
 		return all
 	case e.note != "" || e.widget != nil:
 		return nil
+	case e.theme != nil:
+		x := e.theme
+		if x.Own == nil || x.State == approval.Approved {
+			return nil
+		}
+		return []approval.Listed{{Kind: "theme", Name: x.Name, Hash: x.Own.Hash}}
 	case e.mod != nil:
 		x := e.mod
 		if x.Invalid || x.Err != nil || x.Mod == nil || x.State == approval.Approved || len(x.Mod.Refused()) > 0 {
@@ -83,6 +91,10 @@ func (m *Manager) approves(e managed) []approval.Listed {
 func revocable(e managed) (kind, name string) {
 	switch {
 	case e.waiting != nil || e.note != "" || e.widget != nil:
+	case e.theme != nil:
+		if e.theme.Installed != nil || e.theme.Broken != nil {
+			return "theme", e.theme.Name
+		}
 	case e.mod != nil:
 		if !e.mod.Invalid && e.mod.Record != nil {
 			return "mod", e.mod.Name
@@ -111,8 +123,11 @@ func (m *Manager) actionList() []managerAction {
 			return "Approve"
 		}, func(m *Manager, e managed) { m.approve(m.approves(e)) }},
 		{"R", func(e managed) string {
-			if kind, _ := revocable(e); kind == "" {
+			switch kind, _ := revocable(e); kind {
+			case "":
 				return ""
+			case "theme":
+				return "Remove"
 			}
 			return "Revoke"
 		}, func(m *Manager, e managed) { m.revoke(e) }},
@@ -134,6 +149,15 @@ func (m *Manager) actionList() []managerAction {
 			}
 			return "Show"
 		}, func(m *Manager, e managed) { m.showOrHide(e) }},
+		{"U", func(e managed) string {
+			switch x := e.theme; {
+			case x == nil || !x.Shipped && x.Installed == nil:
+				return ""
+			case x.Name == m.seen.Theme:
+				return "Use no theme"
+			}
+			return "Use"
+		}, func(m *Manager, e managed) { m.use(e.theme.Name) }},
 	}
 }
 
@@ -261,6 +285,17 @@ func (m *Manager) enable(e managed) {
 		err = m.do.Mod(e.mod.Name, !m.seen.ModOff[e.mod.Name])
 	}
 	m.changed(err)
+}
+
+// use switches to the theme, or from it when it is the one in use.
+func (m *Manager) use(name string) {
+	if m.do.Theme == nil {
+		return
+	}
+	if name == m.seen.Theme {
+		name = theme.None
+	}
+	m.changed(m.do.Theme(name))
 }
 
 func (m *Manager) showOrHide(e managed) {

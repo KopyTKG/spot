@@ -25,6 +25,7 @@ import (
 
 	"gitlab.com/KopyTKG/spot/internal/approval"
 	"gitlab.com/KopyTKG/spot/internal/manage"
+	"gitlab.com/KopyTKG/spot/internal/theme"
 	"gitlab.com/KopyTKG/spot/internal/visible"
 	"gitlab.com/KopyTKG/spot/internal/widgetrun"
 )
@@ -76,6 +77,8 @@ type Overview struct {
 	Setups  []manage.Setup
 	Widgets []manage.Widget
 	ModOff  map[string]bool // the mods switched off
+	Themes  []manage.Theme
+	Theme   string // the one in use
 }
 
 // managed is one row of the list of mods and setups.
@@ -83,6 +86,7 @@ type managed struct {
 	widget  *manage.Widget
 	mod     *manage.Mod
 	setup   *manage.Setup
+	theme   *manage.Theme
 	note    string    // a row that is neither, with this to say
 	waiting []managed // the row of what waits for review: these
 }
@@ -95,6 +99,8 @@ func (e managed) heading() string {
 		return "WIDGETS"
 	case e.setup != nil:
 		return "SETUPS"
+	case e.theme != nil:
+		return "THEMES"
 	}
 	return "MODS"
 }
@@ -105,6 +111,8 @@ func (e managed) waits() bool {
 	switch {
 	case e.note != "" || e.widget != nil:
 		return false
+	case e.theme != nil:
+		return e.theme.Own != nil && e.theme.State != approval.Approved
 	case e.mod != nil:
 		return !e.mod.Invalid && e.mod.Err == nil && len(e.mod.PartOf) == 0 && e.mod.State != approval.Approved
 	}
@@ -348,6 +356,9 @@ func (m *Manager) reload() {
 	if len(m.seen.Setups) == 0 {
 		m.rows = append(m.rows, managed{setup: &manage.Setup{}, note: "No setup holds a file of " + m.seen.Store.Config})
 	}
+	for i := range m.seen.Themes {
+		m.rows = append(m.rows, managed{theme: &m.seen.Themes[i]})
+	}
 	var waiting []managed
 	for _, e := range m.rows {
 		if e.waits() {
@@ -379,8 +390,23 @@ func (m *Manager) rowName(e managed) string {
 		return "widget " + e.widget.Path
 	case e.mod != nil:
 		return "mod " + e.mod.Name
+	case e.theme != nil:
+		return "theme " + e.theme.Name
 	}
 	return "setup " + e.setup.Folder
+}
+
+// inUse reports whether the theme of that name is the one in use: a folder of
+// the user's own named "none" is not, when none is.
+func (m *Manager) inUse(name string) bool { return name == m.seen.Theme && name != theme.None }
+
+// describeTheme is describe for a theme.
+func (m *Manager) describeTheme(x manage.Theme) (title, sub string, warn bool) {
+	sub = manage.ThemeSaid(x)
+	if m.inUse(x.Name) {
+		sub = "in use · " + sub
+	}
+	return visible.Line(x.Name), sub, x.Err != nil || x.Broken != nil || x.Own != nil && x.State != approval.Approved
 }
 
 // describe is a row's name and what it is in a few words, and whether those
@@ -391,6 +417,8 @@ func (m *Manager) describe(e managed) (title, sub string, warn bool) {
 		return fmt.Sprintf("%d to read", len(e.waiting)), "changed, or never approved", true
 	case e.note != "":
 		return visible.Line(e.note), "", false
+	case e.theme != nil:
+		return m.describeTheme(*e.theme)
 	case e.widget != nil:
 		said, warn := e.widget.Said()
 		return visible.Line(e.widget.Name), visible.Line(cmp.Or(e.widget.Placement, "?") + " · " + said), warn
@@ -424,7 +452,8 @@ func (m *Manager) tone(e managed) string {
 	switch {
 	case e.widget != nil && e.widget.State == widgetrun.Up,
 		e.mod != nil && e.mod.State == approval.Approved && !m.seen.ModOff[e.mod.Name],
-		e.setup != nil && e.note == "":
+		e.setup != nil && e.note == "",
+		e.theme != nil && m.inUse(e.theme.Name):
 		return "ok"
 	}
 	return "off"
@@ -508,6 +537,15 @@ func (m *Manager) showItem(i int) {
 			m.about.SetText(shortLine(about))
 		}
 		m.shown = manage.ModPages(m.seen.Store, *x)
+	case e.theme != nil:
+		x := e.theme
+		m.name.SetText("Theme " + visible.Line(x.Name))
+		_, said, _ := m.describeTheme(*x)
+		m.state.SetText(said)
+		if t, err := theme.Load(x.Name); err == nil {
+			m.about.SetText(shortLine(t.Description))
+		}
+		m.shown = manage.ThemePages(*x)
 	default:
 		x := e.setup
 		m.name.SetText("Setup " + manage.SetupName(m.seen.Store.Home, *x))
@@ -578,7 +616,7 @@ func (m *Manager) key(keyval uint, state gdk.ModifierType) bool {
 	if state&(gdk.AltMask|gdk.SuperMask) != 0 {
 		return false
 	}
-	// A, R, E and S act on the chosen row, from anywhere but the text view's search.
+	// A, R, E, S and U act on the chosen row, from anywhere but the text view's search.
 	letter := !ctrl && !m.text.typing()
 	switch {
 	case letter && (keyval == gdk.KEY_a || keyval == gdk.KEY_A):
@@ -589,6 +627,8 @@ func (m *Manager) key(keyval uint, state gdk.ModifierType) bool {
 		m.press("E")
 	case letter && (keyval == gdk.KEY_s || keyval == gdk.KEY_S):
 		m.press("S")
+	case letter && (keyval == gdk.KEY_u || keyval == gdk.KEY_U):
+		m.press("U")
 	case keyval == gdk.KEY_Escape && m.running != nil:
 		m.stop()
 	case ctrl && (keyval == gdk.KEY_q || keyval == gdk.KEY_w):
@@ -635,8 +675,11 @@ func (m *Manager) waitingText(rows []managed) string {
 	for _, e := range rows {
 		title, sub, _ := m.describe(e)
 		kind := "mod  "
-		if e.setup != nil {
+		switch {
+		case e.setup != nil:
 			kind = "setup"
+		case e.theme != nil:
+			kind = "theme"
 		}
 		fmt.Fprintf(&b, "  %s  %s  (%s)\n", kind, title, sub)
 		if items := listed(e); len(items) > 0 {
@@ -664,6 +707,8 @@ func (m *Manager) waitingPages(rows []managed) []manage.Page {
 		switch {
 		case e.mod != nil:
 			pages, name = manage.ModPages(m.seen.Store, *e.mod), e.mod.Name
+		case e.theme != nil:
+			pages, name = manage.ThemePages(*e.theme), e.theme.Name
 		default:
 			pages, name = manage.SetupPages(*e.setup), manage.SetupName(m.seen.Store.Home, *e.setup)
 		}
@@ -671,6 +716,11 @@ func (m *Manager) waitingPages(rows []managed) []manage.Page {
 		changes := slices.DeleteFunc(slices.Clone(pages), func(p manage.Page) bool { return !p.Diff })
 		if len(changes) == 0 {
 			changes = pages[:1]
+			// A theme is its files, and they are all read here: its review
+			// says nothing of what is in them.
+			if e.theme != nil {
+				changes = pages
+			}
 		}
 		for _, p := range changes {
 			p.Title = visible.Line(name) + ": " + p.Title

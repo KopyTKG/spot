@@ -1,0 +1,45 @@
+# A theme picker (docs/themes.md): the dialog stays up, and changes as you pick.
+#
+#   spot examples/themes.toml
+title = "Theme"
+width = 360
+
+[[items]]
+type = "button"
+label = "Graphite"
+action = { do = "theme.set", name = "graphite" }
+
+[[items]]
+type = "button"
+label = "Ember"
+action = { do = "theme.set", name = "ember" }
+
+[[items]]
+type = "button"
+label = "Redline"
+action = { do = "theme.set", name = "redline" }
+
+[[items]]
+type = "button"
+label = "Paper"
+action = { do = "theme.set", name = "paper" }
+
+[[items]]
+type = "button"
+label = "Phosphor"
+action = { do = "theme.set", name = "phosphor" }
+
+[[items]]
+type = "button"
+label = "Glacier"
+action = { do = "theme.set", name = "glacier" }
+
+[[items]]
+type = "button"
+label = "Block"
+action = { do = "theme.set", name = "block" }
+
+[[items]]
+type = "button"
+label = "No theme"
+action = { do = "theme.set", name = "none" }

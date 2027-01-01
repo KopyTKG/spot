@@ -149,6 +149,7 @@ chain  = 1500
 | `layer` | `top` | The layer-shell layer of dialogs that name none: `top`, under fullscreen windows, or `overlay`, above them. A dialog's own `layer` wins. |
 | `[animation]` | | The [animation](toml.md#animation) of dialogs that say nothing of it: a table, so write it after the other keys. |
 | `chain` | `1500` | Milliseconds an answered `--chain` dialog (or one left with Back) stays on screen while the next dialog starts. |
+| `theme_hook` | | A `sh -c` command run each time the [theme](themes.md#following-from-outside) is switched. |
 | `notify` | `notify-send` | How to report a dialog that did not open, [see below](#when-a-dialog-does-not-open). `""` turns it off; any other value is a `sh -c` command. |
 
 - Paths expand `$VARS` and a leading `~/`; a relative path is relative to the

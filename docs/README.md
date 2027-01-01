@@ -3,6 +3,7 @@
 | Page | What's in it |
 |------|--------------|
 | [`toml.md`](toml.md) | **Reference** for every TOML setting: window and placement, `[opacity]`, `[back]`, each widget type, collapsible lists, `apps`, `[apps]`, `[[sources]]`, validation, `[submit]`, environment overrides |
+| [`themes.md`](themes.md) | Themes: switching, writing your own, and having the rest of the desktop follow |
 | [`launcher.md`](launcher.md) | **Guide** to building a launcher, a run bar or any search-and-run picker: apps, sources, recipes, keybinds, placement, styling, troubleshooting |
 | [`os-integration.md`](os-integration.md) | **Guide** to tying spot to the system: the shape of a script, patterns (lists, tiles, tables, folding groups, askpass), compositor keybinds, Back, testing without a screen |
 | [`css.md`](css.md) | **Styling**: the class tree, every `.spot-*` class, states, per-widget notes, a starter stylesheet |

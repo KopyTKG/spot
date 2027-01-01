@@ -21,6 +21,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	d := b.d
 	opts := item.Options
 	var apps *launcher.Results
+	var way *appsWay // the app center's choice of how apps are chosen
 	if item.Type == "apps" {
 		apps = launcher.NewResults(b.cfg.Apps, b.cfg.Sources, b.envOf, launcher.HomeOf(b.envOf))
 		b.appsRes, b.appsID = apps, item.ID
@@ -125,9 +126,10 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		}
 	}
 
-	// Apps with icons get a richer row: icon, name and comment.
-	appRows := apps != nil && apps.Cfg.IconsShown()
-	if appRows {
+	// Apps with icons get a richer row: icon, name and comment. The app center
+	// has it without icons too: the row holds the switch.
+	appRows := apps != nil && (apps.Cfg.IconsShown() || item.Manage)
+	if appRows && apps.Cfg.IconsShown() {
 		ensureIconPaths(apps.Paths, apps.Home)
 	}
 	var ck *checks
@@ -330,7 +332,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				comment.SetVisible(false)
 				return
 			}
-			img.SetVisible(true)
+			img.SetVisible(apps.Cfg.IconsShown())
 			e := apps.EntryOf(so.String())
 			if e == nil { // not an app line: show it as it is
 				setAppIcon(img, "", apps.Cfg.IconPx())
@@ -338,17 +340,28 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				comment.SetVisible(false)
 				return
 			}
-			size := apps.Cfg.IconPx()
-			if li.Selected() {
-				size = apps.Cfg.SelectedIconPx()
+			if apps.Cfg.IconsShown() {
+				size := apps.Cfg.IconPx()
+				if li.Selected() {
+					size = apps.Cfg.SelectedIconPx()
+				}
+				setAppIcon(img, e.Icon, size)
 			}
-			setAppIcon(img, e.Icon, size)
 			if sw, ok := box.LastChild().(*gtk.Switch); ok {
-				sw.SetActive(apps.Shown(e.ID))
+				sw.SetActive(apps.On(e.ID))
 			}
 			name.SetText(e.Name)
 			comment.SetText(e.Comment)
 			comment.SetVisible(apps.Cfg.CommentShown() && e.Comment != "")
+			classOn(box, "spot-app-new", apps.IsNew(e.ID))
+			if apps.IsNew(e.ID) { // said in words, whatever the theme
+				said := "New"
+				if apps.Cfg.CommentShown() && e.Comment != "" {
+					said += "  ·  " + e.Comment
+				}
+				comment.SetText(said)
+				comment.SetVisible(true)
+			}
 			classOn(box, "spot-app-default", apps.IsDefault(e))
 			classOn(box, "spot-app-recent", !apps.IsDefault(e) && apps.Fits(e))
 			if apps.IsDefault(e) { // said in words too, whatever the theme
@@ -498,21 +511,28 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	if item.Manage {
 		// Enter or a click flips the application under the cursor.
 		b.flipApp = func() {
+			// Changed elsewhere since: show that first, and flip nothing by a
+			// switch that said something else.
+			if apps.Reread() {
+				way.changed() // made further down, there by now
+				return
+			}
 			e := apps.EntryOf(b.selectedLine(selection))
 			if e == nil {
 				return
 			}
-			if err := apps.SetShown(e.ID, !apps.Shown(e.ID)); err != nil {
+			if err := apps.SetShown(e.ID, !apps.On(e.ID)); err != nil {
 				b.report(err.Error(), 1)
 				return
 			}
 			for _, li := range rowItems {
 				if box, ok := li.Child().(*gtk.Box); ok && li.Position() == selection.Selected() {
 					if sw, ok := box.LastChild().(*gtk.Switch); ok {
-						sw.SetActive(apps.Shown(e.ID))
+						sw.SetActive(apps.On(e.ID))
 					}
 				}
 			}
+			way.said()
 		}
 		lv.SetSingleClickActivate(true)
 	}
@@ -640,10 +660,26 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		shown()
 		d.hook(filterModel, filterModel.ConnectItemsChanged(func(_, _, _ uint) { shown() }))
 	}
+	if item.Manage {
+		way = b.appsWay(apps, row, search, searched)
+	}
 	row.Append(search)
 	row.Append(listW)
+	if way != nil {
+		row.Append(way.note)
+	}
+	// A launcher that stays up takes up what is chosen meanwhile.
+	if apps != nil && !item.Manage && apps.Hideable() && (b.cfg.Widget() || b.cfg.Window) {
+		look := coreglib.TimeoutAdd(uint(choiceEvery.Milliseconds()), func() bool {
+			if apps.Src == nil && apps.Reread() {
+				searched()
+			}
+			return true
+		})
+		d.hooks = append(d.hooks, func() { coreglib.SourceRemove(look) })
+	}
 	if apps != nil {
-		gone := note("Every application was removed from the launcher. The app center shows them again.")
+		gone := note("The launcher has no application to show. The app center chooses them.")
 		row.Append(gone)
 		said := func() { gone.SetVisible(apps.Src == nil && apps.AllRemoved()) }
 		said()
@@ -782,7 +818,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 						t.label = row.Label
 					} else if e := apps.EntryOf(t.label); e != nil {
 						t.label = e.Name
-						if removes {
+						if removes && apps.Removable() {
 							t.set = append(slices.Clip(t.set), config.Action{Label: "Remove from launcher", Key: "ctrl+Delete", Remove: true})
 							t.remove = func() {
 								at := selection.Selected()
@@ -1104,4 +1140,82 @@ func wrapAnywhere(l *gtk.Label) {
 	l.SetWrap(true)
 	l.SetWrapMode(pango.WrapWordChar)
 	l.SetMaxWidthChars(60)
+}
+
+// choiceEvery is how often a launcher that stays up reads the user's choice.
+const choiceEvery = time.Second
+
+// appsWay is the app center's choice between its two ways (#104), and the line
+// under the list that says what the choice comes to where it may surprise.
+type appsWay struct {
+	note    *gtk.Label
+	said    func() // the line anew, after a switch
+	changed func() // buttons, line and list anew, after the choice changed
+}
+
+// appsWay puts the choice into row. again draws the list anew.
+func (b *builder) appsWay(apps *launcher.Results, row *gtk.Box, search *gtk.SearchEntry, again func()) *appsWay {
+	w := &appsWay{note: note("")}
+	w.note.AddCSSClass("spot-apps-none")
+	w.said = func() {
+		text := ""
+		switch {
+		case apps.NonePicked():
+			text = "Nothing is picked: the launcher shows every application."
+		case apps.NoneInstalled():
+			text = "None of the picked applications is installed: the launcher is empty."
+		}
+		w.note.SetText(text)
+		w.note.SetVisible(text != "")
+	}
+	box := gtk.NewBox(gtk.OrientationHorizontal, 0)
+	box.AddCSSClass("spot-segmented")
+	box.AddCSSClass("linked")
+	box.AddCSSClass("spot-apps-way")
+	box.SetHomogeneous(true)
+	var buttons [2]*gtk.ToggleButton // by what PickOnly says
+	showing := false
+	show := func() {
+		showing = true
+		at := 0
+		if apps.PickOnly() {
+			at = 1
+		}
+		for i, btn := range buttons {
+			btn.SetActive(i == at)
+			classOn(btn, "spot-on", i == at)
+		}
+		w.said()
+		showing = false
+	}
+	w.changed = func() {
+		show()
+		again() // the switches say the other list now
+	}
+	for i, label := range []string{"Hide what I switch off", "Show only what I pick"} {
+		btn := gtk.NewToggleButtonWithLabel(label)
+		btn.AddCSSClass("spot-segment")
+		btn.AddCSSClass("spot-control")
+		btn.SetFocusOnClick(false) // the search box keeps the keyboard
+		if i > 0 {
+			btn.SetGroup(buttons[0])
+		}
+		b.d.hook(btn, btn.ConnectToggled(func() {
+			if showing || !btn.Active() {
+				return
+			}
+			if err := apps.SetPickOnly(i == 1); err != nil {
+				b.report(err.Error(), 1)
+			}
+			w.changed()
+		}))
+		// Chosen by a key, and typing goes on in the search box: also when
+		// it was the way in use already.
+		b.d.hook(btn, btn.ConnectClicked(func() { search.GrabFocus() }))
+		buttons[i] = btn
+		box.Append(btn)
+	}
+	show()
+	row.Append(box)
+	return w
 }

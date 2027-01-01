@@ -67,7 +67,7 @@ func Widgets(s approval.Store) ([]Widget, error) {
 		case err != nil:
 			return nil
 		case d.IsDir():
-			if d.Name() == ".git" || d.Name() == "mods" {
+			if d.Name() == ".git" || d.Name() == "mods" || path == ThemesDir(s) {
 				return fs.SkipDir
 			}
 			return nil

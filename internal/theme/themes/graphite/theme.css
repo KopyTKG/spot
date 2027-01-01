@@ -1,0 +1,11 @@
+/* graphite: neutral greys, white selection, colour only for state. Shape only: the colours are in theme.toml, the rest in base.css. */
+.spot-root { border-radius: 8px; }
+.spot-field, .spot-password, .spot-search, .spot-select, .spot-text-scroll, .spot-tile,
+.spot-list row, .spot-button, .spot-back, .spot-action, .spot-actions-popup > contents { border-radius: 5px; }
+.spot-cursor { border-radius: 5px; }
+.spot-segmented > :first-child { border-radius: 5px 0 0 5px; }
+.spot-segmented > :last-child { border-radius: 0 5px 5px 0; }
+.spot-root switch, .spot-root switch slider, .spot-scale slider, .spot-scale trough, .spot-scale highlight,
+.spot-meter trough, .spot-meter progress { border-radius: 10px; }
+
+.spot-field:focus-within, .spot-password:focus-within, .spot-search:focus-within { border-color: alpha(@text, 0.35); }

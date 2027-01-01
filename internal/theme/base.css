@@ -1,0 +1,91 @@
+/* What every theme shares, written with the ten colour names alone: bg surface
+   raised line text muted accent ok warn err. A theme's own CSS comes after it,
+   then spot.css and the config's style. */
+
+.spot-window { background: transparent; }
+
+.spot-root {
+  background: alpha(@surface, 0.88);
+  color: @text;
+  border: 1px solid @line;
+  padding: 14px 16px;
+}
+
+.spot-title, .spot-app-name { color: @text; }
+.spot-label, .spot-heading, .spot-menu-value, .spot-app-comment, .spot-info-label,
+.spot-note, .spot-footer, .spot-text-placeholder, .spot-action-key, .spot-image-note { color: @muted; }
+
+.spot-field, .spot-password, .spot-search, .spot-select, .spot-text-scroll {
+  background: @bg;
+  color: @text;
+  border: 1px solid @line;
+  box-shadow: none;
+  caret-color: @accent;
+}
+.spot-field, .spot-password, .spot-search { padding: 10px 12px; }
+.spot-field:focus-within, .spot-password:focus-within, .spot-search:focus-within,
+.spot-text-scroll:focus-within { border-color: @accent; outline: none; }
+.spot-text, .spot-text text { background: transparent; color: @text; caret-color: @accent; }
+.spot-select > button { background: none; border: none; box-shadow: none; color: @text; }
+.spot-root popover > contents, .spot-root popover > arrow { background: @surface; color: @text; border: 1px solid @line; }
+.spot-root selection { background: @accent; color: @bg; }
+
+.spot-list-scroll, .spot-list, .spot-tiles { background: transparent; border: none; }
+.spot-list row { margin: 2px 0; color: @text; }
+.spot-list-row { padding: 8px 12px; }
+.spot-app { padding: 6px 12px; }
+.spot-list row:hover { background: alpha(@text, 0.06); }
+.spot-list row:selected { background: @accent; color: @bg; }
+.spot-list row:selected label, .spot-list row:selected .spot-app-name,
+.spot-list row:selected .spot-app-comment, .spot-list row:selected .spot-menu-value { color: @bg; }
+
+.spot-tile { background: @bg; color: @text; border: 1px solid @line; margin: 4px; }
+.spot-tile:hover { background: @raised; }
+.spot-tile:selected, .spot-tile.spot-picked, .spot-tile.spot-cursor { background: @raised; border-color: @accent; }
+.spot-tile.spot-cursor { outline: 1px solid @accent; outline-offset: -2px; }
+.spot-tile.spot-active { border-color: @ok; }
+.spot-tile-icon, .spot-tile-label { color: @text; }
+.spot-tile-state { color: @muted; }
+.spot-tile-pick { color: @accent; }
+.spot-tile-badge { color: @ok; }
+
+.spot-button, .spot-segment, .spot-switch-button, .spot-back, .spot-action {
+  background: @raised;
+  color: @text;
+  border: 1px solid transparent;
+  box-shadow: none;
+  text-shadow: none;
+}
+.spot-button:hover, .spot-segment:hover, .spot-switch-button:hover, .spot-back:hover { border-color: @line; }
+.spot-segment.spot-on, .spot-switch-button.spot-on { background: @accent; color: @bg; }
+.spot-action.spot-cursor { background: alpha(@accent, 0.25); }
+.spot-control:focus-visible, .spot-scale:focus-visible, .spot-toggle:focus-visible { outline: 2px solid @accent; outline-offset: 2px; }
+.spot-separator { background: @line; }
+
+.spot-root switch { background: @raised; border: 1px solid @line; }
+.spot-root switch:checked { background: @accent; border-color: @accent; }
+.spot-root switch slider { background: @muted; border-color: transparent; box-shadow: none; }
+.spot-root switch:checked slider { background: @bg; }
+.spot-root checkbutton check { background: @bg; border: 1px solid @line; color: @bg; box-shadow: none; }
+.spot-root checkbutton check:checked { background: @accent; border-color: @accent; }
+
+/* On the chosen row, which is the accent, a switch is drawn the other way round. */
+.spot-root .spot-list row:selected switch { background: transparent; border-color: @bg; }
+.spot-root .spot-list row:selected switch slider { background: @bg; }
+.spot-root .spot-list row:selected switch:checked { background: @bg; }
+.spot-root .spot-list row:selected switch:checked slider { background: @accent; }
+
+.spot-scale trough, .spot-meter trough { background: @raised; border: none; min-height: 6px; }
+.spot-scale highlight, .spot-meter progress { min-height: 6px; }
+.spot-scale highlight, .spot-meter progress { background: @accent; }
+.spot-scale slider { background: @text; border: none; box-shadow: none; }
+.spot-meter-warn > .spot-meter > trough > progress { background: @warn; }
+.spot-meter-crit > .spot-meter > trough > progress { background: @err; }
+
+.spot-graph-line, .spot-graph-fill { color: @accent; }
+.spot-graph-warn .spot-graph-line, .spot-graph-warn .spot-graph-fill { color: @warn; }
+.spot-graph-crit .spot-graph-line, .spot-graph-crit .spot-graph-fill { color: @err; }
+
+.spot-cursor { outline-color: @accent; }
+.spot-invalid { border-color: @err; }
+.spot-item-error, .spot-error { color: @err; }

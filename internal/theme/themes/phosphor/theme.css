@@ -1,0 +1,9 @@
+/* phosphor: terminal green, square, no rounding. Shape only: the colours are in theme.toml, the rest in base.css. */
+.spot-root { border-radius: 0px; }
+.spot-field, .spot-password, .spot-search, .spot-select, .spot-text-scroll, .spot-tile,
+.spot-list row, .spot-button, .spot-back, .spot-action, .spot-actions-popup > contents { border-radius: 0px; }
+.spot-cursor { border-radius: 0px; }
+.spot-segmented > :first-child { border-radius: 0px 0 0 0px; }
+.spot-segmented > :last-child { border-radius: 0 0px 0px 0; }
+.spot-root switch, .spot-root switch slider, .spot-scale slider, .spot-scale trough, .spot-scale highlight,
+.spot-meter trough, .spot-meter progress { border-radius: 0px; }

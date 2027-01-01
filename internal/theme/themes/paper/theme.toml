@@ -1,0 +1,13 @@
+description = "light, ink blue accent"
+
+[colors]
+bg      = "#eeeef0"
+surface = "#ffffff"
+raised  = "#e4e4e8"
+line    = "#c9c9d1"
+text    = "#1c1c1f"
+muted   = "#5a5a64"
+accent  = "#2b57c5"
+ok      = "#276b40"
+warn    = "#855400"
+err     = "#b3261e"

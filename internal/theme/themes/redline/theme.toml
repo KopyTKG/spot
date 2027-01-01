@@ -1,0 +1,13 @@
+description = "cold black, signal red, sharp corners"
+
+[colors]
+bg      = "#0b0c0f"
+surface = "#121418"
+raised  = "#20232a"
+line    = "#2c3039"
+text    = "#e9ebef"
+muted   = "#939aa6"
+accent  = "#ff5263"
+ok      = "#73d29c"
+warn    = "#ffc857"
+err     = "#ff8f45"
