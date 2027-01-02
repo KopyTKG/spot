@@ -15,9 +15,13 @@ func TestCheckLists(t *testing.T) {
 	if err := c.LeadingDash(map[string]string{"l": "fine\n--force"}); err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Errorf("%v", err)
 	}
-	for _, bad := range []string{"type='field'", "type='list'\nmulti=true", "type='list'\nswitches=true", "type='list'\ncollapsible=true"} {
+	for _, bad := range []string{"type='field'", "type='list'\nmulti=true", "type='list'\nswitches=true"} {
 		if _, err := ParseConfig([]byte("[[items]]\n"+bad+"\nid='x'\ncheck=true"), noEnv); err == nil {
 			t.Error(bad)
 		}
+	}
+	grouped := "[[items]]\ntype='collapsible'\ngrouped=true\nitems=['x']\n[[items]]\ntype='list'\nid='x'\ncheck=true"
+	if _, err := ParseConfig([]byte(grouped), noEnv); err == nil {
+		t.Error("a grouped list took check")
 	}
 }

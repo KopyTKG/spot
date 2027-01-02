@@ -9,7 +9,7 @@ import (
 func TestRunWithoutParseUsesNoMod(t *testing.T) {
 	for name, toml := range map[string]string{
 		"a list":      "[[items]]\ntype='list'\nid='l'\nrun='ls'\nmulti=true\n[submit]\nstdout='{l}'",
-		"collapsible": "[[items]]\ntype='list'\nid='l'\nrun='ls'\ncollapsible=true",
+		"grouped":     "[[items]]\ntype='collapsible'\ngrouped=true\nitems=['l']\n[[items]]\ntype='list'\nid='l'\nrun='ls'",
 		"switches":    "[[items]]\ntype='list'\nid='l'\nrun='ls'\nswitches=true",
 		"a menu page": "[page.main]\nrun='ls'\nexec='true'",
 	} {

@@ -44,7 +44,7 @@ type generator struct {
 
 // key is how a field is written in a file; "" when it is not read from one.
 func key(f reflect.StructField) string {
-	if !f.IsExported() {
+	if !f.IsExported() || f.Tag.Get("schema") == "-" {
 		return ""
 	}
 	name, _, _ := strings.Cut(f.Tag.Get("toml"), ",")

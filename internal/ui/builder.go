@@ -18,7 +18,7 @@ type listKeys struct {
 	listView      *gtk.ListView        // for ScrollTo on key nav
 	multiSearch   *gtk.SearchEntry     // multi-select list: Down moves into it
 	multiView     *gtk.ListView
-	groupToggle   func(delta int) bool // collapsible list: fold/unfold the selected group; false = not handled
+	groupToggle   func(delta int) bool // grouped list: fold/unfold the selected group; false = not handled
 	check         func() bool          // list with check: tick the selected row
 	rowActivate   func() bool          // list with switches: flip the selected row; false = not a switch
 	sortBy        func(col int) bool   // list with headers: sort by a column (from 0); false = no such column
@@ -52,6 +52,10 @@ type builder struct {
 	end      func(result)      // set with it; a closing button calls it
 
 	stops []stop // the items the keyboard can walk between, top to bottom
+
+	folds   []*fold       // the collapsibles, and the blocks of grouped tiles
+	lastFed *rowTiles     // the fed tiles built last, for grouped ones
+	empties []func() bool // of grouped tiles: there are none to pick yet
 
 	// applySearch puts what is typed in each list's search box to its rows now;
 	// GTK tells of it only a moment after the last key.
@@ -93,6 +97,8 @@ func (b *builder) item(item config.Item) *gtk.Box {
 		return b.tabs(item)
 	case "split":
 		return b.split(item)
+	case "collapsible":
+		return b.collapsible(item)
 	}
 	if item.Container() {
 		return b.container(item)

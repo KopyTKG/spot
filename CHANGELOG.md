@@ -3,6 +3,18 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.28.0 — 2027-01-02
+
+**Breaking:** `collapsible = true`, `collapsed` and `group_separator` on a list are gone, and a config with one of them no
+longer opens. Put the list in `[[items]]` with `type = "collapsible"`, `grouped = true` and `items = ["<its id>"]`
+([how](docs/toml.md#coming-from-027)). There is no automatic migration.
+
+- **`collapsible` is a container** ([#108](https://github.com/KopyTKG/spot/issues/108)): a header that shows and hides any
+  items, opened and closed with Enter, Left, Right or a click.
+- **Grouped tiles:** `grouped = true` on tiles from `run` gives a block per `GROUP<TAB>…` group, scrolling once taller than
+  `height`. Grouped lists work as the collapsible lists did.
+- What you open and close is remembered per config, in `~/.local/state/spot/open`.
+
 ## 0.27.1 — 2027-01-02
 
 - **Fixed:** in a window lower than its grids of tiles, the keyboard could not get back to the titles above the first

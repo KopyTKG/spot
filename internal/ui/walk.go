@@ -32,13 +32,13 @@ func (b *builder) listFor(focus gtk.Widgetter) listKeys {
 	if b.stopOf(focus) < 0 {
 		from = len(b.stops)
 	}
-	for _, s := range b.stops[from:] {
-		if s.list != nil {
+	for i := from; i < len(b.stops); i++ {
+		if s := b.stops[i]; s.list != nil && !b.hidden(i) {
 			return *s.list
 		}
 	}
 	for i := min(from, len(b.stops)) - 1; i >= 0; i-- {
-		if b.stops[i].list != nil {
+		if b.stops[i].list != nil && !b.hidden(i) {
 			return *b.stops[i].list
 		}
 	}
@@ -119,7 +119,7 @@ func (b *builder) walks(focus gtk.Widgetter) bool {
 		return false
 	}
 	switch b.stops[i].kind {
-	case "switch", "segmented", "button", "info", "scale", "stepper", "toggle", "select":
+	case "header", "switch", "segmented", "button", "info", "scale", "stepper", "toggle", "select":
 		return true
 	case "field", "password":
 		return b.listFor(focus).listSelection == nil // beside a list they move its selection

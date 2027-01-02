@@ -39,7 +39,7 @@ For a single commented file with every key and its default, see
   - [Common keys](#common-keys)
   - [`field`](#field) · [`password`](#password) · [`text`](#text) · [`select`](#select)
   - [`list`](#list) · [`apps`](#apps) · [`tiles`](#tiles) · [`toggle`](#toggle) · [`scale`](#scale) · [`stepper`](#stepper)
-  - [Collapsible lists](#collapsible-lists)
+  - [`collapsible`](#collapsible)
   - [Validation](#validation)
 - [`[apps]`](#apps-1) · [`[[sources]]`](#sources)
 - [`[submit]`](#submit)
@@ -944,10 +944,6 @@ Searchable list: type to filter, Up/Down to move, Enter to pick.
 | `match` | `contains` | How typing filters: `contains` (case-insensitive substring) or `smart` (see below) |
 | `multi` | `false` | Allow selecting several rows |
 | `separator` | newline | Joins the selection of a `multi` list in `{id}` templates |
-| `collapsible` | `false` | Group the options under headers that fold and unfold; see [Collapsible lists](#collapsible-lists) |
-| `default` (collapsible) | none | A group's name, or a row of it: that group starts open, with it selected |
-| `collapsed` | `true` | (collapsible) Groups start folded |
-| `group_separator` | tab | (collapsible) What splits `GROUP` from `ROW` in an option |
 
 With `multi = true`: click or Ctrl+click rows; from the search box Up/Down moves
 focus into the list, where Space toggles a row and Shift/Ctrl+arrows extend the
@@ -995,7 +991,7 @@ refresh = 5000
 - A column of numbers only is aligned right.
 - **From a mod**, a row gives its cells as `cells` (see [the API](modding.md#publishing)); tabs in
   a label are not split, so that a mod's text cannot make columns of its own.
-- Not with `details`, `collapsible` or `switches = true` (whose lines use their tabs for a key and
+- Not with `details`, a grouped list or `switches = true` (whose lines use their tabs for a key and
   a state); at most 12 columns. A mod's rows can be switches with cells: `cells` and `state`.
 - **Classes:** `.spot-table` on the list, `.spot-table-header` and `.spot-table-head` (a header,
   `.spot-sorted` when sorted by it), `.spot-cells` on a row's cells and `.spot-cell` on each.
@@ -1041,20 +1037,66 @@ Prefix matches rank above initials, above substrings, above scattered letters;
 ties keep the original order. A `multi` list filters the same way but is not
 reordered (reordering would drop the rows you already selected).
 
-### Collapsible lists
+### `collapsible`
 
-`collapsible = true` turns a `list` into a tree of folding groups, made for help
-screens and long reference tables. Every option line is `GROUP<TAB>ROW`; lines
-without the tab belong to no group and stay at the top. Groups appear in the
-order they first occur, each as a header with a row count:
+A header that shows and hides other items. It is a container, like `row` or `tabs`: it names its
+items by id.
 
+```toml
+[[items]]
+type  = "collapsible"
+label = "Advanced"          # what the header says
+items = ["proxy", "retries"]
+open  = false               # open the first time (the default is closed)
+
+[[items]]
+type = "field"
+id   = "proxy"
+
+[[items]]
+type = "stepper"
+id   = "retries"
 ```
-▸ Hyprland  (160)
-▾ Yazi  (130)
-    j       Move down
-    k       Move up
-▸ mpv  (190)
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `label` | none | The header's text, needed without `grouped`. With it, a title over the blocks (and a tab's name) |
+| `items` | none | The ids of the items under the header: any items but another `collapsible` |
+| `open` | `false` | Whether it starts open the first time |
+| `grouped` | `false` | A header for each group of one list or tiles item, see [below](#grouped) |
+
+Enter, Space or a click on a header opens and closes it; Right opens, Left closes. Up and Down go
+through the headers and what is under the open ones. A closed item still has its value, and a
+`required` one that stops the submit opens its header.
+
+What you open and close is remembered for each config and header, in
+`$XDG_STATE_HOME/spot/open` (`~/.local/state/spot/open`); `open` only says how it starts before
+that.
+
+#### Grouped
+
+`grouped = true` takes **one** item, whose rows are `GROUP<TAB>ROW`, and gives every group a header
+with its count. Lines without a tab belong to no group and stay at the top. Groups appear in the
+order they first occur.
+
+```toml
+[[items]]
+type    = "collapsible"
+grouped = true
+items   = ["key"]
+
+[[items]]
+type  = "list"
+id    = "key"
+match = "smart"
+stdin = true
 ```
+
+```sh
+printf 'Yazi\tj  move down\nYazi\tk  move up\nmpv\tSPACE  pause\n' | spot help.toml
+```
+
+**A list** stays one list with header rows, so one search covers all groups:
 
 | Do | Effect |
 |----|--------|
@@ -1064,23 +1106,34 @@ order they first occur, each as a header with a row count:
 | Type | Searches **inside folded groups too**: every group with a match opens, showing only the matches. The group name is part of what a row matches, so `yazi seek` finds the rows of the Yazi group. Clear the search and the folds come back |
 | Enter on a row | Submits it: `{id}` and `stdout` get the row **without** its group |
 
+`default` names a group or a row of one: that group starts open, with it selected. A grouped list
+takes no `multi`, `switches`, `check`, `details`, `headers`, `from` or `parse`.
+
+**Tiles** from `run` are a block per group, each a header and a grid. The lines are as for other
+[tiles](#tiles) with the group in front: `GROUP<TAB>LABEL<TAB>KEY…`. One tile of all the blocks is
+the picked one. In an overlay dialog the blocks scroll once taller than the tiles item's `height`
+(400 without one, or with `picture`); a window scrolls as a whole. With `refresh` or F5 a group that
+is new gets its block then. The dialog starts on the picked tile; a `default` in a closed group
+opens that group.
+
+Style a grouped list's lines with `.spot-group-header` and `.spot-group-row`, headers of blocks and
+plain collapsibles with `.spot-fold-header` (see [css.md](css.md)). Example:
+[`examples/help.toml`](../examples/help.toml).
+
+#### Coming from 0.27
+
+`collapsible = true`, `collapsed` and `group_separator` on a list are gone, and a config with one of
+them does not open. Put the list in a collapsible:
+
 ```toml
 [[items]]
-type        = "list"
-id          = "key"
-collapsible = true
-collapsed   = true          # start with every group folded (the default)
-match       = "smart"
-stdin       = true
+type    = "collapsible"
+grouped = true
+open    = true              # only where you had collapsed = false
+items   = ["key"]
 ```
 
-```sh
-printf 'Yazi\tj  move down\nYazi\tk  move up\nmpv\tSPACE  pause\n' | spot help.toml
-```
-
-Style the lines with `.spot-group-header` and `.spot-group-row` (see
-[css.md](css.md)). `multi` and `collapsible` cannot be combined. Example:
-[`examples/help.toml`](../examples/help.toml).
+The separator is always a tab.
 
 ### `apps`
 
@@ -1568,7 +1621,7 @@ selection as they were. A row without a state is an ordinary choice; `{id}` is t
 `KEY` (the label when there is none).
 
 `on_change` gets the row's `{key}` and the new `{value}`. `state`, if set, prints `KEY<TAB>on|off`
-lines for the rows to follow. Not with `multi` or `collapsible`.
+lines for the rows to follow. Not with `multi` or in a grouped list.
 
 ### Validation
 

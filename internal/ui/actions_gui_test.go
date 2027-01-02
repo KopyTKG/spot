@@ -185,7 +185,7 @@ func TestActionsClumsy(t *testing.T) {
 	if menuOpen(m.d) {
 		t.Error("a menu for nothing")
 	}
-	m, log = actionDialog(t, "[[items]]\ntype='list'\nid='g'\nstdin=true\ncollapsible=true\nactions='do'\n", "G\tone", "G\ttwo")
+	m, log = actionDialog(t, "[[items]]\ntype='collapsible'\ngrouped=true\nitems=['g']\n[[items]]\ntype='list'\nid='g'\nstdin=true\nactions='do'\n", "G\tone", "G\ttwo")
 	m.key(gdk.KEY_d, gdk.ControlMask) // on the header
 	settle(200 * time.Millisecond)
 	if logged(log) != "" {

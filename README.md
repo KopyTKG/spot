@@ -25,7 +25,7 @@ ambient widgets; [eww](https://github.com/elkowar/eww) and Waybar do that.
 ## What it does
 
 - **Dialogs.** `field`, `password`, `text`, `select`, searchable `list` (smart abbreviation
-  matching, multi-select, collapsible groups), icon `tiles`, `toggle`, `scale`; live `switch`, `segmented` and `button` controls and switch rows
+  matching, multi-select), `collapsible` sections and groups, icon `tiles`, `toggle`, `scale`; live `switch`, `segmented` and `button` controls and switch rows
   that apply at once; validation with
   `pattern` / `required`; submit to stdout, JSON, or a command.
 - **Quick settings.** [Tiles that switch](docs/toml.md#tiles-that-switch) light up when on, with meters
@@ -206,7 +206,7 @@ The code lives under [`internal/`](internal/), with `main.go` only reading flags
 | Package | What is in it |
 |---|---|
 | `config` | the TOML formats (dialog and daemon), validation, `SPOT_*` overrides |
-| `match` | smart matching and collapsible groups |
+| `match` | smart matching and grouped lists |
 | `launcher` | the `.desktop` index, launching, frecency, `[[sources]]` |
 | `protocol`, `client` | the socket messages and the command line's side of them |
 | `scheduler` | which dialog is showing, covered or waiting |

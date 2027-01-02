@@ -188,6 +188,7 @@ Not tied to a release above:
 | 0.26.2 | Apply and Discard for widget placement in spot manage ([#106](https://github.com/KopyTKG/spot/issues/106)) |
 | 0.27.0 | An app browser: applications by category, opened from a corner, with pin, hide and move ([#107](https://github.com/KopyTKG/spot/issues/107)) |
 | 0.27.1 | Fixed: scrolling back up to the titles of tile sections in a window ([#109](https://github.com/KopyTKG/spot/issues/109)) |
+| 0.28.0 | Collapsible as a container: any items under a header, grouped lists and tiles, remembered ([#108](https://github.com/KopyTKG/spot/issues/108)). Breaking: `collapsible = true` on a list is gone |
 
 ## Not planned
 

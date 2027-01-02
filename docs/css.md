@@ -83,7 +83,7 @@ The widget inside an `.spot-item`, by `type`:
 | `password` | `.spot-password` |
 | `text` | `.spot-text-scroll` > `.spot-text` (+ `.spot-text-placeholder`) |
 | `select` | `.spot-select` |
-| `list`, `apps` | `.spot-search` + `.spot-list-scroll` > `.spot-list` > rows (`.spot-list-row` labels; a collapsible list adds `.spot-group-header` / `.spot-group-row` to them) |
+| `list`, `apps` | `.spot-search` + `.spot-list-scroll` > `.spot-list` > rows (`.spot-list-row` labels; a grouped list adds `.spot-group-header` / `.spot-group-row` to them) |
 | `tiles` | `.spot-tiles` > `.spot-tile` > `.spot-tile-body` > `.spot-tile-icon` + `.spot-tile-label` |
 | `toggle` | `.spot-toggle` |
 | `scale` | `.spot-scale` |
@@ -114,8 +114,11 @@ The widget inside an `.spot-item`, by `type`:
 | `.spot-list-row` | A row's label inside the list (also the lines of an `apps` list) |
 | `.spot-app` | One row of an `apps` list (with icons on): also carries `.spot-list-row`. Contains `.spot-app-icon` (the image; its size is `icon_size`) and `.spot-app-text` > `.spot-app-name` + `.spot-app-comment`; the comment label is hidden when the app has none or `show_comment = false` |
 | `.spot-browser`, `.spot-browser-main`, `.spot-browser-fly`, `.spot-browser-category` | The [app browser](launcher.md#app-browser): the whole of it, the card of categories and that of applications (both `.spot-root` too), and one category's row |
-| `.spot-group-header` | A group header of a collapsible list (the `▸` / `▾` line with the count); also carries `.spot-list-row` |
-| `.spot-group-row` | A row inside a group of a collapsible list |
+| `.spot-group-header` | A group header of a grouped list (the `▸` / `▾` line with the count); also carries `.spot-list-row` |
+| `.spot-group-row` | A row inside a group of a grouped list |
+| `.spot-collapsible` | A [`collapsible`](toml.md#collapsible) container |
+| `.spot-fold-header` | Its header button, and that of each block of grouped tiles; `.spot-open` while open |
+| `.spot-fold-body`, `.spot-fold-scroll` | What a header opens; the scroller of grouped tiles in an overlay |
 | `.spot-tiles` | `tiles` grid (`GtkFlowBox`) |
 | `.spot-tile` | One tile (the flow-box child; carries `:selected`) |
 | `.spot-picked` | Each tiles section's selected tile, kept even while the cursor is in another section, so every section shows its pending choice. Default: a light fill; the cursor outline is separate |

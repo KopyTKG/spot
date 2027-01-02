@@ -50,7 +50,7 @@ func (b *builder) tabs(item config.Item) *gtk.Box {
 		if title == "" {
 			title = it.ID
 		}
-		if it.Container() {
+		if it.Container() && (it.Type != "collapsible" || it.Grouped) {
 			it.Label = ""
 		}
 		p := &tabPage{}
@@ -198,6 +198,11 @@ func (b *builder) tabsFor(focus gtk.Widgetter) *tabGroup {
 
 // hidden reports whether stop i is on a page that is not shown.
 func (b *builder) hidden(i int) bool {
+	for _, f := range b.folds {
+		if !f.open && i >= f.stops[0] && i < f.stops[1] {
+			return true
+		}
+	}
 	for _, g := range b.tabGroups {
 		for _, p := range g.pages {
 			if !p.shown && i >= p.stops[0] && i < p.stops[1] {
@@ -222,6 +227,11 @@ func (b *builder) refreshes(i int) bool {
 
 // reveal brings forward the pages w is on, so the keyboard can go to it.
 func (b *builder) reveal(w gtk.Widgetter) {
+	for _, f := range b.folds {
+		if !f.open && gtk.BaseWidget(w).IsAncestor(f.body) {
+			f.set(true)
+		}
+	}
 	for _, g := range b.tabGroups {
 		for i, p := range g.pages {
 			if !p.shown && gtk.BaseWidget(w).IsAncestor(p.box) {

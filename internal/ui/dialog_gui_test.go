@@ -166,9 +166,12 @@ func listLines(t *testing.T, d *dialog) (lines []string, sel *gtk.SingleSelectio
 
 const collapsibleCfg = `
 [[items]]
+type    = "collapsible"
+grouped = true
+items   = ["row"]
+[[items]]
 type        = "list"
 id          = "row"
-collapsible = true
 match       = "smart"
 options     = ["Yazi\tseek forward", "Yazi\tquit", "mpv\tseek 5 seconds", "mpv\tpause"]
 [submit]
@@ -246,17 +249,21 @@ func TestCollapsibleHeaderEnterWhileSearchingDoesNotSubmit(t *testing.T) {
 }
 
 func TestCollapsibleExpandedStart(t *testing.T) {
-	cfg := "[[items]]\ntype = \"list\"\nid = \"row\"\ncollapsible = true\ncollapsed = false\noptions = [\"A\\tone\", \"A\\ttwo\"]\n"
+	cfg := "[[items]]\ntype = \"collapsible\"\ngrouped = true\nopen = true\nitems = [\"row\"]\n[[items]]\ntype = \"list\"\nid = \"row\"\noptions = [\"A\\tone\", \"A\\ttwo\"]\n"
 	d, _ := guiDialog(t, cfg, nil, nil)
 	if lines, _, _ := listLines(t, d); len(lines) != 3 || lines[0] != "▾ A  (2)" {
-		t.Fatalf("collapsed = false: %q", lines)
+		t.Fatalf("open = true: %q", lines)
 	}
 }
 
 func TestCollapsibleConfigErrors(t *testing.T) {
 	for name, src := range map[string]string{
-		"multi":      "[[items]]\ntype=\"list\"\nid=\"x\"\ncollapsible=true\nmulti=true\noptions=[\"a\"]\n",
-		"not a list": "[[items]]\ntype=\"field\"\nid=\"x\"\ncollapsible=true\n",
+		"removed key": "[[items]]\ntype='list'\nid='x'\ncollapsible=true\noptions=['a']\n",
+		"multi":       "[[items]]\ntype='collapsible'\ngrouped=true\nitems=['x']\n[[items]]\ntype='list'\nid='x'\nmulti=true\noptions=['a']\n",
+		"not a list":  "[[items]]\ntype='collapsible'\ngrouped=true\nitems=['x']\n[[items]]\ntype='field'\nid='x'\n",
+		"no label":    "[[items]]\ntype='collapsible'\nitems=['x']\n[[items]]\ntype='field'\nid='x'\n",
+		"nested":      "[[items]]\ntype='collapsible'\nid='a'\nlabel='A'\nitems=['b']\n[[items]]\ntype='collapsible'\nid='b'\nlabel='B'\nitems=['x']\n[[items]]\ntype='field'\nid='x'\n",
+		"open alone":  "[[items]]\ntype='field'\nid='x'\nopen=true\n",
 	} {
 		if _, err := config.ParseConfig([]byte(src), func(string) (string, bool) { return "", false }); err == nil {
 			t.Errorf("%s: should be rejected", name)
