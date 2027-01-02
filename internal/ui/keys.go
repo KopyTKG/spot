@@ -135,7 +135,13 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 				return true
 			}
 			if dy != 0 { // past the first or last row: on to what is above or below
-				b.walk(b.nav.active.stop, dy, b.nav.cur%b.nav.active.cols)
+				if !b.walk(b.nav.active.stop, dy, b.nav.cur%b.nav.active.cols) && dy < 0 {
+					b.toTop() // nothing above takes the keyboard, but there may be to read
+				}
+				return true
+			}
+			if (keyval == gdk.KEY_Home || keyval == gdk.KEY_KP_Home) &&
+				state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 && b.firstTile() {
 				return true
 			}
 		}

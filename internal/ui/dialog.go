@@ -177,7 +177,7 @@ func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSp
 		multiValues: map[string]func() []string{},
 		nav:         &tileNav{},
 	}
-	b.nav.hidden = b.hidden
+	b.nav.hidden, b.nav.came = b.hidden, b.tileSeen
 	runner := &actionRunner{d: d, cfg: cfg, env: env, dir: dir,
 		say: func(why string) {
 			if why == "" {
