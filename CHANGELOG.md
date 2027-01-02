@@ -3,6 +3,13 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.27.1 — 2027-01-02
+
+- **Fixed:** in a window lower than its grids of tiles, the keyboard could not get back to the titles above the first
+  row ([#109](https://github.com/KopyTKG/spot/issues/109)). A section's title now comes into view with its first row,
+  Up from the very top row shows the top of the dialog, also with a field or list above the tiles, and Home goes to the
+  first tile.
+
 ## 0.27.0 — 2027-01-02
 
 An app browser beside the launcher, for looking around what is installed.

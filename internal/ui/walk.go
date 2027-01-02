@@ -174,8 +174,18 @@ func (b *builder) enter(s stop, by, col int) bool {
 		}
 		b.nav.active, b.nav.cur = g, n
 		b.nav.show(g)
+		b.tileSeen(g, n)
 		return true
 	}
+	if !focusItem(s) {
+		return false
+	}
+	b.rowSeen(s.row)
+	return true
+}
+
+// focusItem puts the keyboard on an item that is not tiles.
+func focusItem(s stop) bool {
 	// A segmented control is entered on what is chosen, not on its first segment.
 	if s.kind == "segmented" {
 		if box, ok := s.row.LastChild().(*gtk.Box); ok {

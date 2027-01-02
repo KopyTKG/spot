@@ -124,7 +124,7 @@ newline; Ctrl+Enter submits. F5 or Ctrl+R reads every state and every
 click outside the dialog cancels it.
 
 **Moving around.** Up and Down go from item to item; Left and Right work within one: a slider, the
-segments of a `segmented`, a row of tiles. Enter or Space flips or presses what the keyboard is on (in a list with switch rows, Space does so
+segments of a `segmented`, a row of tiles. Home on a tile goes to the first one, with the top of the dialog in view where both fit. Enter or Space flips or presses what the keyboard is on (in a list with switch rows, Space does so
 while the search is empty).
 In a `list` and a `text` item they move through the rows and lines, and go on to the next item past the
 first or last one. With several lists, the keys are for the one the keyboard is in. The focused control

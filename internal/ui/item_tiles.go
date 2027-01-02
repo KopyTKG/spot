@@ -276,6 +276,8 @@ type tileNav struct {
 	cur    int                 // cursor tile within active
 	beside bool                // items stand side by side: leaving a section goes by place (toward)
 	hidden func(stop int) bool // the item is on a tab not shown; nil is never
+	// came is told that the keyboard moved the cursor to tile i of g.
+	came func(g *tileGroup, i int)
 }
 
 // flip switches the tile under the cursor, if it is one that does.
@@ -364,5 +366,8 @@ func (n *tileNav) move(dx, dy int) bool {
 	target.children[next].GrabFocus()
 	n.active, n.cur = target, next
 	n.show(target)
+	if n.came != nil {
+		n.came(target, next)
+	}
 	return true
 }
