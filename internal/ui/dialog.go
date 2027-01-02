@@ -113,7 +113,7 @@ func (d *dialog) focusFirst() {
 const nothingApplies = "Nothing here applies to this machine."
 
 func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSpec, mods config.ModSource) *dialog {
-	if it := cfg.Browsing(); it != nil && !cfg.Window {
+	if it := cfg.Browsing(); it != nil {
 		return newBrowser(cfg, *it, env, dir, back)
 	}
 	d := &dialog{}

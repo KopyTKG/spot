@@ -19,14 +19,17 @@ type browserMenu struct {
 	at   int
 }
 
-func (m *browserMenu) open(l *browserList, i int, x float64) {
+func (m *browserMenu) open(l *appList, i int, x float64) {
 	m.close()
 	res := m.b.res
-	if !res.Hideable() {
+	if !res.Hideable() || i < 0 || i >= len(l.apps) {
 		return
 	}
-	e, row := l.apps[i], l.rows[i]
-	r, ok := row.ComputeBounds(m.b.root)
+	e, row := l.apps[i], l.rowBox(i)
+	if row == nil {
+		return
+	}
+	r, ok := gtk.BaseWidget(row).ComputeBounds(m.b.root)
 	if !ok {
 		return
 	}

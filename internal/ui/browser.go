@@ -43,13 +43,15 @@ func aiming(px, py, x, y, edge, top, bottom float64) bool {
 	return at >= top && at <= bottom
 }
 
-// browserList is one list of rows: the categories, the applications of one, or
-// what a search found.
-type browserList struct {
+// appList is a list of applications: those of one category, or what a search
+// found. Only the rows in view are made, whatever the library holds.
+type appList struct {
 	scroll *gtk.ScrolledWindow
-	list   *gtk.ListBox
-	apps   []*launcher.AppEntry // nil for the categories
-	rows   []*gtk.ListBoxRow
+	view   *gtk.ListView
+	model  *gtk.StringList
+	sel    *gtk.SingleSelection
+	apps   []*launcher.AppEntry
+	rows   map[uintptr]*gtk.ListItem // by the row's box
 }
 
 type browser struct {
@@ -63,10 +65,14 @@ type browser struct {
 
 	root, main, fly *gtk.Box
 	search          *gtk.Entry
-	cats            *browserList
+	cats            *gtk.ListBox
+	catRows         []*gtk.ListBoxRow
+	catScroll       *gtk.ScrolledWindow
 	stack           *gtk.Stack
-	pages           []*browserList // by category, built when first shown
-	found           *browserList   // of the search
+	pages           map[string]*appList // by category, made when first shown
+	found           *appList            // of the search
+	none            *gtk.Label          // in its place when it finds nothing
+	empty           *gtk.Label          // there is no application at all
 	note            *gtk.Label
 
 	groups []launcher.Group
@@ -84,7 +90,8 @@ type browser struct {
 func newBrowser(cfg *config.Config, item config.Item, env []string, dir string, back *config.BackSpec) *dialog {
 	d := &dialog{}
 	b := &browser{d: d, cfg: cfg, env: env, dir: dir, cat: -1, app: -1, pointed: -1,
-		res: launcher.NewResults(cfg.Apps, nil, launcher.EnvGetter(env), launcher.HomeOf(launcher.EnvGetter(env))),
+		pages: map[string]*appList{},
+		res:   launcher.NewResults(cfg.Apps, nil, launcher.EnvGetter(env), launcher.HomeOf(launcher.EnvGetter(env))),
 	}
 	d.browser = b
 	b.iconPx = cfg.Apps.IconPx()
@@ -122,22 +129,53 @@ func newBrowser(cfg *config.Config, item config.Item, env []string, dir string, 
 	}
 
 	editingLine(b.main, cfg)
-	if cfg.Title != "" {
-		t := gtk.NewLabel(cfg.Title)
-		t.AddCSSClass("spot-title")
-		b.main.Append(t)
+	var goBack func()
+	title := gtk.NewLabel(cfg.Title)
+	title.AddCSSClass("spot-title")
+	if back != nil {
+		header := gtk.NewCenterBox()
+		header.AddCSSClass("spot-header")
+		btn := gtk.NewButtonWithLabel(back.Label)
+		btn.AddCSSClass("spot-back")
+		btn.SetFocusable(false)
+		btn.SetFocusOnClick(false)
+		d.hook(btn, btn.ConnectClicked(func() { goBack() }))
+		header.SetStartWidget(btn)
+		if cfg.Title != "" {
+			header.SetCenterWidget(title)
+		}
+		b.main.Append(header)
+	} else if cfg.Title != "" {
+		b.main.Append(title)
 	}
 	b.search = gtk.NewEntry()
 	b.search.AddCSSClass("spot-input")
 	b.search.SetPlaceholderText(item.Placeholder)
 	b.main.Append(b.search)
-	b.cats = b.newList()
-	b.main.Append(b.cats.scroll)
+	b.cats = gtk.NewListBox()
+	b.cats.AddCSSClass("spot-list")
+	b.cats.SetFocusable(false)
+	b.cats.SetFocusOnClick(false)
+	b.catScroll = gtk.NewScrolledWindow()
+	b.catScroll.AddCSSClass("spot-list-scroll")
+	b.catScroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
+	b.catScroll.SetVExpand(true)
+	b.catScroll.SetChild(b.cats)
+	d.hook(b.cats, b.cats.ConnectRowActivated(func(row *gtk.ListBoxRow) {
+		b.stopWaiting()
+		b.menu.close()
+		b.show(row.Index())
+	}))
+	b.empty = note("No application to show. The app center brings hidden ones back.")
+	b.empty.SetMaxWidthChars(20)
+	b.main.Append(b.empty)
+	b.main.Append(b.catScroll)
 	b.hoverCategories()
 	b.note = gtk.NewLabel("")
 	b.note.AddCSSClass("spot-error")
 	b.note.SetXAlign(0)
 	wrapAnywhere(b.note)
+	b.note.SetMaxWidthChars(20) // it wraps in the card, which stays its width
 	b.note.SetVisible(false)
 	b.main.Append(b.note)
 	if cfg.Footer != "" {
@@ -150,6 +188,8 @@ func newBrowser(cfg *config.Config, item config.Item, env []string, dir string, 
 	b.stack = gtk.NewStack()
 	b.stack.SetVExpand(true)
 	b.stack.SetTransitionDuration(140)
+	b.none = note("No application matches.")
+	b.stack.AddChild(b.none)
 	b.fly.Append(b.stack)
 
 	d.root = b.root
@@ -168,6 +208,20 @@ func newBrowser(cfg *config.Config, item config.Item, env []string, dir string, 
 	b.root.AddController(motion)
 
 	b.menu.b = b
+	// A click beside the menu closes it, and does nothing more.
+	click := gtk.NewGestureClick()
+	click.SetButton(0)
+	click.SetPropagationPhase(gtk.PhaseCapture)
+	d.hook(click, click.ConnectPressed(func(_ int, x, y float64) {
+		if b.menu.pop == nil || b.within(b.menu.pop, x, y) {
+			return
+		}
+		b.menu.close()
+		if click.CurrentButton() != gdk.BUTTON_SECONDARY {
+			click.SetState(gtk.EventSequenceClaimed)
+		}
+	}))
+	b.root.AddController(click)
 	end := func(r result) {
 		if d.done {
 			return
@@ -178,7 +232,6 @@ func newBrowser(cfg *config.Config, item config.Item, env []string, dir string, 
 		d.finish(r)
 	}
 	d.cancel = func() { end(result{}) }
-	var goBack func()
 	if back != nil {
 		goBack = func() {
 			if back.Cmd != "" {
@@ -205,56 +258,140 @@ func newBrowser(cfg *config.Config, item config.Item, env []string, dir string, 
 
 // newList makes a list the keyboard never goes to: it stays in the search box.
 // Its rows are styled as those of any list.
-func (b *browser) newList() *browserList {
-	l := &browserList{list: gtk.NewListBox(), scroll: gtk.NewScrolledWindow()}
-	l.list.AddCSSClass("spot-list")
-	l.list.SetSelectionMode(gtk.SelectionSingle)
-	l.list.SetFocusable(false)
-	l.list.SetFocusOnClick(false)
+func (b *browser) newList() *appList {
+	l := &appList{model: gtk.NewStringList(nil), scroll: gtk.NewScrolledWindow(), rows: map[uintptr]*gtk.ListItem{}}
+	l.sel = gtk.NewSingleSelection(l.model)
+	l.sel.SetAutoselect(false)
+	l.sel.SetCanUnselect(true)
+	factory := gtk.NewSignalListItemFactory()
+	b.d.hook(factory, factory.ConnectSetup(func(obj *coreglib.Object) {
+		li, ok := obj.Cast().(*gtk.ListItem)
+		if !ok {
+			return
+		}
+		box := browserRow("spot-app")
+		if b.cfg.Apps.IconsShown() {
+			img := gtk.NewImage()
+			img.AddCSSClass("spot-app-icon")
+			box.Append(img)
+		}
+		text := gtk.NewBox(gtk.OrientationVertical, 0)
+		text.SetVAlign(gtk.AlignCenter)
+		text.SetHExpand(true)
+		text.Append(browserLabel("", "spot-app-name"))
+		text.Append(browserLabel("", "spot-app-comment"))
+		box.Append(text)
+		box.Append(browserLabel("pinned", "spot-note"))
+		li.SetChild(box)
+		l.rows[coreglib.BaseObject(box).Native()] = li
+	}))
+	b.d.hook(factory, factory.ConnectBind(func(obj *coreglib.Object) {
+		li, ok := obj.Cast().(*gtk.ListItem)
+		if !ok || int(li.Position()) >= len(l.apps) {
+			return
+		}
+		box, ok := li.Child().(*gtk.Box)
+		if !ok {
+			return
+		}
+		e, child := l.apps[li.Position()], box.FirstChild()
+		if img, ok := child.(*gtk.Image); ok {
+			setAppIcon(img, e.Icon, b.iconPx)
+			child = img.NextSibling()
+		}
+		text := child.(*gtk.Box)
+		text.FirstChild().(*gtk.Label).SetText(e.Name)
+		comment := text.LastChild().(*gtk.Label)
+		comment.SetText(e.Comment)
+		comment.SetVisible(b.cfg.Apps.CommentShown() && e.Comment != "")
+		gtk.BaseWidget(box.LastChild()).SetVisible(b.res.Pinned(e.ID))
+	}))
+	b.d.hook(factory, factory.ConnectTeardown(func(obj *coreglib.Object) {
+		if li, ok := obj.Cast().(*gtk.ListItem); ok && li.Child() != nil {
+			delete(l.rows, coreglib.BaseObject(li.Child()).Native())
+		}
+	}))
+	l.view = gtk.NewListView(l.sel, &factory.ListItemFactory)
+	l.view.AddCSSClass("spot-list")
+	l.view.SetFocusable(false)
+	l.view.SetSingleClickActivate(true) // the pointer marks what Enter then takes
 	l.scroll.AddCSSClass("spot-list-scroll")
 	l.scroll.SetPolicy(gtk.PolicyNever, gtk.PolicyAutomatic)
 	l.scroll.SetVExpand(true)
-	l.scroll.SetChild(l.list)
-	b.d.hook(l.list, l.list.ConnectRowActivated(func(row *gtk.ListBoxRow) {
-		b.stopWaiting()
-		b.menu.close()
-		if l.apps == nil {
-			b.show(row.Index())
-			return
+	l.scroll.SetChild(l.view)
+	b.d.hook(l.view, l.view.ConnectActivate(func(pos uint) {
+		if int(pos) < len(l.apps) {
+			b.stopWaiting()
+			b.menu.close()
+			b.launch(l.apps[pos])
 		}
-		b.launch(l.apps[row.Index()])
 	}))
+	b.d.hook(l.sel, l.sel.NotifyProperty("selected", func() {
+		if at := l.sel.Selected(); b.list() == l && int(at) < len(l.apps) {
+			b.app = int(at)
+		}
+	}))
+	right := gtk.NewGestureClick()
+	right.SetButton(gdk.BUTTON_SECONDARY)
+	b.d.hook(right, right.ConnectPressed(func(_ int, x, y float64) {
+		// Up from what is under the pointer to the row's box.
+		for w := l.view.Pick(x, y, gtk.PickDefault); w != nil; w = gtk.BaseWidget(w).Parent() {
+			if li := l.rows[coreglib.BaseObject(w).Native()]; li != nil {
+				at := int(li.Position())
+				b.on(at)
+				in := -1.0
+				if r, ok := gtk.BaseWidget(li.Child()).ComputeBounds(l.view); ok {
+					in = x - float64(r.X())
+				}
+				b.menu.open(l, at, in)
+				return
+			}
+		}
+	}))
+	l.view.AddController(right)
 	return l
 }
 
-func (l *browserList) append(child gtk.Widgetter) {
-	row := gtk.NewListBoxRow()
-	row.SetFocusable(false)
-	row.SetFocusOnClick(false)
-	row.SetChild(child)
-	l.list.Append(row)
-	l.rows = append(l.rows, row)
-}
-
-// rowAt is the index of the row at y of the list, -1 for none.
-func (l *browserList) rowAt(y float64) int {
-	if row := l.list.RowAtY(int(y)); row != nil {
-		return row.Index()
+// set gives the list other applications.
+func (l *appList) set(apps []*launcher.AppEntry) {
+	l.apps = apps
+	ids := make([]string, len(apps))
+	for i, e := range apps {
+		ids[i] = e.ID
 	}
-	return -1
+	l.model.Splice(0, l.model.NItems(), ids)
 }
 
 // choose marks row i, -1 none, and brings it into view.
-func (l *browserList) choose(i int) {
-	if i < 0 || i >= len(l.rows) {
-		l.list.UnselectAll()
+func (l *appList) choose(i int) {
+	if i < 0 || i >= len(l.apps) {
+		l.sel.UnselectAll()
 		return
 	}
-	row := l.rows[i]
-	l.list.SelectRow(row)
-	if r, ok := row.ComputeBounds(l.list); ok {
-		adj := l.scroll.VAdjustment()
-		adj.ClampPage(float64(r.Y()), float64(r.Y()+r.Height()))
+	l.sel.SetSelected(uint(i))
+	l.view.ScrollTo(uint(i), gtk.ListScrollNone, nil)
+}
+
+// rowBox is the widget of row i, nil while it is not made.
+func (l *appList) rowBox(i int) gtk.Widgetter {
+	for _, li := range l.rows {
+		if li.Child() != nil && int(li.Position()) == i {
+			return li.Child()
+		}
+	}
+	return nil
+}
+
+// chooseCategory marks the category i, -1 none, and brings it into view.
+func (b *browser) chooseCategory(i int) {
+	if i < 0 || i >= len(b.catRows) {
+		b.cats.UnselectAll()
+		return
+	}
+	row := b.catRows[i]
+	b.cats.SelectRow(row)
+	if r, ok := row.ComputeBounds(b.cats); ok {
+		b.catScroll.VAdjustment().ClampPage(float64(r.Y()), float64(r.Y()+r.Height()))
 	}
 }
 
@@ -275,93 +412,46 @@ func browserLabel(text, class string) *gtk.Label {
 	return l
 }
 
-// appList is a list of applications.
-func (b *browser) appList(apps []*launcher.AppEntry) *browserList {
-	l := b.newList()
-	l.apps = apps
-	if l.apps == nil {
-		l.apps = []*launcher.AppEntry{}
-	}
-	for _, e := range apps {
-		box := browserRow("spot-app")
-		if b.cfg.Apps.IconsShown() {
-			img := gtk.NewImage()
-			img.AddCSSClass("spot-app-icon")
-			setAppIcon(img, e.Icon, b.iconPx)
-			box.Append(img)
-		}
-		text := gtk.NewBox(gtk.OrientationVertical, 0)
-		text.SetVAlign(gtk.AlignCenter)
-		text.SetHExpand(true)
-		text.Append(browserLabel(e.Name, "spot-app-name"))
-		if b.cfg.Apps.CommentShown() && e.Comment != "" {
-			text.Append(browserLabel(e.Comment, "spot-app-comment"))
-		}
-		box.Append(text)
-		if b.res.Pinned(e.ID) {
-			box.Append(browserLabel("pinned", "spot-note"))
-		}
-		l.append(box)
-	}
-	// The pointer marks what Enter would then take.
-	motion := gtk.NewEventControllerMotion()
-	b.d.hook(motion, motion.ConnectMotion(func(_, y float64) {
-		if i := l.rowAt(y); i >= 0 && b.menu.pop == nil {
-			b.app = i
-			l.list.SelectRow(l.rows[i])
-		}
-	}))
-	l.list.AddController(motion)
-	right := gtk.NewGestureClick()
-	right.SetButton(gdk.BUTTON_SECONDARY)
-	b.d.hook(right, right.ConnectPressed(func(_ int, x, y float64) {
-		if i := l.rowAt(y); i >= 0 {
-			b.app = i
-			l.list.SelectRow(l.rows[i])
-			b.menu.open(l, i, x)
-		}
-	}))
-	l.list.AddController(right)
-	return l
-}
-
 // reload reads the categories anew, after a start or a change to them, and
-// keeps the one shown.
+// keeps the one shown. Where that one is gone, the one now in its place is.
 func (b *browser) reload() {
-	shown := ""
+	shown, was := "", b.cat
 	if b.cat >= 0 && b.cat < len(b.groups) {
 		shown = b.groups[b.cat].Name
 	}
 	b.groups = b.res.Groups()
-	for _, row := range b.cats.rows {
-		b.cats.list.Remove(row)
+	for _, row := range b.catRows {
+		b.cats.Remove(row)
 	}
-	b.cats.rows, b.cat = nil, -1
+	b.catRows, b.cat = nil, -1
 	for i, g := range b.groups {
 		box := browserRow("spot-browser-category")
 		name := browserLabel(g.Name, "spot-app-name")
 		name.SetHExpand(true)
 		box.Append(name)
 		box.Append(browserLabel("›", "spot-note"))
-		b.cats.append(box)
+		row := gtk.NewListBoxRow()
+		row.SetFocusable(false)
+		row.SetFocusOnClick(false)
+		row.SetChild(box)
+		b.cats.Append(row)
+		b.catRows = append(b.catRows, row)
 		if g.Name == shown {
 			b.cat = i
 		}
-	}
-	for _, p := range b.pages {
-		if p != nil {
-			b.stack.Remove(p.scroll)
+		if l := b.pages[g.Name]; l != nil {
+			l.set(g.Apps)
 		}
 	}
-	b.pages = make([]*browserList, len(b.groups))
+	b.empty.SetVisible(len(b.groups) == 0)
 	app := b.app
-	switch {
-	case b.search.Text() != "":
+	if b.cat < 0 && shown != "" && len(b.groups) > 0 {
+		b.cat, app = min(was, len(b.groups)-1), -1
+	}
+	if b.search.Text() != "" {
 		b.searched()
-	case b.cat >= 0:
-		b.cats.choose(b.cat)
-		b.reveal(gtk.StackTransitionTypeNone)
-	default:
+	} else {
+		b.chooseCategory(b.cat)
 		b.reveal(gtk.StackTransitionTypeNone)
 	}
 	if n := len(b.current()); app >= 0 && n > 0 {
@@ -373,16 +463,18 @@ func (b *browser) reload() {
 
 // reveal brings the fly card to what is to be shown in it.
 func (b *browser) reveal(how gtk.StackTransitionType) {
-	var l *browserList
+	var l *appList
 	switch {
 	case b.search.Text() != "":
 		l = b.found
-	case b.cat >= 0:
-		if b.pages[b.cat] == nil {
-			b.pages[b.cat] = b.appList(b.groups[b.cat].Apps)
-			b.stack.AddChild(b.pages[b.cat].scroll)
+	case b.cat >= 0 && b.cat < len(b.groups):
+		g := b.groups[b.cat]
+		if l = b.pages[g.Name]; l == nil {
+			l = b.newList()
+			l.set(g.Apps)
+			b.pages[g.Name] = l
+			b.stack.AddChild(l.scroll)
 		}
-		l = b.pages[b.cat]
 	}
 	if l == nil { // kept in its place, so that nothing moves when it comes
 		b.fly.SetOpacity(0)
@@ -394,9 +486,13 @@ func (b *browser) reveal(how gtk.StackTransitionType) {
 	}
 	b.fly.SetOpacity(1)
 	b.fly.SetCanTarget(true)
-	l.list.UnselectAll()
+	l.sel.UnselectAll()
 	l.scroll.VAdjustment().SetValue(0)
 	b.stack.SetTransitionType(how)
+	if l == b.found && len(l.apps) == 0 {
+		b.stack.SetVisibleChild(b.none)
+		return
+	}
 	b.stack.SetVisibleChild(l.scroll)
 }
 
@@ -417,7 +513,7 @@ func (b *browser) show(i int) {
 		how = gtk.StackTransitionTypeSlideDown
 	}
 	b.cat = i
-	b.cats.choose(i)
+	b.chooseCategory(i)
 	b.reveal(how)
 }
 
@@ -429,12 +525,12 @@ func (b *browser) current() []*launcher.AppEntry {
 	return nil
 }
 
-func (b *browser) list() *browserList {
+func (b *browser) list() *appList {
 	switch {
 	case b.search.Text() != "":
 		return b.found
-	case b.cat >= 0:
-		return b.pages[b.cat]
+	case b.cat >= 0 && b.cat < len(b.groups):
+		return b.pages[b.groups[b.cat].Name]
 	}
 	return nil
 }
@@ -452,24 +548,19 @@ func (b *browser) searched() {
 	b.stopWaiting()
 	b.menu.close()
 	query := b.search.Text()
-	if b.found != nil {
-		b.stack.Remove(b.found.scroll)
-		b.found = nil
-	}
+	b.app = -1
 	if query == "" {
-		b.app = -1
-		b.cats.choose(b.cat)
+		b.chooseCategory(b.cat)
 		b.reveal(gtk.StackTransitionTypeNone)
 		return
 	}
-	b.found = b.appList(b.res.Search(query))
-	if len(b.found.apps) == 0 {
-		b.found.list.SetPlaceholder(note("No application matches."))
+	if b.found == nil {
+		b.found = b.newList()
+		b.stack.AddChild(b.found.scroll)
 	}
-	b.stack.AddChild(b.found.scroll)
-	b.cats.choose(-1)
+	b.found.set(b.res.Search(query))
+	b.chooseCategory(-1)
 	b.reveal(gtk.StackTransitionTypeNone)
-	b.app = -1
 	if len(b.found.apps) > 0 {
 		b.on(0)
 	}
@@ -496,12 +587,16 @@ func (b *browser) say(err error) {
 // one to its applications the pointer crosses others, which are waited with.
 func (b *browser) hoverCategories() {
 	motion := gtk.NewEventControllerMotion()
-	b.d.hook(motion, motion.ConnectMotion(func(_, y float64) { b.point(b.cats.rowAt(y)) }))
+	b.d.hook(motion, motion.ConnectMotion(func(_, y float64) {
+		if row := b.cats.RowAtY(int(y)); row != nil {
+			b.point(row.Index())
+		}
+	}))
 	b.d.hook(motion, motion.ConnectLeave(func() {
 		b.pointed = -1
 		b.stopWaiting()
 	}))
-	b.cats.list.AddController(motion)
+	b.cats.AddController(motion)
 }
 
 func (b *browser) point(i int) {
@@ -583,23 +678,22 @@ func (b *browser) stopWaiting() {
 	}
 }
 
+// within reports whether the point of root is on w.
+func (b *browser) within(w gtk.Widgetter, x, y float64) bool {
+	r, ok := gtk.BaseWidget(w).ComputeBounds(b.root)
+	return ok && x >= float64(r.X()) && x < float64(r.X()+r.Width()) &&
+		y >= float64(r.Y()) && y < float64(r.Y()+r.Height())
+}
+
 // over reports whether the point is on the dialog: a click elsewhere closes it.
 func (b *browser) over(x, y float64) bool {
-	in := func(w gtk.Widgetter) bool {
-		r, ok := gtk.BaseWidget(w).ComputeBounds(b.root)
-		return ok && x >= float64(r.X()) && x < float64(r.X()+r.Width()) &&
-			y >= float64(r.Y()) && y < float64(r.Y()+r.Height())
-	}
-	if b.menu.pop != nil && in(b.menu.pop) {
-		return true
-	}
-	if in(b.main) {
+	if b.menu.pop != nil && b.within(b.menu.pop, x, y) || b.within(b.main, x, y) {
 		return true
 	}
 	if b.fly.Opacity() == 0 {
 		return false
 	}
-	if in(b.fly) {
+	if b.within(b.fly, x, y) {
 		return true
 	}
 	// The gap between them, on the way across.
@@ -621,7 +715,12 @@ const browserPage = 8 // rows Page Up and Down go by
 func (b *browser) key(keyval uint, state gdk.ModifierType, goBack func(), end func(result)) bool {
 	b.stopWaiting()
 	if b.menu.pop != nil {
-		return b.menu.key(keyval)
+		// Typing goes on to the search box.
+		if c := gdk.KeyvalToUnicode(keyval); c <= ' ' || c == 0x7f || state&(gdk.ControlMask|gdk.AltMask) != 0 {
+			return b.menu.key(keyval)
+		}
+		b.menu.close()
+		return false
 	}
 	searching := b.search.Text() != ""
 	plain := state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0

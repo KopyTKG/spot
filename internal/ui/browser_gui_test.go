@@ -87,12 +87,17 @@ func TestAppBrowser(t *testing.T) {
 	if list("app-categories") != "Gamma\tInternet" {
 		t.Errorf("moved: %q", list("app-categories"))
 	}
-	if len(b.groups) != 1 || b.cat != -1 {
+	if len(b.groups) != 1 || b.cat != 0 || b.app != -1 {
 		t.Errorf("%d categories, shown %d", len(b.groups), b.cat)
 	}
 
+	b.search.SetText("nothing at all")
+	at("found nothing", 0, -1)
+	if b.stack.VisibleChild() == nil || b.current() == nil || len(b.current()) != 0 {
+		t.Error("a search that finds nothing")
+	}
 	b.search.SetText("alp")
-	at("found", -1, 0)
+	at("found", 0, 0)
 	press(0, gdk.KEY_Return)
 	waitFor(t, "the launch", func() bool { _, err := os.Stat(ran + "Alpha"); return err == nil })
 	if ended != 1 {

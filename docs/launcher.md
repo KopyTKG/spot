@@ -326,7 +326,7 @@ tab and a category a line. No `.desktop` file changes, and changing them needs n
 The two cards are `.spot-root` like any dialog's, so a theme styles them; their own classes are
 `.spot-browser-main`, `.spot-browser-fly` and `.spot-browser-category` ([css.md](css.md)). `height` is that of
 both, `width` that of the applications. `browse` stands alone: no other item, `[[sources]]`, `[submit]`,
-`window` or widget.
+`window` or widget. With `--window` it opens as an overlay all the same.
 
 ## App center
 
