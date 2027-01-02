@@ -186,6 +186,7 @@ Not tied to a release above:
 | 0.26.0 | Themes switched live, your own installed from spot manage ([#102](https://github.com/KopyTKG/spot/issues/102)), and a launcher of only what you pick ([#104](https://github.com/KopyTKG/spot/issues/104)) |
 | 0.26.1 | Widgets placed on workspaces and monitors without editing their config ([#105](https://github.com/KopyTKG/spot/issues/105)) |
 | 0.26.2 | Apply and Discard for widget placement in spot manage ([#106](https://github.com/KopyTKG/spot/issues/106)) |
+| 0.27.0 | An app browser: applications by category, opened from a corner, with pin, hide and move ([#107](https://github.com/KopyTKG/spot/issues/107)) |
 
 ## Not planned
 
