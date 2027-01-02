@@ -53,6 +53,9 @@ type dialog struct {
 	resumed func() // back on screen after one it opened: states may have changed
 	seen    bool   // it has been in the window: coming back, it moves the other way
 	widget  string // the layer namespace of a widget, "" for a dialog
+	// over reports whether a point of root is on the dialog; nil: all of root is.
+	over    func(x, y float64) bool
+	browser *browser // nil unless the dialog is one (#107)
 	// depart lets a picture of a part of it move out (#93): set by the shell.
 	depart  func(paint *gtk.WidgetPaintable, w gtk.Widgetter, way string)
 	running func()       // a command or mod call of its submit starts: set by the shell
@@ -110,6 +113,9 @@ func (d *dialog) focusFirst() {
 const nothingApplies = "Nothing here applies to this machine."
 
 func newDialog(cfg *config.Config, env []string, dir string, back *config.BackSpec, mods config.ModSource) *dialog {
+	if it := cfg.Browsing(); it != nil {
+		return newBrowser(cfg, *it, env, dir, back)
+	}
 	d := &dialog{}
 	var goBack func() // late-bound: needs `end`, defined below
 

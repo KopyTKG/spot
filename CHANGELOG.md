@@ -3,6 +3,17 @@
 Releases are tagged `vX.Y.Z`; each has a GitHub release with the `spot-linux-x64`, `spot-mod-host-linux-x64` and (from 0.11.0)
 `spot-approve-linux-x64` binaries, and the AUR packages `spot-bin` / `spot-git` follow. The reference for every key is in [`docs/`](docs/).
 
+## 0.27.0 — 2027-01-02
+
+An app browser beside the launcher, for looking around what is installed.
+
+- **App browser** ([#107](https://github.com/KopyTKG/spot/issues/107)): an apps item with `browse = true` shows the
+  applications by category, from a corner of the screen. Resting the pointer on a category opens its applications
+  beside it; the keyboard does everything too, and typing searches them all. `examples/os/app-browser.toml` is ready to
+  bind to a key or a bar button ([app browser](docs/launcher.md#app-browser)).
+- **Right click** pins an application to the top of the launcher, hides it, or moves it to another category. It is kept
+  in `~/.local/share/spot`; no `.desktop` file changes and no approval is needed.
+
 ## 0.26.2 — 2027-01-01
 
 - **Apply placement in one step** ([#106](https://github.com/KopyTKG/spot/issues/106)): in `spot manage`, switching a

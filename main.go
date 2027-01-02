@@ -279,7 +279,7 @@ func main() {
 	if page != "" && cfg.Pages[page] == nil {
 		failDialog(cfgPath, "%s has no page %q", cfgPath, page)
 	}
-	req.Window = window || cfg.Window
+	req.Window = (window || cfg.Window) && cfg.Browsing() == nil // a browser is always an overlay
 	if req.Window && cfg.HasPassword() {
 		failDialog(cfgPath, "%v", config.ErrPasswordWindow)
 	}

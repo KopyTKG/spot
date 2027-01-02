@@ -14,6 +14,7 @@ is [`docs/os-integration.md`](../../docs/os-integration.md).
 | Script | What it does | Needs | Typical key |
 |--------|--------------|-------|-------------|
 | [`power-menu.sh`](power-menu.sh) + [`.toml`](power-menu.toml) | Lock, suspend, log out, restart, shut down as tiles; restart and shut down ask first | systemd | Super+Esc |
+| [`app-browser.toml`](app-browser.toml) | Applications by category, as an application menu, from a corner | | |
 | [`app-center.toml`](app-center.toml) | Which applications the launcher shows, each with a switch | | |
 | [`clipboard.sh`](clipboard.sh) + [`.toml`](clipboard.toml) | Clipboard history; Enter puts an entry back | `cliphist`, `wl-clipboard` | Super+Ctrl+V |
 | [`emoji.sh`](emoji.sh) + [`.toml`](emoji.toml) | Emoji picker: a collapsible list, one group per category, searchable with chat shortcodes | `unicode-emoji` (+ `python-emoji`), `wl-clipboard` | Super+Ctrl+E |

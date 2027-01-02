@@ -175,7 +175,8 @@ func (s *Shell) overlay() {
 		if d == nil {
 			return
 		}
-		if rx, ry, ok := win.TranslateCoordinates(d.root, x, y); ok && d.root.Contains(rx, ry) {
+		if rx, ry, ok := win.TranslateCoordinates(d.root, x, y); ok && d.root.Contains(rx, ry) &&
+			(d.over == nil || d.over(rx, ry)) {
 			return
 		}
 		d.cancel()

@@ -1120,6 +1120,9 @@ id          = "app"
 placeholder = "Search apps…"
 ```
 
+`browse = true` shows the applications by category in two cards that cascade, as an application menu:
+[app browser](launcher.md#app-browser).
+
 ### `tiles`
 
 A grid of large icon-and-label buttons. Clicking a tile, or pressing Enter on

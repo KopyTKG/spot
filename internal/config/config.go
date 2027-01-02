@@ -125,6 +125,7 @@ type Item struct {
 	Current      string   // tiles: value of the tile marked as the live setting (.spot-active); "default": the starting one
 	Multi        bool     // list: allow several rows to be selected
 	Manage       bool     // apps: every application with a switch, shown in the launcher or not (#89)
+	Browse       bool     // apps: by category, in two cards that cascade (#107)
 	Check        bool     // list, apps with sources: tick several rows; ticks stay while searching
 	Match        string   // list: "contains" (default) | "smart" (see smartScore)
 	Details      bool     // list: rows are "NAME<TAB>DETAIL", the detail under the name
@@ -348,6 +349,16 @@ func takesDefault(t string) bool {
 	return false
 }
 
+// Browsing is the item that makes the dialog an app browser, nil for none.
+func (c *Config) Browsing() *Item {
+	for i := range c.Items {
+		if c.Items[i].Type == "apps" && c.Items[i].Browse {
+			return &c.Items[i]
+		}
+	}
+	return nil
+}
+
 func (c *Config) validate() error {
 	if err := c.checkWidget(); err != nil {
 		return err
@@ -426,6 +437,18 @@ func (c *Config) validate() error {
 			if it.Match == "" {
 				it.Match = "smart"
 			}
+			if it.Browse {
+				switch {
+				case len(c.Items) > 1 || len(c.Sources) > 0 || c.Submits():
+					return fmt.Errorf("item %q: browse stands alone: no other item, [[sources]] or [submit]", it.ID)
+				case it.Manage || it.Check || it.Actions != "" || it.Preview != "" || it.HideEmpty:
+					return fmt.Errorf("item %q: browse takes no manage, check, actions, preview or hide_empty", it.ID)
+				case c.Window || c.Widget():
+					return fmt.Errorf("item %q: browse is an overlay dialog: no window, no widget", it.ID)
+				case c.Apps.Rank == "mime":
+					return fmt.Errorf("item %q: browse does not go with rank = \"mime\"", it.ID)
+				}
+			}
 			if it.Manage && !c.Apps.Hides() {
 				return fmt.Errorf("item %q: manage switches what the launcher leaves out: not with hideable = false or rank = \"mime\"", it.ID)
 			}
@@ -443,6 +466,9 @@ func (c *Config) validate() error {
 			if it.Collapsible || it.Collapsed != nil || it.GroupSep != nil {
 				return fmt.Errorf("item %q: collapsible, collapsed and group_separator only apply to lists", it.ID)
 			}
+		}
+		if it.Browse && it.Type != "apps" {
+			return fmt.Errorf("item %q: browse only applies to apps", it.ID)
 		}
 		if it.Manage && it.Type != "apps" {
 			return fmt.Errorf("item %q: manage only applies to apps", it.ID)

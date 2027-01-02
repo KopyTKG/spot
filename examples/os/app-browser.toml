@@ -1,0 +1,54 @@
+# Applications by category, as an application menu (docs/launcher.md#app-browser).
+# Beside the launcher, which stays one flat list.
+#
+#   spot examples/os/app-browser.toml
+#
+# Rest the pointer on a category and its applications open beside it; a click
+# launches. Right click pins an application to the launcher, hides it or moves
+# it to another category. By keyboard: Up and Down, Right or Enter into the
+# applications, Left back, Menu or Shift+F10 for the right-click menu, Esc
+# closes; typing searches every category.
+#
+# On Waybar, a button beside the power button:
+#
+#   "custom/apps": { "format": "󰀻", "on-click": "spot ~/.config/spot/app-browser.toml" }
+
+anchor        = "top left"     # the corner it hangs from; the applications open inward
+margin_top    = 6
+margin_left   = 6
+height        = 500            # of both cards
+width         = 340            # of the applications
+style         = "../theme.css"
+toggle        = true           # the same button or key closes it
+
+[opacity]
+outside = 100
+
+[back]
+show = "never"
+
+# It unrolls from its corner and rolls back up: scaled from nothing, and shifted
+# by half of height so that the top edge stays put. For a bottom corner write
+# 250px, without the minus.
+[animation.in]
+style    = "custom"
+duration = 160
+from     = "transform: translateY(-250px) scaleY(0); opacity: 0;"
+
+[animation.out]
+style    = "custom"
+duration = 120
+to       = "transform: translateY(-250px) scaleY(0); opacity: 0;"
+
+[[items]]
+type        = "apps"
+id          = "app"
+browse      = true
+placeholder = "Search…"
+
+[apps]
+icon_size = 28
+
+[apps.launch]
+command  = "{exec}"
+terminal = "xdg-terminal-exec {exec}"

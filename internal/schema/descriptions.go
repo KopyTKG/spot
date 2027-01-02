@@ -6,6 +6,7 @@ var descriptions = map[string]string{
 	"Tile.show_if":                  "A command: the tile is shown only when it exits 0.",
 	"Entry.show_if":                 "A command: the entry is shown only when it exits 0.",
 	"Item.manage":                   "apps: every application with a switch, shown in the launcher or not.",
+	"Item.browse":                   "apps: by category in two cards that cascade, as an application menu. The only item of its dialog.",
 	"AppsConfig.hideable":           "Leave out applications removed from the launcher. Default true.",
 	"Config.order":                  "Widget with placement = \"reserve\": where in the shared strip, lower first. Ties go by the file's name.",
 	"Config.placement":              "Makes the config a widget: \"under\" windows, \"above\" them, or \"reserve\", a strip windows are laid out around.",
