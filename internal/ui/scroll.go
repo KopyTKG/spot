@@ -18,19 +18,22 @@ func (b *builder) tileSeen(g *tileGroup, i int) {
 	if g.stop >= len(b.stops) || i >= len(g.children) {
 		return
 	}
-	row := b.stops[g.stop].row
+	row, at := b.stops[g.stop].row, g.stop
 	view, ok := scrolledIn(row)
 	if !ok {
 		return
 	}
-	r, ok := row.ComputeBounds(view.Child())
+	if at > 0 && b.stops[at-1].kind == "header" { // its title is the header
+		at--
+	}
+	r, ok := b.stops[at].row.ComputeBounds(view.Child())
 	tile, ok2 := g.children[i].ComputeBounds(view.Child())
 	if !ok || !ok2 {
 		return
 	}
 	head := float64(tile.Y())
 	if i < g.cols {
-		head = b.headOf(g.stop, float64(r.Y()))
+		head = b.headOf(at, float64(r.Y()))
 	}
 	show(view, head, float64(tile.Y()), float64(tile.Y()+tile.Height()))
 }

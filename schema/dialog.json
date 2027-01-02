@@ -423,14 +423,6 @@
           "description": "button: start the command and close the dialog.",
           "type": "boolean"
         },
-        "collapsed": {
-          "description": "collapsible list: groups start folded. Default true.",
-          "type": "boolean"
-        },
-        "collapsible": {
-          "description": "list: rows are \"GROUP<tab>ROW\" and groups fold.",
-          "type": "boolean"
-        },
         "columns": {
           "description": "tiles: most tiles in a row. Default 3. grid: how many items side by side. Default 2.",
           "type": "integer"
@@ -482,9 +474,9 @@
           "description": "A mod's value to show, as <mod>.<value>.",
           "type": "string"
         },
-        "group_separator": {
-          "description": "collapsible list: what splits group from row. Default tab.",
-          "type": "string"
+        "grouped": {
+          "description": "collapsible: its one list, or tiles from run, has rows \"GROUP<tab>ROW\": one block per group.",
+          "type": "boolean"
         },
         "headers": {
           "description": "list: rows are A<tab>B<tab>…, shown as aligned cells under these headers. A click on a header sorts by it. The value is the first column.",
@@ -575,6 +567,10 @@
         "on_drop": {
           "description": "tiles: the command that moves {value}, what was dropped, to the tile {key}.",
           "type": "string"
+        },
+        "open": {
+          "description": "collapsible: open the first time; what the user does is remembered. Default false.",
+          "type": "boolean"
         },
         "options": {
           "description": "The choices of a select, list or segmented control.",
@@ -701,7 +697,8 @@
             "column",
             "grid",
             "tabs",
-            "split"
+            "split",
+            "collapsible"
           ],
           "type": "string"
         },

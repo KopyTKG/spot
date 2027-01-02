@@ -13,11 +13,10 @@ import (
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
-
-	"github.com/KopyTKG/spot/internal/match"
 )
 
 type Config struct {
+	Source       string `toml:"-"` // the file it was read from, "" when there is none
 	Title        string
 	Anchor       string // center (default) | top | bottom | left | right
 	MarginTop    int    `toml:"margin_top"`    // px kept free above the dialog
@@ -140,17 +139,22 @@ type Item struct {
 	Query        string   // list, apps: text the search box starts with (SPOT_QUERY overrides it)
 	HideEmpty    bool     `toml:"hide_empty"` // list, apps: the results list is hidden while it has no rows (a bare search bar)
 	Refresh      int      // list with run, from or parse, control with state or from: ms between readings while open (0: only on F5, after an action)
-	Collapsible  bool     // list: options are "GROUP<TAB>ROW"; groups fold and unfold (see package match)
-	Collapsed    *bool    // list (collapsible): groups start folded (default true)
-	GroupSep     *string  `toml:"group_separator"` // list (collapsible): what splits group from row (default tab)
-	On           *string  // toggle: value when checked (default "true")
-	Off          *string  // toggle: value when unchecked (default "false")
-	Min          *float64 // scale (default 0), stepper (default none)
-	Max          *float64 // scale (default 100), stepper (default none)
-	Step         *float64 // scale, stepper (default 1)
-	Required     bool     // field, password, text, select, list: must not be empty
-	Pattern      string   // field, password, text: regexp the value must match
-	Error        string   // message shown when the item is invalid
+	Open         *bool    // collapsible: open the first time; what the user does is remembered after that
+	Grouped      bool     // collapsible: its one list or tiles item has rows "GROUP<TAB>ROW", a block per group
+	// Of 0.27 and before: kept so that a config using them says so.
+	Collapsible any      `toml:"collapsible" schema:"-"`
+	Collapsed   any      `toml:"collapsed" schema:"-"`
+	GroupSep    any      `toml:"group_separator" schema:"-"`
+	Fold        bool     `toml:"-"` // list, tiles: inside a grouped collapsible
+	FoldOpen    bool     `toml:"-"` // ... whose groups start open
+	On          *string  // toggle: value when checked (default "true")
+	Off         *string  // toggle: value when unchecked (default "false")
+	Min         *float64 // scale (default 0), stepper (default none)
+	Max         *float64 // scale (default 100), stepper (default none)
+	Step        *float64 // scale, stepper (default 1)
+	Required    bool     // field, password, text, select, list: must not be empty
+	Pattern     string   // field, password, text: regexp the value must match
+	Error       string   // message shown when the item is invalid
 
 	// Live controls: they apply at once and the dialog stays open (see live.go).
 	State    string     `spot:"command"`                  // switch, segmented, scale, list (switches): command printing the current value
@@ -428,8 +432,8 @@ func (c *Config) validate() error {
 		it := &c.Items[i]
 		switch it.Type {
 		case "apps":
-			if it.Multi || it.Stdin || len(it.Options) > 0 || it.Collapsible {
-				return fmt.Errorf("item %q: an apps item takes no options, stdin, multi or collapsible", it.ID)
+			if it.Multi || it.Stdin || len(it.Options) > 0 {
+				return fmt.Errorf("item %q: an apps item takes no options, stdin or multi", it.ID)
 			}
 			if c.Apps == nil {
 				c.Apps = &AppsConfig{}
@@ -456,16 +460,17 @@ func (c *Config) validate() error {
 				return fmt.Errorf("item %q: manage takes no check, actions, preview, [[sources]] or [submit]", it.ID)
 			}
 		case "list":
-			if it.Collapsible && it.Multi {
-				return fmt.Errorf("item %q: collapsible lists cannot be multi-select", it.ID)
-			}
 		default:
 			if it.HideEmpty {
 				return fmt.Errorf("item %q: hide_empty only applies to lists and apps", it.ID)
 			}
-			if it.Collapsible || it.Collapsed != nil || it.GroupSep != nil {
-				return fmt.Errorf("item %q: collapsible, collapsed and group_separator only apply to lists", it.ID)
-			}
+		}
+		if it.Collapsible != nil || it.Collapsed != nil || it.GroupSep != nil {
+			return fmt.Errorf("item %q: collapsible, collapsed and group_separator are gone since 0.28.0: "+
+				"put the item in an [[items]] of type = \"collapsible\" with grouped = true (docs/toml.md#collapsible)", it.ID)
+		}
+		if it.Type != "collapsible" && (it.Open != nil || it.Grouped) {
+			return fmt.Errorf("item %q: open and grouped only apply to a collapsible", it.ID)
 		}
 		if it.Browse && it.Type != "apps" {
 			return fmt.Errorf("item %q: browse only applies to apps", it.ID)
@@ -551,17 +556,6 @@ func (it *Item) OnValue() string {
 		return *it.On
 	}
 	return "true"
-}
-
-// CollapsedByDefault: collapsible lists start folded unless collapsed = false.
-func (it *Item) CollapsedByDefault() bool { return it.Collapsed == nil || *it.Collapsed }
-
-// GroupSeparator is what splits "GROUP<sep>ROW" in a collapsible list.
-func (it *Item) GroupSeparator() string {
-	if it.GroupSep == nil || *it.GroupSep == "" {
-		return match.DefaultGroupSep
-	}
-	return *it.GroupSep
 }
 
 func (it *Item) OffValue() string {

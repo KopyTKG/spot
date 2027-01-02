@@ -25,10 +25,14 @@ state    = "for n in night lock; do printf '%s\\t%s\\n' $n \"$(\"$SPOT_CONFIG_DI
 on_change = "\"$SPOT_CONFIG_DIR/demo.sh\" set {key} {value}"
 
 [[items]]
+type    = "collapsible"
+grouped = true
+items   = ["food"]
+
+[[items]]
 type        = "list"
 id          = "food"
 label       = "Groups that fold (Left and Right)"
-collapsible = true
 height      = 200
 options     = ["Fruit\tApple", "Fruit\tPear", "Vegetable\tCarrot", "Vegetable\tLeek", "Bread\tRye"]
 

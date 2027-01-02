@@ -101,8 +101,8 @@ func (it *Item) validateLive() error {
 			}
 		}
 	}
-	if it.Check && (it.Type != "list" && it.Type != "apps" || it.Multi || it.Switches || it.Collapsible) {
-		return fail("check applies to a plain list or to apps with sources (not multi, switches or collapsible)")
+	if it.Check && (it.Type != "list" && it.Type != "apps" || it.Multi || it.Switches) {
+		return fail("check applies to a plain list or to apps with sources (not multi or switches)")
 	}
 	if it.DefaultRun != "" {
 		switch {
@@ -112,13 +112,13 @@ func (it *Item) validateLive() error {
 			return fail("default or default_run, not both")
 		}
 	}
-	if it.Details && (it.Type != "list" || it.Switches || it.Collapsible || it.From != "" || it.Parse != "") {
-		return fail("details applies to a plain list (not switches, collapsible, from or parse)")
+	if it.Details && (it.Type != "list" || it.Switches || it.From != "" || it.Parse != "") {
+		return fail("details applies to a plain list (not switches, from or parse)")
 	}
 	if len(it.Headers) > 0 {
 		switch {
-		case it.Type != "list" || it.Details || it.Collapsible:
-			return fail("headers applies to a list (not details or collapsible)")
+		case it.Type != "list" || it.Details:
+			return fail("headers applies to a list (not details)")
 		case it.Switches:
 			// Its lines are LABEL<TAB>KEY<TAB>STATE: the tabs are taken.
 			return fail("headers and switches: a mod's rows (from, parse) can be both, with cells and state")
@@ -128,8 +128,8 @@ func (it *Item) validateLive() error {
 			return fail("headers: a column needs a name")
 		}
 	}
-	if it.Switches && (it.Type != "list" || it.Multi || it.Collapsible) {
-		return fail("switches only applies to a plain list (not multi or collapsible)")
+	if it.Switches && (it.Type != "list" || it.Multi) {
+		return fail("switches only applies to a plain list (not multi)")
 	}
 	switch {
 	case it.Type == "image":

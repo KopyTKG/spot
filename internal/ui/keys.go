@@ -64,6 +64,9 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 				return true
 			}
 		}
+		if b.foldKey(keyval, state, focus) {
+			return true
+		}
 		if len(b.stops) > 0 {
 			b.listKeys = b.listFor(focus)
 		}
@@ -83,7 +86,7 @@ func (b *builder) keys(back *config.BackSpec, goBack func(), end func(result)) f
 				return true
 			}
 		}
-		// Collapsible lists: Left folds, Right unfolds (when the search is empty,
+		// Grouped lists: Left folds, Right unfolds (when the search is empty,
 		// so the keys still move the cursor while typing).
 		if b.groupToggle != nil && state&(gdk.ControlMask|gdk.AltMask|gdk.ShiftMask) == 0 {
 			switch keyval {

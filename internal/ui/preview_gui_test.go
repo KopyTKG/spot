@@ -121,7 +121,7 @@ func TestImageItem(t *testing.T) {
 
 func TestCollapsibleOpensAtDefault(t *testing.T) {
 	for _, def := range []string{"B", "two"} {
-		m, _ := actionDialog(t, "[[items]]\ntype='list'\nid='l'\nstdin=true\ncollapsible=true\ndefault='"+def+"'\n[submit]\nstdout='{l}'\n",
+		m, _ := actionDialog(t, "[[items]]\ntype='collapsible'\ngrouped=true\nitems=['l']\n[[items]]\ntype='list'\nid='l'\nstdin=true\ndefault='"+def+"'\n[submit]\nstdout='{l}'\n",
 			"A\tone", "B\ttwo", "B\tthree")
 		var views []*gtk.ListView
 		find[*gtk.ListView](m.d.root, &views)

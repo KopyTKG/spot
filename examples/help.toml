@@ -1,4 +1,4 @@
-# A help screen with folding sections: collapsible list (docs/toml.md#collapsible-lists).
+# A help screen with folding sections: a grouped collapsible (docs/toml.md#collapsible).
 #
 #   printf '%s\n' \
 #     $'Yazi\tj / k       move down / up' \
@@ -17,10 +17,13 @@ style    = "theme.css"
 keyboard = "exclusive"
 
 [[items]]
+type    = "collapsible"
+grouped = true
+items   = ["row"]
+
+[[items]]
 type        = "list"
 id          = "row"
-collapsible = true
-collapsed   = true
 match       = "smart"
 stdin       = true
 height      = 420

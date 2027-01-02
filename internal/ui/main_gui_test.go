@@ -40,7 +40,14 @@ func TestMain(m *testing.M) {
 	os.Setenv("GDK_BACKEND", "broadway")
 	os.Setenv("BROADWAY_DISPLAY", ":"+strconv.Itoa(number))
 	os.Setenv("SPOT_NO_NOTIFY", "1")
+	state, err := os.MkdirTemp("", "spot-state") // what dialogs remember is not the user's
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gui tests:", err)
+		os.Exit(1)
+	}
+	os.Setenv("XDG_STATE_HOME", state)
 	code := m.Run()
+	os.RemoveAll(state)
 	server.Process.Kill()
 	<-done
 	os.Exit(code)

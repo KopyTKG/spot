@@ -33,7 +33,7 @@ be run as they are: `spot examples/<name>.toml`. They share one stylesheet,
 |------|-------|
 | [`menu.toml`](menu.toml) | A dmenu-style searchable list fed from stdin |
 | [`power.toml`](power.toml) | A two-section tile menu using `{_active}` |
-| [`help.toml`](help.toml) | A **collapsible** list: a help screen whose sections fold and unfold, searchable inside folded groups |
+| [`help.toml`](help.toml) | A **grouped** list: a help screen whose sections fold and unfold, searchable inside folded groups |
 | [`back.sh`](back.sh) | A menu → submenu → dialog flow with **Back**, and the same dialog opened directly with none |
 
 ## Launcher

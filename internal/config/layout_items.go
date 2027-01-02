@@ -17,13 +17,17 @@ const maxLayoutDepth = 8
 
 // Container reports whether the item only places others.
 func (it *Item) Container() bool {
-	return it.Type == "row" || it.Type == "column" || it.Type == "grid" || it.Type == "tabs" || it.Type == "split"
+	switch it.Type {
+	case "row", "column", "grid", "tabs", "split", "collapsible":
+		return true
+	}
+	return false
 }
 
 func (it *Item) validateContainer() error {
 	if !it.Container() {
 		if len(it.Items) > 0 {
-			return fmt.Errorf("item %q: items only applies to row, column, grid, tabs and split", it.ID)
+			return fmt.Errorf("item %q: items only applies to row, column, grid, tabs, split and collapsible", it.ID)
 		}
 		if it.Position != 0 || it.Vertical {
 			return fmt.Errorf("item %q: position and vertical only apply to a split", it.ID)
@@ -52,8 +56,16 @@ func (it *Item) validateContainer() error {
 	} else if it.Position != 0 || it.Vertical {
 		return fail("position and vertical only apply to a split")
 	}
-	if !reflect.DeepEqual(*it, Item{Type: it.Type, ID: it.ID, ShowIf: it.ShowIf, Label: it.Label, Items: it.Items, Columns: it.Columns, Position: it.Position, Vertical: it.Vertical}) {
-		return fail("a container takes only id, label, items and, for a grid, columns, for a split, position and vertical")
+	if it.Type == "collapsible" {
+		switch {
+		case it.Grouped && len(it.Items) != 1:
+			return fail("grouped goes with one item: a list, or tiles from run")
+		case !it.Grouped && it.Label == "":
+			return fail("label: what its header says")
+		}
+	}
+	if !reflect.DeepEqual(*it, Item{Type: it.Type, ID: it.ID, ShowIf: it.ShowIf, Label: it.Label, Items: it.Items, Columns: it.Columns, Position: it.Position, Vertical: it.Vertical, Open: it.Open, Grouped: it.Grouped}) {
+		return fail("a container takes only id, label, items and, for a grid, columns, for a split, position and vertical, for a collapsible, open and grouped")
 	}
 	return nil
 }
@@ -90,10 +102,36 @@ func (c *Config) checkLayout() error {
 			if depth++; depth > maxLayoutDepth {
 				return errors.New("items: containers are nested too deep, or one is inside itself")
 			}
+			if at.Type == "collapsible" && c.Items[i].Type == "collapsible" {
+				return fmt.Errorf("collapsible %q: is in the collapsible %q; collapsibles cannot be nested", c.Items[i].ID, at.ID)
+			}
 			if at.Type == "tabs" && c.Items[i].Type == "tabs" {
 				return fmt.Errorf("tabs %q: is in the tabs %q; tabs cannot be inside tabs", c.Items[i].ID, at.ID)
 			}
 		}
+	}
+	return c.checkGrouped(ids)
+}
+
+// checkGrouped wants what a grouped collapsible holds to be what can be split
+// into blocks, and tells that item so.
+func (c *Config) checkGrouped(ids map[string][]*Item) error {
+	for i := range c.Items {
+		box := &c.Items[i]
+		if box.Type != "collapsible" || !box.Grouped {
+			continue
+		}
+		it := ids[box.Items[0]][0]
+		switch {
+		case it.Type == "list":
+			if it.Multi || it.Switches || it.Check || it.Details || len(it.Headers) > 0 || it.From != "" || it.Parse != "" {
+				return fmt.Errorf("item %q: a grouped list takes no multi, switches, check, details, headers, from or parse", it.ID)
+			}
+		case it.Type == "tiles" && it.Lines():
+		default:
+			return fmt.Errorf("collapsible %q: grouped goes with one item: a list, or tiles from run", box.ID)
+		}
+		it.Fold, it.FoldOpen = true, box.Open != nil && *box.Open
 	}
 	return nil
 }

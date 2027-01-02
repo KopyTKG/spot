@@ -1,5 +1,5 @@
-# The picker for emoji.sh: a collapsible list. Each stdin line is  GROUP<TAB>ROW;
-# groups start folded, typing searches inside all of them (docs/toml.md#collapsible-lists).
+# The picker for emoji.sh: a grouped list. Each stdin line is  GROUP<TAB>ROW;
+# groups start folded, typing searches inside all of them (docs/toml.md#collapsible).
 title       = ""
 anchor      = "center"
 width       = 640
@@ -8,10 +8,13 @@ keyboard    = "exclusive"
 toggle      = true
 
 [[items]]
+type    = "collapsible"
+grouped = true
+items   = ["emoji"]
+
+[[items]]
 type        = "list"
 id          = "emoji"
-collapsible = true
-collapsed   = true
 match       = "smart"
 stdin       = true
 height      = 440

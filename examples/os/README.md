@@ -17,7 +17,7 @@ is [`docs/os-integration.md`](../../docs/os-integration.md).
 | [`app-browser.toml`](app-browser.toml) | Applications by category, as an application menu, from a corner | | |
 | [`app-center.toml`](app-center.toml) | Which applications the launcher shows, each with a switch | | |
 | [`clipboard.sh`](clipboard.sh) + [`.toml`](clipboard.toml) | Clipboard history; Enter puts an entry back | `cliphist`, `wl-clipboard` | Super+Ctrl+V |
-| [`emoji.sh`](emoji.sh) + [`.toml`](emoji.toml) | Emoji picker: a collapsible list, one group per category, searchable with chat shortcodes | `unicode-emoji` (+ `python-emoji`), `wl-clipboard` | Super+Ctrl+E |
+| [`emoji.sh`](emoji.sh) + [`.toml`](emoji.toml) | Emoji picker: a grouped list, one group per category, searchable with chat shortcodes | `unicode-emoji` (+ `python-emoji`), `wl-clipboard` | Super+Ctrl+E |
 | [`sockets.sh`](sockets.sh) + [`.toml`](sockets.toml) | `ss` as a searchable table, with a header that lines up; Enter copies the address | `ss`, `wl-clipboard` | |
 | [`windows.sh`](windows.sh) + [`.toml`](windows.toml) | Window switcher for Hyprland and sway | `jq`, `hyprctl` or `swaymsg` | Alt+Tab |
 | [`askpass.sh`](askpass.sh) + [`.toml`](askpass.toml), [`root.sh`](root.sh) | A password dialog for `sudo -A` and `ssh`, that says *why* it is asking | `sudo` | |

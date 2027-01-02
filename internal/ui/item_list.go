@@ -16,7 +16,7 @@ import (
 	"github.com/KopyTKG/spot/internal/shell"
 )
 
-// list is a searchable list: plain, multi-select, collapsible, or the app launcher.
+// list is a searchable list: plain, multi-select, grouped, or the app launcher.
 func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 	d := b.d
 	opts := item.Options
@@ -30,16 +30,16 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		}
 		opts = apps.StartLines()
 	}
-	// Collapsible list: the rows shown are the flattened groups; `entries`
+	// Grouped list: the rows shown are the flattened groups; `entries`
 	// says what each shown line is (a header or a row).
 	var gs *match.GroupSet
 	var entries []match.GroupEntry
 	var collapsed map[string]bool
-	if item.Collapsible {
-		gs = match.ParseGroups(opts, item.GroupSeparator())
+	if item.Fold {
+		gs = match.ParseGroups(opts, match.DefaultGroupSep)
 		collapsed = map[string]bool{}
 		for _, g := range gs.Order {
-			collapsed[g] = item.CollapsedByDefault()
+			collapsed[g] = !b.opened(g, item.FoldOpen)
 		}
 		entries = gs.Flatten(collapsed, "", item.Match)
 		// default names a group, or a row of one: that group starts open.
@@ -455,7 +455,7 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 		listW = box
 	}
 
-	// rebuild redraws a collapsible list; keep, when set, is the group
+	// rebuild redraws a grouped list; keep, when set, is the group
 	// whose header the selection should land on.
 	var pendingSource coreglib.SourceHandle // the debounce timer of a source run
 	rebuild := func(keep string) {
@@ -488,10 +488,12 @@ func (b *builder) list(item config.Item, row *gtk.Box) (input gtk.Widgetter) {
 				case 1:
 					collapsed[e.Group] = false
 				}
+				b.remember(e.Group, !collapsed[e.Group])
 				rebuild(e.Group)
 				return true
 			case delta == -1 && !searching:
 				collapsed[e.Group] = true // Left on a row: fold its group, land on the header
+				b.remember(e.Group, false)
 				rebuild(e.Group)
 				return true
 			}
@@ -1018,10 +1020,10 @@ func (b *builder) reshow(l listState, set func()) {
 	var shown []string
 	switch {
 	case *l.gs != nil:
-		*l.gs = match.ParseGroups(opts, item.GroupSeparator())
+		*l.gs = match.ParseGroups(opts, match.DefaultGroupSep)
 		for _, g := range (*l.gs).Order {
 			if _, ok := l.collapsed[g]; !ok {
-				l.collapsed[g] = item.CollapsedByDefault()
+				l.collapsed[g] = !b.opened(g, item.FoldOpen)
 			}
 		}
 		*l.entries = (*l.gs).Flatten(l.collapsed, query, item.Match)
@@ -1096,7 +1098,7 @@ func (b *builder) reshow(l listState, set func()) {
 
 // gsOrSwitches reports whether one click on a row of the list does something.
 func gsOrSwitches(item config.Item, sw *switchRows) bool {
-	if item.Collapsible {
+	if item.Fold {
 		return true
 	}
 	if sw == nil {

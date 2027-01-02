@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Collapsible lists ("collapsible = true" on a list item) group their options
+// Grouped lists (a list in a collapsible with grouped = true) group their options
 // under headers that fold and unfold, e.g. a help menu with one section per app.
 // An option line is "GROUP<TAB>ROW"; a line without the separator belongs to no
 // group and is always shown, above the groups. This file is the logic only;
@@ -18,7 +18,7 @@ const (
 	DefaultGroupSep = "\t"
 )
 
-// GroupSet is the parsed option lines of a collapsible list.
+// GroupSet is the parsed option lines of a grouped list.
 type GroupSet struct {
 	Order     []string            // groups, in order of first appearance
 	rows      map[string][]string // group -> its rows, in input order

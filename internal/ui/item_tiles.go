@@ -135,6 +135,7 @@ func (b *builder) tiles(item config.Item, row *gtk.Box) {
 	var fed *rowTiles
 	if item.Fed() {
 		fed = b.fedTiles(item, group, current)
+		b.lastFed = fed
 	}
 	b.tilesMove(item, group)
 	group.mark()

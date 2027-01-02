@@ -260,7 +260,7 @@ the icons for plain `Name — comment` lines. A complete theme is
 
 The same pieces make other pickers. Two patterns:
 
-- **Emoji picker.** A collapsible list (`collapsible = true`, `stdin = true`) fed one
+- **Emoji picker.** A list in a grouped [collapsible](toml.md#collapsible) (`stdin = true`) fed one
   `Category<TAB>emoji  name` line per emoji gives one folded group per category that is searched
   all at once; the script copies the emoji and pastes it. Add each emoji's chat shortcodes to its
   line (`:rofl:`) and `rofl` finds it too.

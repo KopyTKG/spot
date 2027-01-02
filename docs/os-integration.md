@@ -88,7 +88,7 @@ test in this repository checks that the TOML label matches. Truncate cells to th
 ## Pattern: folding groups
 
 [`emoji.sh`](../examples/os/emoji.sh): when a flat list would be thousands of rows, group it. Each
-line is `GROUP<TAB>ROW`; with `collapsible = true` the groups start folded and typing searches inside
+line is `GROUP<TAB>ROW`; in a [grouped collapsible](toml.md#collapsible) the groups start folded and typing searches inside
 all of them (the group name counts, so `animals cat` works). Enter on a row returns the row without its
 group. Also good for help screens and keybind lists.
 

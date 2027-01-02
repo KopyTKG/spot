@@ -215,7 +215,9 @@ func (r *rowTiles) fill(rows []config.Row, unsure bool) {
 		if picked < 0 { // the first tiles there are
 			at = max(slices.Index(keys, r.item.DefaultString()), 0)
 		}
-		g.flow.SelectChild(g.children[at])
+		if picked >= 0 || !r.item.Fold { // of grouped tiles, one block has the pick
+			g.flow.SelectChild(g.children[at])
+		}
 		if r.lost && !had {
 			// Nothing else has taken the keyboard since.
 			root := g.flow.Root()
@@ -251,7 +253,8 @@ func (b *builder) noTiles(focus gtk.Widgetter) bool {
 	if b.nav.active != nil {
 		return empty(b.nav.active)
 	}
-	return b.stopOf(focus) < 0 && slices.ContainsFunc(b.nav.groups, empty)
+	return b.stopOf(focus) < 0 && (slices.ContainsFunc(b.nav.groups, empty) ||
+		slices.ContainsFunc(b.empties, func(none func() bool) bool { return none() }))
 }
 
 // flip is what picking the tile of row does, or nil where it is a choice that is
@@ -325,6 +328,9 @@ func (b *builder) fedTiles(item config.Item, g *tileGroup, current string) *rowT
 	r.lost = len(r.rows) == 0
 	if item.Note != "" && item.From == "" {
 		b.report(item.Note, 1)
+	}
+	if item.Fold { // the blocks of grouped tiles are read together (layout_fold.go)
+		return r
 	}
 	said := b.noteOf(item)
 	r.stale = b.followList(item, func(_ []string, rows []config.Row, note string) {

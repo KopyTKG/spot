@@ -47,7 +47,7 @@ type ModUpdate struct {
 // Row is one row of a mod's value or a parser's output.
 type Row struct {
 	Label, Key string
-	Group      string   // a menu: which pick on the page before it belongs to
+	Group      string   // a menu: which pick on the page before it belongs to; grouped tiles: their block
 	Icon       string   // a name from the icon theme, never a file
 	State      *bool    // a switch row
 	Heading    bool     // a menu: the title of a section, nothing to pick
@@ -80,6 +80,15 @@ func (it *Item) LineRows(lines []string) []Row {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
+		group := ""
+		if it.Fold { // "GROUP<TAB>the rest"
+			if g, rest, ok := strings.Cut(line, "\t"); ok {
+				group, line = shown(g), rest
+			}
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+		}
 		f := strings.Split(line, "\t")
 		var cells []string
 		for _, c := range f[min(4, len(f)):min(4+maxCells, len(f))] {
@@ -88,7 +97,7 @@ func (it *Item) LineRows(lines []string) []Row {
 			}
 		}
 		f = append(f, "", "", "")
-		r := Row{Label: shown(f[0]), Key: f[1], Cells: cells}
+		r := Row{Group: group, Label: shown(f[0]), Key: f[1], Cells: cells}
 		if r.Key == "" {
 			r.Key = f[0]
 		}
@@ -136,8 +145,8 @@ func (it *Item) validateMods() error {
 	if it.From != "" {
 		switch it.Type {
 		case "list":
-			if len(it.Options) > 0 || it.Stdin || it.Multi || it.Collapsible || it.Run != "" || it.Parse != "" {
-				return fail("a list with from takes no options, stdin, multi, collapsible, run or parse")
+			if len(it.Options) > 0 || it.Stdin || it.Multi || it.Run != "" || it.Parse != "" {
+				return fail("a list with from takes no options, stdin, multi, run or parse")
 			}
 		case "switch", "segmented", "scale", "stepper", "meter", "graph", "info", "tiles":
 		default:
@@ -173,8 +182,8 @@ func (it *Item) validateMods() error {
 			return fail("run or from, not both")
 		case len(it.Options) > 0 || it.Stdin:
 			return fail("a list with run takes no options or stdin")
-		case it.Parse != "" && (it.Multi || it.Collapsible):
-			return fail("a list with parse takes no multi or collapsible")
+		case it.Parse != "" && it.Multi:
+			return fail("a list with parse takes no multi")
 		case it.Parse != "" && !modName.MatchString(it.Parse):
 			return fail("parse: the name of a parser")
 		}

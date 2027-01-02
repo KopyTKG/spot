@@ -217,7 +217,7 @@ func TestSwitchRowsReadAgainKeepTheirState(t *testing.T) {
 func TestCollapsibleReadAgainKeepsTheGroup(t *testing.T) {
 	rows := filepath.Join(t.TempDir(), "rows")
 	put(t, rows, "eth0\tup\nwlan0\tup\n")
-	d, _ := jobDialog(t, "[[items]]\ntype='list'\nid='l'\ncollapsible=true\ncollapsed=false\nrun='cat "+rows+"'\n[submit]\nstdout='{l}'\n", nil)
+	d, _ := jobDialog(t, "[[items]]\ntype='collapsible'\ngrouped=true\nopen=true\nitems=['l']\n[[items]]\ntype='list'\nid='l'\nrun='cat "+rows+"'\n[submit]\nstdout='{l}'\n", nil)
 	lines, sel, _ := listLines(t, d)
 	if len(lines) != 4 || strings.TrimSpace(lines[3]) != "up" {
 		t.Fatalf("%q", lines)

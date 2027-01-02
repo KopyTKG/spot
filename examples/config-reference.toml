@@ -63,11 +63,23 @@ height      = 200                          # min list height in px
 match       = "contains"                   # contains | smart (abbreviations: "rmt" finds "Remote")
 
 [[items]]
-type        = "list"           # collapsible list: options are "GROUP<TAB>ROW", groups fold
+type        = "collapsible"    # a header that shows and hides the items it names
+label       = "Advanced"       # its text (not with grouped)
+items       = ["proxy"]        # by id; any items but another collapsible
+open        = false            # open the first time; what you do is remembered
+
+[[items]]
+type        = "field"
+id          = "proxy"
+
+[[items]]
+type        = "collapsible"
+grouped     = true             # one list (or tiles from run) with rows "GROUP<TAB>ROW": a block per group
+items       = ["help"]
+
+[[items]]
+type        = "list"
 id          = "help"
-collapsible = true             # Enter / click a header folds it; typing searches folded groups too
-collapsed   = true             # groups start folded (default true)
-# group_separator = "\t"       # what splits GROUP from ROW (default tab)
 match       = "smart"
 options     = ["Yazi\tj  move down", "Yazi\tk  move up", "mpv\tSPACE  pause"]
 

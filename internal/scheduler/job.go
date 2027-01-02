@@ -118,6 +118,7 @@ func BuildJob(req protocol.Request, mods config.ModSource) (*Job, error) {
 
 	// Every command of the config can find what lies beside it.
 	req.Env = withConfigDir(req.Env, req.Config)
+	cfg.Source = req.Config
 
 	if req.Page != "" && cfg.Pages[req.Page] == nil {
 		return nil, fmt.Errorf("%s has no page %q", req.Config, req.Page)
