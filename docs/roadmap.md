@@ -187,6 +187,7 @@ Not tied to a release above:
 | 0.26.1 | Widgets placed on workspaces and monitors without editing their config ([#105](https://github.com/KopyTKG/spot/issues/105)) |
 | 0.26.2 | Apply and Discard for widget placement in spot manage ([#106](https://github.com/KopyTKG/spot/issues/106)) |
 | 0.27.0 | An app browser: applications by category, opened from a corner, with pin, hide and move ([#107](https://github.com/KopyTKG/spot/issues/107)) |
+| 0.27.1 | Fixed: scrolling back up to the titles of tile sections in a window ([#109](https://github.com/KopyTKG/spot/issues/109)) |
 
 ## Not planned
 
