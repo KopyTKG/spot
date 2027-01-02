@@ -749,12 +749,14 @@ type Results struct {
 	Home    string
 	nowFunc func() time.Time
 
-	hidden   string          // the list of removed applications; "" when this list takes no notice of it
-	off      map[string]bool // what it says
-	picked   map[string]bool // the list of picked applications
-	pickOnly bool            // only those are shown (#104)
-	fresh    map[string]bool // in the app center: installed since it was last open
-	managing bool            // every application, each to be switched (Manage)
+	hidden   string            // the list of removed applications; "" when this list takes no notice of it
+	off      map[string]bool   // what it says
+	picked   map[string]bool   // the list of picked applications
+	pickOnly bool              // only those are shown (#104)
+	pinned   map[string]bool   // listed first (#107)
+	moved    map[string]string // the category the user put an app in (#107)
+	fresh    map[string]bool   // in the app center: installed since it was last open
+	managing bool              // every application, each to be switched (Manage)
 }
 
 func NewResults(c *config.AppsConfig, sources []config.SourceConfig, env func(string) string, home string) *Results {
@@ -788,7 +790,27 @@ func (r *Results) lines(query string) []string {
 	default:
 		apps = slices.DeleteFunc(slices.Clone(apps), func(e *AppEntry) bool { return !r.Shown(e.ID) })
 	}
-	ranked := rankApps(apps, query, frec, r.nowFunc(), max)
+	// Pinned ones are first while nothing is typed, also past max_results.
+	pins := !r.managing && len(r.pinned) > 0 && strings.TrimSpace(query) == ""
+	limit := max
+	if pins {
+		limit = 0
+	}
+	ranked := rankApps(apps, query, frec, r.nowFunc(), limit)
+	if pins {
+		slices.SortStableFunc(ranked, func(a, b *AppEntry) int {
+			switch {
+			case r.pinned[a.ID] == r.pinned[b.ID]:
+				return 0
+			case r.pinned[a.ID]:
+				return -1
+			}
+			return 1
+		})
+		if max > 0 && len(ranked) > max {
+			ranked = ranked[:max]
+		}
+	}
 	if len(r.fresh) > 0 && strings.TrimSpace(query) == "" { // new ones first
 		slices.SortStableFunc(ranked, func(a, b *AppEntry) int {
 			switch {

@@ -23,6 +23,8 @@ import (
 //	picked-apps  picked
 //	seen-apps    what the app center has shown, to mark what is new since
 //	apps-mode    "picked" when only those are shown
+//
+// and what the app browser adds (browse.go).
 
 // HiddenPath is $XDG_DATA_HOME/spot/hidden-apps: desktop ids, one a line.
 func HiddenPath(env func(string) string, home string) string {
@@ -66,6 +68,7 @@ func (r *Results) readChoice() {
 	r.off = readList(r.hidden)
 	r.picked = readList(r.beside(pickedList))
 	r.pickOnly = readList(r.beside(modeFile))[modePicked]
+	r.readBrowsed()
 }
 
 // Manage makes the list the app center: every application, shown in the
@@ -112,9 +115,10 @@ func (r *Results) Reread() bool {
 	if r.hidden == "" {
 		return false
 	}
-	off, picked, only := r.off, r.picked, r.pickOnly
+	off, picked, only, pinned, moved := r.off, r.picked, r.pickOnly, r.pinned, r.moved
 	r.readChoice()
-	return only != r.pickOnly || !maps.Equal(off, r.off) || !maps.Equal(picked, r.picked)
+	return only != r.pickOnly || !maps.Equal(off, r.off) || !maps.Equal(picked, r.picked) ||
+		!maps.Equal(pinned, r.pinned) || !maps.Equal(moved, r.moved)
 }
 
 // Removable reports whether a launcher can offer to remove an application.
@@ -191,6 +195,13 @@ func (r *Results) SetShown(id string, shown bool) error {
 		delete(list, id)
 	}
 	err := writeList(path, list)
+	if err == nil && shown && r.pickOnly && r.off[id] {
+		err = r.editList("hidden-apps", id, false)
+		return err
+	}
+	if err == nil && !shown && r.pinned[id] {
+		return r.editList(pinnedList, id, false)
+	}
 	if err != nil { // what is shown is what is written
 		if had {
 			list[id] = true

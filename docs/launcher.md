@@ -283,6 +283,51 @@ prints the selection. See [`../examples/help.toml`](../examples/help.toml) and
 | Icons are generic | The icon name is not in your icon theme; spot also searches the flatpak and `~/.local/share/icons` folders. A full path in `Icon=` works too |
 | Config errors | `spot <file>` exits with status 3 and prints the reason on stderr (a `sources` entry without a prefix, a duplicate prefix, a negative margin) |
 
+## App browser
+
+The launcher is for search and run. To look around what is installed, `spot examples/os/app-browser.toml` shows it
+by category, as the application menu of a desktop does: an apps item with `browse = true`.
+
+A card lists the categories, and beside it a second one the applications of one of them. Resting the pointer on a
+category is enough, no click; the categories crossed on the way to the second card are not taken. A click on an
+application launches it. It opens at the config's `anchor`, and the second card toward the middle of the screen.
+
+| Key | Does |
+|-----|------|
+| Up, Down, Page Up, Page Down | move through the categories, or through the applications |
+| Right, Tab or Enter | into the applications |
+| Left, Shift+Tab | back to the categories |
+| Enter | launch |
+| typing | search every category |
+| Menu, Shift+F10 | what a right click offers |
+| Ctrl+Delete | hide the application |
+| Esc | close |
+
+With `toggle = true` the key or bar button that opens it closes it too.
+
+**Categories** come from the `Categories` of the `.desktop` file, so games fill their own (Steam's say `Game`):
+Games, Internet, Multimedia, Graphics, Office, Development, Education, Settings, System, Utilities and Other. An
+application is in one: with several, the first of Game, Development, Graphics, AudioVideo, Office, Education,
+Network, Settings, System and Utility. Categories with nothing in them are left out.
+
+**Right click** on an application:
+
+- **Pin to the launcher** lists it first in the launcher while nothing is typed, in the order the others have, and
+  puts it in if it was not there.
+- **Hide** takes it out of the launcher and the browser. Its switch in the [app center](#app-center) brings it back.
+  (Where only picked applications are shown and none is left picked, the launcher shows every one, hidden or not.)
+- **Move to…** puts it in another category.
+
+The browser shows every installed application but the hidden ones, also where the launcher shows only picked ones.
+What the menu changes lies in `~/.local/share/spot`: `pinned-apps`, ids one a line, and `app-categories`, an id, a
+tab and a category a line. No `.desktop` file changes, and changing them needs no approval. With
+`[apps] hideable = false` there is no right-click menu, and pins and moves are not read.
+
+The two cards are `.spot-root` like any dialog's, so a theme styles them; their own classes are
+`.spot-browser-main`, `.spot-browser-fly` and `.spot-browser-category` ([css.md](css.md)). `height` is that of
+both, `width` that of the applications. `browse` stands alone: no other item, `[[sources]]`, `[submit]`,
+`window` or widget.
+
 ## App center
 
 `spot examples/os/app-center.toml` lists every application with a switch: shown in the launcher or not. It is an

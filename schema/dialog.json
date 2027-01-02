@@ -407,6 +407,10 @@
           "description": "Let a value from a command or mod start with a dash.",
           "type": "boolean"
         },
+        "browse": {
+          "description": "apps: by category in two cards that cascade, as an application menu. The only item of its dialog.",
+          "type": "boolean"
+        },
         "call": {
           "description": "A mod's request a change makes, as <mod>.<request>.",
           "type": "string"
